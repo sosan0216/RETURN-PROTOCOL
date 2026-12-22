@@ -1,0 +1,4363 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RETURN PROTOCOL</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
+      background: #080d17;
+      color: #eef5ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 45%, #152238 0%, #080d17 74%);
+    }
+
+    #game {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .panel {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: #050914aa;
+      backdrop-filter: blur(5px);
+    }
+
+    #menu {
+      overflow-y: auto;
+    }
+
+    #menu > .card {
+      margin-block: auto;
+    }
+
+    .card {
+      width: min(540px, 100%);
+      padding: 30px;
+      border: 1px solid #334761;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #121e30f5, #0b1321f5);
+      box-shadow: 0 24px 80px #0009;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #72e6d0;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .2em;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 7vw, 48px);
+      letter-spacing: .045em;
+      line-height: 1;
+    }
+
+    .intro {
+      margin: 15px 0 22px;
+      color: #b6c4d6;
+      line-height: 1.65;
+    }
+
+    .settings {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: grid;
+      gap: 7px;
+      color: #cbd8e8;
+      font-size: 13px;
+    }
+
+    select, button {
+      min-height: 42px;
+      border: 1px solid #3b506b;
+      border-radius: 8px;
+      color: #eef5ff;
+      background: #101b2a;
+      font: inherit;
+    }
+
+    select { padding: 0 10px; }
+
+    button {
+      width: 100%;
+      border: 0;
+      color: #07131c;
+      background: #72e6d0;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button:hover { background: #a0f5e5; }
+    button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+    .controls {
+      margin: 16px 0 0;
+      padding-top: 14px;
+      border-top: 1px solid #29394e;
+      color: #aebdd0;
+      font-size: 12px;
+      line-height: 1.75;
+    }
+
+    .controller-status {
+      margin: 12px 0 0;
+      color: #72e6d0;
+      font-size: 12px;
+    }
+
+    .shop-card {
+      width: min(980px, 100%);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+    }
+
+    .shop-balance {
+      margin: -8px 0 0;
+      color: #ffd879;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .shop-offers {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .shop-item {
+      display: grid;
+      align-content: start;
+      gap: 10px;
+      min-height: 160px;
+      padding: 14px;
+      border: 1px solid #3b506b;
+      color: #eef5ff;
+      background: #101b2a;
+      text-align: left;
+      line-height: 1.45;
+    }
+
+    .shop-item.is-selected-p1 { border-color: #72e6d0; }
+    .shop-item.is-selected-p2 { border-color: #6eafff; }
+    .shop-purchase {
+      min-height: 36px;
+      padding: 6px;
+      color: #07131c;
+      background: #72e6d0;
+      font-size: 12px;
+    }
+    .shop-purchase.p2 { background: #6eafff; }
+    .shop-item:hover, .shop-item.is-selected-p1, #shopContinue.is-selected {
+      outline: 2px solid #72e6d0;
+      outline-offset: 2px;
+    }
+
+    .shop-item.is-selected-p2 { outline: 2px solid #6eafff; outline-offset: 2px; }
+
+    .shop-purchase:disabled {
+      color: #8290a1;
+      background: #0c1420;
+      cursor: not-allowed;
+      opacity: .7;
+    }
+
+    .shop-item strong { color: #72e6d0; font-size: 16px; }
+    .shop-item .shop-price { color: #ffd879; font-weight: 800; }
+    .shop-stock { color: #eef5ff; font-weight: 700; font-size: 13px; }
+    .shop-tip { margin: 0 0 14px; }
+
+    .duel-reward-card {
+      width: min(980px, 100%);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+    }
+
+    .duel-reward-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .duel-reward-choice {
+      display: grid;
+      align-content: start;
+      gap: 10px;
+      min-height: 150px;
+      padding: 14px;
+      color: #eef5ff;
+      background: #101b2a;
+      text-align: left;
+      line-height: 1.45;
+    }
+
+    .duel-reward-choice strong { color: #72e6d0; }
+    .duel-reward-choice.is-selected-p1 { outline: 2px solid #72e6d0; outline-offset: 2px; }
+    .duel-reward-choice.is-selected-p2 { outline: 2px solid #6eafff; outline-offset: 2px; }
+
+    .pause-actions {
+      display: grid;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .secondary-button {
+      border: 1px solid #4c617b;
+      color: #eef5ff;
+      background: #24344a;
+    }
+
+    .secondary-button:hover { background: #344a64; }
+    #enemyCodexButton { margin-top: 10px; }
+
+    .range-shop-open {
+      position: fixed;
+      z-index: 5;
+      top: 18px;
+      right: 18px;
+      width: auto;
+      min-width: 150px;
+      padding: 0 14px;
+    }
+
+    .range-shop-list {
+      display: grid;
+      gap: 8px;
+      margin: 18px 0;
+    }
+
+    .range-shop-item {
+      display: grid;
+      grid-template-columns: minmax(140px, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid #3b506b;
+      border-radius: 8px;
+      background: #101b2a;
+    }
+
+    .range-shop-item.is-selected-p1 { border-color: #72e6d0; }
+    .range-shop-item.is-selected-p2 { box-shadow: inset 0 0 0 1px #6eafff; }
+    .range-shop-item strong { display: block; color: #72e6d0; }
+    .range-shop-item small { color: #aebdd0; }
+    .range-shop-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .range-shop-actions button {
+      width: auto;
+      min-height: 34px;
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+    .range-shop-actions .sell-button { color: #eef5ff; background: #34465d; }
+    .range-shop-actions .range-buy.p2 { background: #6eafff; }
+    .range-shop-actions .p2 { background: #6eafff; }
+    .range-shop-actions .p2.sell-button { color: #eef5ff; background: #34465d; }
+    .range-shop-actions button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .enemy-codex-card {
+      width: min(900px, 100%);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+    }
+
+    .enemy-codex-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 20px 0;
+    }
+
+    .enemy-codex-entry {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid #3b506b;
+      border-radius: 8px;
+      background: #101b2a;
+    }
+
+    .enemy-codex-icon {
+      width: 34px;
+      height: 34px;
+      margin: 4px;
+      border: 2px solid #eef5ff99;
+      border-radius: 50%;
+      background: var(--enemy-color);
+      box-shadow: 0 0 14px var(--enemy-color);
+    }
+
+    .enemy-codex-icon.boss { outline: 2px solid var(--enemy-color); outline-offset: 3px; }
+    .enemy-codex-entry strong { color: var(--enemy-color); }
+    .enemy-codex-entry p { margin: 5px 0 0; color: #b6c4d6; font-size: 13px; line-height: 1.5; }
+
+    .hidden { display: none; }
+
+    @media (max-width: 500px) {
+      .card { padding: 22px; }
+      .settings { grid-template-columns: 1fr; }
+      .shop-offers { grid-template-columns: 1fr; }
+      .duel-reward-list { grid-template-columns: 1fr; }
+      .shop-item { min-height: 0; }
+      .enemy-codex-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" aria-label="RETURN PROTOCOL ゲーム画面"></canvas>
+
+  <section class="panel" id="menu">
+    <div class="card">
+      <p class="eyebrow">CO-OP SURVIVAL / 1–2 PLAYERS</p>
+      <h1>RETURN<br>PROTOCOL</h1>
+      <p class="intro">キャンペーン、無限に続くエンドレス、盾で敵弾を返すPvE、能力を賭けて戦う2人対戦、射撃場からモードを選択。</p>
+      <div class="settings">
+        <label>プレイ人数
+          <select id="playerCount">
+            <option value="1">1人</option>
+            <option value="2">2人協力</option>
+          </select>
+        </label>
+        <label>プレイヤー1の操作方法
+          <select id="control1">
+            <option value="keyboard">キーボード＋マウス</option>
+            <option value="gamepad">ゲームパッド</option>
+          </select>
+        </label>
+        <label>ゲームモード
+          <select id="gameMode">
+            <option value="campaign">キャンペーン</option>
+            <option value="endless">エンドレス</option>
+            <option value="shield">リフレクト・サバイバル</option>
+            <option value="duel">デスマッチ</option>
+            <option value="range">射撃場</option>
+          </select>
+        </label>
+        <label id="checkpointStartModeLabel" class="hidden">開始方法
+          <select id="checkpointStartMode">
+            <option value="new">最初から</option>
+            <option value="continue" disabled>途中から（セーブなし）</option>
+          </select>
+        </label>
+        <label id="rangeTargetPresetLabel" class="hidden">射撃場の的のHP
+          <select id="rangeTargetPreset">
+          </select>
+        </label>
+        <label id="control2Label" class="hidden">プレイヤー2の操作方法
+          <select id="control2">
+            <option value="keyboard">キーボード</option>
+            <option value="gamepad">ゲームパッド</option>
+          </select>
+        </label>
+      </div>
+      <p class="controller-status" id="controllerStatus" role="status">ゲームパッドを確認中...</p>
+      <p class="controller-status hidden" id="checkpointSaveStatus" role="status"></p>
+      <button id="start">ゲーム開始</button>
+      <button class="secondary-button" id="enemyCodexButton" type="button">敵図鑑</button>
+      <p class="controls">
+        プレイヤーごとに操作方法を選択<br>
+        P1: WASD移動 / E壁越え / Q回復 / Spaceパリィ / Shiftスキル / マウス照準・左クリック射撃 / 右クリック中は照準補助<br>
+        P2: 矢印キー移動 / Numpad0壁越え / Numpad1回復 / Spaceパリィ / 右Shiftスキル / IJKL照準・Enter射撃 / 右Ctrl中は照準補助<br>
+        ゲームパッド: 左スティック移動 / RB壁越え / A回復・購入 / Yスキル / 右スティック照準 / RT射撃 / LT中は照準補助 / LBパリィ<br>
+        ショップ: P1は←→＋Enter / P2はJ・L＋NumpadEnter / ゲームパッドは十字キー＋A<br>
+        ポーズ: Esc / ゲームパッドStart、タイトルへ戻る: ゲームパッドBack<br>
+        キャンペーン/エンドレス: ボス撃破ごとに自動保存。次回は最初からか保存地点から再開可能<br>
+        盾モード: 通常射撃なし。照準方向の盾で敵弾を反射 / デスマッチ: 2人対戦、3本先取。決着前は敗者が能力を無料で選択して再戦<br>
+        射撃場ショップ: Bまたは画面右上のボタン。購入無料、売却で強化を戻して価格分のコインを獲得<br>
+        ※ゲームパッド操作を選んだプレイヤーに接続順で割り当て
+      </p>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="enemyCodexPanel" aria-labelledby="enemyCodexTitle">
+    <div class="card enemy-codex-card">
+      <p class="eyebrow">ENEMY DATABASE</p>
+      <h1 id="enemyCodexTitle">敵図鑑</h1>
+      <p class="intro">キャンペーンに出現する敵の特徴と基本HPです。ボスHPはソロ時に70%になります。</p>
+      <div class="enemy-codex-list" id="enemyCodexList"></div>
+      <button class="secondary-button" id="enemyCodexClose" type="button">戻る</button>
+    </div>
+  </section>
+
+  <button class="range-shop-open hidden" id="rangeShopOpen" type="button">射撃場ショップ (B)</button>
+
+  <section class="panel hidden" id="shopPanel" aria-labelledby="shopTitle">
+    <div class="card shop-card">
+      <p class="eyebrow" id="shopEyebrow">WAVE CLEAR</p>
+      <h1 id="shopTitle">SHOP</h1>
+      <p class="intro" id="shopMessage"></p>
+      <p class="shop-balance" id="shopBalance"></p>
+      <div class="shop-offers" id="shopOffers"></div>
+      <p class="controls shop-tip">コイン・強化・スキルはプレイヤー別です。強化は上限まで重ねて購入でき、同じ商品を2回買うごとに次回価格が1コイン上がります。</p>
+      <button id="shopContinue" type="button">次のWAVEへ</button>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="duelRewardPanel" aria-labelledby="duelRewardTitle">
+    <div class="card duel-reward-card">
+      <p class="eyebrow">DEATHMATCH REWARD</p>
+      <h1 id="duelRewardTitle">能力を選択</h1>
+      <p class="intro" id="duelRewardMessage"></p>
+      <div class="duel-reward-list" id="duelRewardList"></div>
+      <p class="controls shop-tip" id="duelRewardTip"></p>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="pausePanel" aria-labelledby="pauseTitle">
+    <div class="card">
+      <p class="eyebrow">PAUSED</p>
+      <h1 id="pauseTitle">一時停止</h1>
+      <p class="intro">ゲームを再開するか、タイトル画面へ戻ります。</p>
+      <div class="pause-actions">
+        <button id="resumeButton" type="button">ゲームに戻る</button>
+        <button class="secondary-button" id="pausedRangeShopButton" type="button">射撃場ショップ</button>
+        <button class="secondary-button" id="returnToMenuButton" type="button">タイトル画面へ戻る</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="rangeShopPanel" aria-labelledby="rangeShopTitle">
+    <div class="card shop-card">
+      <p class="eyebrow">SHOOTING RANGE</p>
+      <h1 id="rangeShopTitle">ショップ</h1>
+      <p class="intro">購入は無料。強化・回復・スキルを売ると効果が戻り、表示価格分のコインを受け取ります。</p>
+      <p class="shop-balance" id="rangeShopBalance"></p>
+      <div class="range-shop-list" id="rangeShopItems"></div>
+      <p class="controls shop-tip">ゲームパッド: 十字キーで選択 / Aで購入 / Xで売却 / Bで閉じる</p>
+      <button class="secondary-button" id="rangeShopClose" type="button">射撃場に戻る</button>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const menu = document.querySelector("#menu");
+      const playerCountSelect = document.querySelector("#playerCount");
+      const control1Select = document.querySelector("#control1");
+      const control2Select = document.querySelector("#control2");
+      const control2Label = document.querySelector("#control2Label");
+      const gameModeSelect = document.querySelector("#gameMode");
+      const checkpointStartModeLabel = document.querySelector("#checkpointStartModeLabel");
+      const checkpointStartModeSelect = document.querySelector("#checkpointStartMode");
+      const checkpointContinueOption = checkpointStartModeSelect.querySelector('option[value="continue"]');
+      const checkpointSaveStatus = document.querySelector("#checkpointSaveStatus");
+      const rangeTargetPresetLabel = document.querySelector("#rangeTargetPresetLabel");
+      const rangeTargetPresetSelect = document.querySelector("#rangeTargetPreset");
+      const controllerStatus = document.querySelector("#controllerStatus");
+      const startButton = document.querySelector("#start");
+      const enemyCodexButton = document.querySelector("#enemyCodexButton");
+      const enemyCodexPanel = document.querySelector("#enemyCodexPanel");
+      const enemyCodexList = document.querySelector("#enemyCodexList");
+      const enemyCodexCloseButton = document.querySelector("#enemyCodexClose");
+      const shopPanel = document.querySelector("#shopPanel");
+      const shopEyebrow = document.querySelector("#shopEyebrow");
+      const shopTitle = document.querySelector("#shopTitle");
+      const shopMessage = document.querySelector("#shopMessage");
+      const shopBalance = document.querySelector("#shopBalance");
+      const shopOffersElement = document.querySelector("#shopOffers");
+      const shopContinueButton = document.querySelector("#shopContinue");
+      const duelRewardPanel = document.querySelector("#duelRewardPanel");
+      const duelRewardMessage = document.querySelector("#duelRewardMessage");
+      const duelRewardList = document.querySelector("#duelRewardList");
+      const duelRewardTip = document.querySelector("#duelRewardTip");
+      const pausePanel = document.querySelector("#pausePanel");
+      const resumeButton = document.querySelector("#resumeButton");
+      const returnToMenuButton = document.querySelector("#returnToMenuButton");
+      const pausedRangeShopButton = document.querySelector("#pausedRangeShopButton");
+      const rangeShopOpenButton = document.querySelector("#rangeShopOpen");
+      const rangeShopPanel = document.querySelector("#rangeShopPanel");
+      const rangeShopBalance = document.querySelector("#rangeShopBalance");
+      const rangeShopItems = document.querySelector("#rangeShopItems");
+      const rangeShopCloseButton = document.querySelector("#rangeShopClose");
+
+      const WORLD = { width: 1600, height: 1000 };
+      const MAX_WAVE = 21;
+      const CAMPAIGN_SAVE_KEY = "return-protocol.campaign-checkpoint";
+      const ENDLESS_SAVE_KEY = "return-protocol.endless-checkpoint";
+      const CHECKPOINT_SAVE_VERSION = 1;
+      const DUEL_WINS_TO_WIN = 3;
+      const SOLO_BOSS_HP_SCALE = 0.7;
+      const AIRSTRIKE_INTERVAL = 2;
+      const AIRSTRIKE_WARNING_DURATION = 1;
+      const MIRROR_ABILITY_SCALE = 0.5;
+      const CHAOS_BOSS_ATTACKS = [
+        "shotgun", "splitter", "beam", "mirror", "armor", "splitShotgun", "airstrike", "airstrikeBarrage"
+      ];
+      const CHAOS_BOSS_ATTACK_LABELS = {
+        shotgun: "SHOTGUN",
+        splitter: "SPLITTER",
+        beam: "RICOCHET BEAM",
+        mirror: "MIRROR",
+        armor: "ARMOR BARRAGE",
+        splitShotgun: "SPLIT SHOTGUN",
+        airstrike: "AIRSTRIKE",
+        airstrikeBarrage: "AIRSTRIKE BARRAGE"
+      };
+      const BEAM_HEAT_CAPACITY = 4;
+      const BEAM_OVERHEAT_DURATION = 5;
+      const PLAYER_BEAM_HEAT_CAPACITY = 8;
+      const PLAYER_BEAM_OVERHEAT_DURATION = 3;
+      const MAX_UPGRADE_LEVELS = {
+        damage: Infinity,
+        fireRate: 9,
+        spread: Infinity,
+        homing: 5,
+        beam: 12,
+        ricochet: Infinity,
+        piercing: Infinity
+      };
+      const UPGRADE_ITEMS = {
+        damage: { name: "ダメージアップ", price: 2, description: "弾ダメージ+50%。" },
+        fireRate: { name: "連射速度アップ", price: 1, description: "発射間隔を15%短縮。" },
+        spread: { name: "散弾化", price: 2, description: "同時発射数+2、弾の広がりも強化。連射間隔は変化しない。" },
+        homing: { name: "ホーミング", price: 2, description: "狙った敵を追尾。5段階で最大性能。" },
+        beam: { name: "ビーム化", price: 3, description: "射撃中ビームを照射。強化ごとにダメージ間隔を短縮。" },
+        ricochet: { name: "跳弾", price: 2, description: "弾が壁で跳ね返る回数+1。" },
+        piercing: { name: "貫通弾", price: 2, description: "敵を貫通する回数+1。壁は貫通しない。" }
+      };
+      const SHIELD_UPGRADE_DESCRIPTIONS = {
+        damage: "反射弾のダメージ+50%。",
+        fireRate: "反射弾の弾速+15%。",
+        spread: "盾の幅を広げ、反射弾の数+2。",
+        homing: "反射弾が敵を追尾。5段階で最大性能。",
+        beam: "敵のビームを盾で反射したときのダメージを強化。",
+        ricochet: "反射弾が壁で跳ね返る回数+1。",
+        piercing: "反射弾が敵を貫通する回数+1。"
+      };
+      const PASSIVE_SKILLS = {
+        coinCollector: { name: "コイン拾い", price: 2, description: "各ウェーブクリア時のコイン+1。" }
+      };
+      const ACTIVE_SKILLS = {
+        autoParry: { name: "オートパリィ", price: 3, description: "3秒間、接触した敵弾をすべて反射。" },
+        dodge: { name: "ドッジ", price: 2, description: "弾を抜けて進行方向へ瞬間移動。" },
+        armor: { name: "弾丸アーマー", price: 3, description: "周囲に弾を放ち、近くの敵弾を消す。" }
+      };
+      const ENEMY_ARCHETYPES = {
+        runner: {
+          name: "ランナー", type: "runner", hp: 2, lateHp: 3, speed: 91, radius: 13, color: "#ff5f78", fire: 0,
+          behavior: "プレイヤーへ素早く接近し、接触攻撃を行う。射撃はしない。",
+          hpDescription: "2 (WAVE4以降は3)"
+        },
+        shooter: {
+          name: "シューター", type: "shooter", hp: 3, speed: 67, radius: 15, color: "#ff9d57", fire: 1.65,
+          behavior: "距離を保ちながら通常弾を撃つ。",
+          hpDescription: "3"
+        },
+        tracker: {
+          name: "ホーミング敵", type: "tracker", hp: 5, speed: 48, radius: 16, color: "#b78cff", fire: 3.8,
+          behavior: "距離を保ち、プレイヤーを追尾する弾を撃つ。",
+          hpDescription: "5"
+        },
+        reinforcedTracker: {
+          name: "強化ホーミング敵", type: "tracker", reinforced: true,
+          hp: 7, speed: 47, radius: 20, color: "#b78cff", fire: 4.5,
+          behavior: "ホーミング敵の強化型。HPが多く、追尾弾を撃つ。",
+          hpDescription: "7"
+        },
+        shotgunBoss: {
+          name: "ショットガンボス", type: "boss", hp: 48, speed: 38, radius: 36, color: "#f04f78", fire: 2.5,
+          behavior: "広がる複数の弾をまとめて発射する。",
+          hpDescription: "48 (ソロ34)"
+        },
+        splitterBoss: {
+          name: "分裂弾ボス", type: "boss", variant: "splitter",
+          hp: 110, speed: 33, radius: 42, color: "#a15aff", fire: 1.45,
+          behavior: "プレイヤーを貫通する弾を撃ち、壁に当たると12方向へ分裂させる。",
+          hpDescription: "110 (ソロ77)"
+        },
+        beamBoss: {
+          name: "リコシェビームボス", type: "boss", variant: "beam",
+          hp: 270, speed: 30, radius: 44, color: "#5ae6ff", fire: 2.2,
+          behavior: "太いビームを跳弾させる。4秒間照射すると5秒間オーバーヒートする。",
+          hpDescription: "270 (ソロ189)"
+        },
+        mirrorBoss: {
+          name: "ミラーボス", type: "boss", variant: "mirror",
+          hp: 390, speed: 34, radius: 46, color: "#ffe078", fire: 0.48,
+          behavior: "WAVE12に出現。出現時にP1またはP2の武器強化とアクティブスキルを半分の効果でランダムにコピーする。通常弾の発射間隔を調整。",
+          hpDescription: "390 (ソロ273)"
+        },
+        armorSplitterBoss: {
+          name: "アーマー分裂ボス", type: "boss", variant: "armorSplitter",
+          hp: 540, speed: 30, radius: 48, color: "#ffad62", fire: 2.4,
+          behavior: "WAVE15に出現。散弾を壁で分裂させ、弾丸アーマーで周囲のプレイヤー弾を消して反撃する。",
+          hpDescription: "540 (ソロ378)"
+        },
+        airstrikeBoss: {
+          name: "空爆ボス", type: "boss", variant: "airstrikeArmor",
+          hp: 720, speed: 27, radius: 52, color: "#ff5968", fire: 1.7,
+          behavior: "WAVE18に出現。赤い予告範囲を空爆し、弾を消さずに強化弾丸アーマーの全方位弾を放つ。通常射撃は3発の散弾。",
+          hpDescription: "720 (ソロ504)"
+        },
+        chaosBoss: {
+          name: "カオスボス", type: "boss", variant: "chaos",
+          hp: 1000, speed: 25, radius: 54, color: "#d875ff", fire: 2.4,
+          behavior: "WAVE21に出現。歴代ボスの攻撃から毎回ランダムに選んで攻撃する。",
+          hpDescription: "1000 (ソロ700)"
+        }
+      };
+      const TARGET_HP_PRESETS = [
+        { id: "infinite", name: "的", label: "HP無限", hp: Infinity },
+        { id: "runner", name: "ランナー", label: "ランナー (2 HP)", hp: ENEMY_ARCHETYPES.runner.hp },
+        { id: "runnerLate", name: "ランナー・後半", label: "ランナー・後半 (3 HP)", hp: ENEMY_ARCHETYPES.runner.lateHp },
+        ...Object.entries(ENEMY_ARCHETYPES)
+          .filter(([id]) => id !== "runner")
+          .map(([id, enemy]) => ({ id, name: enemy.name, label: `${enemy.name} (${enemy.hp} HP)`, hp: enemy.hp }))
+      ];
+      const NAV_CELL = 32;
+      const NAV_COLS = Math.ceil(WORLD.width / NAV_CELL);
+      const NAV_ROWS = Math.ceil(WORLD.height / NAV_CELL);
+      const MAPS = [
+        {
+          name: "NEON DEPOT",
+          theme: { floor: "#111d2a", grid: "#1a2a3a", border: "#50657a", innerBorder: "#24394c", shadow: "#080e17", wall: "#35485a", highlight: "#52677b", wallStroke: "#71869a", accent: "#72e6d022", accentStroke: "#72e6d055" },
+          obstacles: [
+        { x: 290, y: 190, w: 170, h: 36 },
+        { x: 290, y: 226, w: 36, h: 170 },
+        { x: 590, y: 120, w: 42, h: 210 },
+        { x: 740, y: 235, w: 130, h: 38 },
+        { x: 1030, y: 130, w: 210, h: 40 },
+        { x: 1260, y: 210, w: 42, h: 170 },
+        { x: 430, y: 470, w: 150, h: 42 },
+        { x: 720, y: 430, w: 42, h: 160 },
+        { x: 870, y: 500, w: 130, h: 42 },
+        { x: 1120, y: 440, w: 42, h: 180 },
+        { x: 250, y: 700, w: 42, h: 170 },
+        { x: 410, y: 800, w: 220, h: 42 },
+        { x: 740, y: 700, w: 110, h: 42 },
+        { x: 1010, y: 760, w: 42, h: 150 },
+        { x: 1210, y: 700, w: 190, h: 42 }
+          ]
+        },
+        {
+          name: "EMBER FOUNDRY",
+          theme: { floor: "#241a1b", grid: "#382426", border: "#a15c4d", innerBorder: "#613b38", shadow: "#120d10", wall: "#60433e", highlight: "#916457", wallStroke: "#c48c70", accent: "#ff9d5722", accentStroke: "#ff9d5755" },
+          obstacles: [
+            { x: 210, y: 160, w: 230, h: 38 }, { x: 210, y: 198, w: 38, h: 165 },
+            { x: 535, y: 105, w: 40, h: 190 }, { x: 680, y: 250, w: 185, h: 40 },
+            { x: 1000, y: 145, w: 38, h: 195 }, { x: 1190, y: 195, w: 190, h: 38 },
+            { x: 395, y: 445, w: 185, h: 40 }, { x: 735, y: 405, w: 40, h: 205 },
+            { x: 915, y: 510, w: 175, h: 40 }, { x: 1250, y: 430, w: 40, h: 195 },
+            { x: 170, y: 665, w: 40, h: 190 }, { x: 350, y: 800, w: 235, h: 40 },
+            { x: 700, y: 700, w: 165, h: 40 }, { x: 1010, y: 765, w: 40, h: 145 },
+            { x: 1190, y: 690, w: 220, h: 40 }
+          ]
+        },
+        {
+          name: "FROST ARCHIVE",
+          theme: { floor: "#17222d", grid: "#263744", border: "#648b9a", innerBorder: "#355664", shadow: "#0a1118", wall: "#3c5963", highlight: "#62838b", wallStroke: "#8cb3b8", accent: "#8fe9ff22", accentStroke: "#8fe9ff55" },
+          obstacles: [
+            { x: 330, y: 130, w: 40, h: 210 }, { x: 405, y: 175, w: 190, h: 38 },
+            { x: 755, y: 105, w: 190, h: 40 }, { x: 1120, y: 135, w: 40, h: 205 },
+            { x: 1260, y: 280, w: 170, h: 38 }, { x: 135, y: 430, w: 185, h: 40 },
+            { x: 520, y: 390, w: 40, h: 210 }, { x: 670, y: 500, w: 195, h: 40 },
+            { x: 965, y: 405, w: 40, h: 190 }, { x: 1110, y: 530, w: 195, h: 40 },
+            { x: 250, y: 720, w: 210, h: 40 }, { x: 610, y: 780, w: 40, h: 155 },
+            { x: 820, y: 700, w: 200, h: 40 }, { x: 1160, y: 760, w: 40, h: 150 },
+            { x: 1280, y: 815, w: 180, h: 38 }
+          ]
+        }
+      ];
+      let obstacles = MAPS[0].obstacles;
+      const walkabilityCache = new Map();
+
+      const keys = new Set();
+      const mouse = { x: 0, y: 0, down: false, rightDown: false };
+      const game = {
+        state: "menu",
+        mode: "campaign",
+        players: [],
+        enemies: [],
+        bullets: [],
+        beams: [],
+        particles: [],
+        damageNumbers: [],
+        wave: 0,
+        score: 0,
+        mapIndex: 0,
+        shopOffers: [],
+        shopSelection: { 1: 0, 2: 0 },
+        duelRewardOffers: [],
+        duelRewardSelection: 0,
+        duelLoserId: null,
+        duelWinnerId: null,
+        duelWins: { 1: 0, 2: 0 },
+        rangeShopOffers: [],
+        rangeShopSelection: { 1: 0, 2: 0 },
+        rangeShopReturnState: "playing",
+        wavePause: 0,
+        lastTime: 0,
+        camera: { x: WORLD.width / 2, y: WORLD.height / 2 },
+        gamepads: new Map()
+      };
+      let checkpointState = null;
+      let checkpointSaveIssue = "";
+
+      let viewWidth = window.innerWidth;
+      let viewHeight = window.innerHeight;
+      let scale = 1;
+      let mouseWorld = { x: WORLD.width / 2, y: WORLD.height / 2 };
+      let lastControllerStatusUpdate = 0;
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewWidth = window.innerWidth;
+        viewHeight = window.innerHeight;
+        canvas.width = Math.round(viewWidth * dpr);
+        canvas.height = Math.round(viewHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      playerCountSelect.addEventListener("change", () => {
+        control2Label.classList.toggle("hidden", playerCountSelect.value !== "2");
+      });
+
+      function endlessWaveInCycle(wave) {
+        return ((wave - 1) % MAX_WAVE) + 1;
+      }
+
+      function endlessLoopForWave(wave) {
+        return Math.floor((wave - 1) / MAX_WAVE) + 1;
+      }
+
+      function waveForAttackSpeed() {
+        return game.mode === "endless" ? endlessWaveInCycle(game.wave) : game.wave;
+      }
+
+      function setCheckpointSaveStatus(message) {
+        checkpointSaveStatus.textContent = message;
+        const resumableMode = ["campaign", "endless"].includes(gameModeSelect.value);
+        checkpointSaveStatus.classList.toggle("hidden", !resumableMode || !message);
+      }
+
+      function checkpointStorageKey(mode) {
+        if (mode === "campaign") return CAMPAIGN_SAVE_KEY;
+        if (mode === "endless") return ENDLESS_SAVE_KEY;
+        return null;
+      }
+
+      function checkpointModeName(mode) {
+        return mode === "campaign" ? "キャンペーン" : "エンドレス";
+      }
+
+      function isValidCheckpoint(save, mode) {
+        if (!save || save.version !== CHECKPOINT_SAVE_VERSION || save.mode !== mode
+          || !Number.isSafeInteger(save.wave) || save.wave < 3 || save.wave % 3 !== 0
+          || !Number.isSafeInteger(save.score) || save.score < 0 || !Array.isArray(save.players)
+          || save.players.length < 1 || save.players.length > 2) return false;
+        const playerIds = new Set();
+        for (const player of save.players) {
+          if (!player || ![1, 2].includes(player.id) || playerIds.has(player.id)
+            || !["keyboard", "gamepad"].includes(player.controlType)
+            || !(player.gamepadSlot === null || Number.isSafeInteger(player.gamepadSlot) && player.gamepadSlot >= 0)
+            || !Number.isSafeInteger(player.healCharges) || player.healCharges < 0 || player.healCharges > 2
+            || !Number.isSafeInteger(player.shields) || player.shields < 0
+            || !Number.isSafeInteger(player.coins) || player.coins < 0
+            || !player.upgrades || typeof player.upgrades !== "object"
+            || !player.shopPurchases || typeof player.shopPurchases !== "object"
+            || Array.isArray(player.shopPurchases)
+            || !(player.passiveSkill === null || Object.prototype.hasOwnProperty.call(PASSIVE_SKILLS, player.passiveSkill))
+            || !(player.activeSkill === null || Object.prototype.hasOwnProperty.call(ACTIVE_SKILLS, player.activeSkill))) return false;
+          if (!Object.keys(UPGRADE_ITEMS).every((key) =>
+            Number.isSafeInteger(player.upgrades[key]) && player.upgrades[key] >= 0
+          )) return false;
+          if (!Object.values(player.shopPurchases).every((count) =>
+            Number.isSafeInteger(count) && count >= 0
+          )) return false;
+          playerIds.add(player.id);
+        }
+        return playerIds.has(1);
+      }
+
+      function readCheckpoint(mode) {
+        const key = checkpointStorageKey(mode);
+        if (!key) return null;
+        checkpointSaveIssue = "";
+        try {
+          const serialized = localStorage.getItem(key);
+          if (!serialized) return null;
+          const save = JSON.parse(serialized);
+          if (!isValidCheckpoint(save, mode)) {
+            checkpointSaveIssue = `${checkpointModeName(mode)}のセーブデータが破損しているため、読み込めません。`;
+            return null;
+          }
+          return save;
+        } catch (error) {
+          checkpointSaveIssue = `${checkpointModeName(mode)}のセーブデータを読み込めません: ${error.message}`;
+          return null;
+        }
+      }
+
+      function updateCheckpointStartOptions() {
+        const mode = gameModeSelect.value;
+        const resumableMode = ["campaign", "endless"].includes(mode);
+        const previousChoice = checkpointStartModeSelect.value;
+        checkpointStartModeLabel.classList.toggle("hidden", !resumableMode);
+        if (!resumableMode) {
+          checkpointStartModeSelect.value = "new";
+          checkpointContinueOption.disabled = true;
+          checkpointContinueOption.textContent = "途中から（セーブなし）";
+          setCheckpointSaveStatus("");
+          return;
+        }
+        const save = readCheckpoint(mode);
+        checkpointContinueOption.disabled = !save;
+        checkpointContinueOption.textContent = save
+          ? mode === "endless"
+            ? `途中から（LOOP ${endlessLoopForWave(save.wave + 1)} / WAVE ${endlessWaveInCycle(save.wave + 1)}）`
+            : save.wave >= MAX_WAVE ? "クリア結果から"
+              : `途中から（WAVE ${save.wave + 1}）`
+          : "途中から（セーブなし）";
+        checkpointStartModeSelect.value = previousChoice === "continue" && save ? "continue" : "new";
+        const nextWaveStatus = mode === "endless"
+          ? `LOOP ${endlessLoopForWave(save ? save.wave + 1 : 1)} / WAVE ${endlessWaveInCycle(save ? save.wave + 1 : 1)}`
+          : save && save.wave >= MAX_WAVE ? "クリア結果"
+            : `WAVE ${save ? save.wave + 1 : 1}`;
+        setCheckpointSaveStatus(checkpointSaveIssue || (save
+          ? `チェックポイントを保存済みです。${nextWaveStatus}から再開できます。`
+          : "チェックポイント到達後に自動保存されます。"));
+      }
+
+      function updateModeOptions() {
+        updateCheckpointStartOptions();
+        const isDuel = gameModeSelect.value === "duel";
+        playerCountSelect.disabled = isDuel;
+        if (isDuel) playerCountSelect.value = "2";
+        playerCountSelect.options[1].textContent = isDuel ? "2人対戦" : "2人協力";
+        control2Label.classList.toggle("hidden", !isDuel && playerCountSelect.value !== "2");
+        startButton.textContent = gameModeSelect.value === "range" ? "射撃場へ"
+          : isDuel ? "デスマッチ開始"
+            : gameModeSelect.value === "shield" ? "リフレクト・サバイバル開始"
+              : gameModeSelect.value === "endless" ? "エンドレス開始" : "ゲーム開始";
+        rangeTargetPresetLabel.classList.toggle("hidden", gameModeSelect.value !== "range");
+      }
+
+      function renderEnemyCodex() {
+        enemyCodexList.innerHTML = Object.values(ENEMY_ARCHETYPES).map((enemy) => {
+          const iconClass = enemy.type === "boss" ? "enemy-codex-icon boss" : "enemy-codex-icon";
+          return `<article class="enemy-codex-entry" style="--enemy-color: ${enemy.color}">
+            <span class="${iconClass}" aria-hidden="true"></span>
+            <div>
+              <strong>${enemy.name}</strong>
+              <p>HP: ${enemy.hpDescription} / 移動速度: ${enemy.speed}</p>
+              <p>${enemy.behavior}</p>
+            </div>
+          </article>`;
+        }).join("");
+      }
+
+      TARGET_HP_PRESETS.forEach((preset) => {
+        const option = document.createElement("option");
+        option.value = preset.id;
+        option.textContent = preset.label;
+        rangeTargetPresetSelect.append(option);
+      });
+      updateModeOptions();
+      renderEnemyCodex();
+
+      gameModeSelect.addEventListener("change", updateModeOptions);
+      enemyCodexButton.addEventListener("click", () => {
+        renderEnemyCodex();
+        menu.classList.add("hidden");
+        enemyCodexPanel.classList.remove("hidden");
+      });
+      enemyCodexCloseButton.addEventListener("click", closeEnemyCodex);
+
+      function startGame() {
+        game.mode = gameModeSelect.value;
+        if (["campaign", "endless"].includes(game.mode)) {
+          if (checkpointStartModeSelect.value === "continue") {
+            checkpointState = readCheckpoint(game.mode);
+            if (!checkpointState) {
+              setCheckpointSaveStatus(checkpointSaveIssue || "再開できるチェックポイントがありません。");
+              return;
+            }
+            restartFromCheckpoint();
+            startButton.blur();
+            return;
+          }
+          try {
+            localStorage.removeItem(checkpointStorageKey(game.mode));
+          } catch (error) {
+            checkpointSaveIssue = `${checkpointModeName(game.mode)}を新しく開始する前にセーブを消去できません: ${error.message}`;
+            setCheckpointSaveStatus(checkpointSaveIssue);
+            return;
+          }
+          checkpointState = null;
+          updateCheckpointStartOptions();
+        }
+        const count = Number(playerCountSelect.value);
+        let gamepadSlot = 0;
+        const control1 = control1Select.value;
+        game.players = [
+          createPlayer(1, game.mode === "duel" ? 390 : 660, game.mode === "duel" ? 420 : 540,
+            control1, control1 === "gamepad" ? gamepadSlot++ : null)
+        ];
+        if (count === 2) {
+          const control2 = control2Select.value;
+          const [x, y] = game.mode === "duel" ? [1210, 420] : [680, 575];
+          game.players.push(createPlayer(2, x, y, control2, control2 === "gamepad" ? gamepadSlot++ : null));
+        }
+        if (game.mode === "duel") game.players.forEach((player) => { player.invulnerable = 1.2; });
+        game.enemies = [];
+        setMapForWave(1);
+        if (game.mode === "range") {
+          const targetPreset = TARGET_HP_PRESETS.find((preset) => preset.id === rangeTargetPresetSelect.value);
+          game.enemies = createRangeTargets(targetPreset || TARGET_HP_PRESETS[0]);
+        }
+        game.bullets = [];
+        game.beams = [];
+        game.particles = [];
+        game.damageNumbers = [];
+        game.score = 0;
+        game.duelRewardOffers = [];
+        game.duelLoserId = null;
+        game.duelWinnerId = null;
+        game.duelWins = { 1: 0, 2: 0 };
+        checkpointState = null;
+        game.shopOffers = [];
+        game.wave = 0;
+        game.wavePause = game.mode === "range" || game.mode === "duel" ? 0 : 0.6;
+        game.state = "playing";
+        game.gamepads.clear();
+        shopPanel.classList.add("hidden");
+        pausePanel.classList.add("hidden");
+        rangeShopPanel.classList.add("hidden");
+        duelRewardPanel.classList.add("hidden");
+        menu.classList.add("hidden");
+        updateRangeShopButton();
+        startButton.blur();
+      }
+
+      function createRangeTargets(preset) {
+        return [
+          { x: 1080, y: 300 },
+          { x: 1080, y: 650 },
+          { x: 1400, y: 520 },
+          { x: 350, y: 560 }
+        ].map(({ x, y }) => ({
+          x, y, type: "target", targetName: preset.name, hp: preset.hp, maxHp: preset.hp,
+          respawnTimer: 0,
+          speed: 0, radius: 22, color: "#ffd36e",
+          fire: 0, fireCooldown: Infinity, touchCooldown: Infinity
+        }));
+      }
+
+      function closeEnemyCodex() {
+        enemyCodexPanel.classList.add("hidden");
+        menu.classList.remove("hidden");
+      }
+
+      function updateRangeShopButton() {
+        const visible = game.mode === "range" && game.state === "playing";
+        rangeShopOpenButton.classList.toggle("hidden", !visible);
+        pausedRangeShopButton.classList.toggle("hidden", game.mode !== "range");
+      }
+
+      function pauseGame() {
+        if (game.state !== "playing") return;
+        game.state = "paused";
+        pausePanel.classList.remove("hidden");
+        updateRangeShopButton();
+      }
+
+      function resumeGame() {
+        if (game.state !== "paused") return;
+        game.state = "playing";
+        pausePanel.classList.add("hidden");
+        updateRangeShopButton();
+      }
+
+      function returnToMenu() {
+        game.state = "menu";
+        game.bullets = [];
+        game.beams = [];
+        game.gamepads.clear();
+        keys.clear();
+        mouse.down = false;
+        mouse.rightDown = false;
+        shopPanel.classList.add("hidden");
+        pausePanel.classList.add("hidden");
+        rangeShopPanel.classList.add("hidden");
+        duelRewardPanel.classList.add("hidden");
+        rangeShopOpenButton.classList.add("hidden");
+        menu.classList.remove("hidden");
+      }
+
+      function saveCheckpoint() {
+        checkpointState = {
+          version: CHECKPOINT_SAVE_VERSION,
+          mode: game.mode,
+          wave: game.wave,
+          score: game.score,
+          players: game.players.map((player) => ({
+            id: player.id,
+            controlType: player.controlType,
+            gamepadSlot: player.gamepadSlot,
+            healCharges: player.healCharges,
+            shields: player.shields,
+            coins: player.coins,
+            upgrades: { ...player.upgrades },
+            shopPurchases: { ...player.shopPurchases },
+            passiveSkill: player.passiveSkill,
+            activeSkill: player.activeSkill
+          }))
+        };
+        const key = checkpointStorageKey(game.mode);
+        if (!key) return;
+        try {
+          localStorage.setItem(key, JSON.stringify(checkpointState));
+        } catch (error) {
+          checkpointSaveIssue = `${checkpointModeName(game.mode)}のチェックポイントを保存できません: ${error.message}`;
+          setCheckpointSaveStatus(checkpointSaveIssue);
+          if (game.state === "shop" && !shopMessage.textContent.includes(checkpointSaveIssue)) {
+            shopMessage.textContent += ` ${checkpointSaveIssue}`;
+          }
+          return;
+        }
+        checkpointSaveIssue = "";
+        updateCheckpointStartOptions();
+        const nextWaveStatus = game.mode === "endless"
+          ? `LOOP ${endlessLoopForWave(game.wave + 1)} / WAVE ${endlessWaveInCycle(game.wave + 1)}`
+          : game.wave >= MAX_WAVE ? "クリア結果" : `WAVE ${game.wave + 1}`;
+        setCheckpointSaveStatus(`チェックポイントを自動保存しました。${nextWaveStatus}から再開できます。`);
+        const savedMessage = "チェックポイントを自動保存しました。";
+        if (game.state === "shop" && !shopMessage.textContent.includes(savedMessage)) {
+          shopMessage.textContent += ` ${savedMessage}`;
+        }
+      }
+
+      function restartFromCheckpoint() {
+        if (!checkpointState) return startGame();
+        game.mode = checkpointState.mode || game.mode;
+        const positions = [[660, 540], [680, 575]];
+        game.players = checkpointState.players.map((saved, index) => {
+          const [x, y] = positions[index];
+          const player = createPlayer(saved.id, x, y, saved.controlType, saved.gamepadSlot);
+          player.healCharges = saved.healCharges;
+          player.shields = saved.shields;
+          player.coins = saved.coins;
+          player.upgrades = { ...saved.upgrades };
+          player.shopPurchases = { ...saved.shopPurchases };
+          player.passiveSkill = saved.passiveSkill;
+          player.activeSkill = saved.activeSkill;
+          return player;
+        });
+        game.enemies = [];
+        game.bullets = [];
+        game.beams = [];
+        game.particles = [];
+        game.damageNumbers = [];
+        game.wave = checkpointState.wave;
+        game.score = checkpointState.score;
+        setMapForWave(game.wave + 1);
+        game.wavePause = 0.6;
+        game.state = "playing";
+        game.gamepads.clear();
+        shopPanel.classList.add("hidden");
+        pausePanel.classList.add("hidden");
+        rangeShopPanel.classList.add("hidden");
+        duelRewardPanel.classList.add("hidden");
+        menu.classList.add("hidden");
+        updateRangeShopButton();
+      }
+
+      function createPlayer(id, x, y, controlType, gamepadSlot) {
+        return {
+          id, x, y, controlType, gamepadSlot, radius: 15, hp: 3, maxHp: 3,
+          speed: 235, fireCooldown: 0, beamDamageCooldown: 0, beamHeat: 0, beamOverheat: 0,
+          parryTimer: 0, parryLock: 0,
+          invulnerable: 0, dead: false, facing: id === 1 ? 0 : Math.PI,
+          aimAngle: id === 1 ? 0 : Math.PI, aimTarget: null, autoAimHeld: false, autoAimTarget: null,
+          vaultCooldown: 0, vaultTimer: 0, vaultKeyDown: false,
+          healCharges: 1, shields: 0, healKeyDown: false,
+          coins: 0, upgrades: { damage: 0, fireRate: 0, spread: 0, homing: 0, beam: 0, ricochet: 0, piercing: 0 },
+          shopPurchases: {},
+          shieldWidth: 25,
+          passiveSkill: null, activeSkill: null, activeCooldown: 0,
+          activeParryTimer: 0, armorPulse: 0, skillKeyDown: false
+        };
+      }
+
+      function useHealing(player) {
+        if (player.dead || player.healCharges <= 0 || player.hp >= player.maxHp) return false;
+        player.healCharges--;
+        player.hp = player.maxHp;
+        burst(player.x, player.y, "#72e6d0", 12);
+        return true;
+      }
+
+      function addHealStock(player) {
+        if (player.healCharges < 2) player.healCharges++;
+        else player.shields++;
+      }
+
+      function setShopSelection(playerId, index) {
+        if (!game.shopOffers.length) return;
+        game.shopSelection[playerId] = (index + game.shopOffers.length) % game.shopOffers.length;
+        shopOffersElement.querySelectorAll(".shop-item").forEach((card, cardIndex) => {
+          if (playerId === 1) card.classList.toggle("is-selected-p1", cardIndex === game.shopSelection[1]);
+          if (playerId === 2) card.classList.toggle("is-selected-p2", cardIndex === game.shopSelection[2]);
+        });
+      }
+
+      function upgradeMaxLabel(itemId) {
+        const maxLevel = MAX_UPGRADE_LEVELS[itemId];
+        return Number.isFinite(maxLevel) ? `Lv ${maxLevel}` : "上限なし";
+      }
+
+      function upgradeLevelLabel(player, itemId) {
+        return `${player.upgrades[itemId]}/${Number.isFinite(MAX_UPGRADE_LEVELS[itemId]) ? MAX_UPGRADE_LEVELS[itemId] : "∞"}`;
+      }
+
+      function isUpgradeMaxed(player, itemId) {
+        const maxLevel = MAX_UPGRADE_LEVELS[itemId];
+        return Number.isFinite(maxLevel) && player.upgrades[itemId] >= maxLevel;
+      }
+
+      function upgradeOffer(itemId) {
+        const item = UPGRADE_ITEMS[itemId];
+        const description = game.mode === "shield" ? SHIELD_UPGRADE_DESCRIPTIONS[itemId] : item.description;
+        return {
+          type: "upgrade", itemId,
+          ...item, description: `${description} 最大: ${upgradeMaxLabel(itemId)}。`
+        };
+      }
+
+      function createShopOffers(player = null) {
+        const upgradeIds = Object.keys(UPGRADE_ITEMS).filter((itemId) =>
+          !player || !isUpgradeMaxed(player, itemId)
+        );
+        for (let i = upgradeIds.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [upgradeIds[i], upgradeIds[j]] = [upgradeIds[j], upgradeIds[i]];
+        }
+        const activeIds = Object.keys(ACTIVE_SKILLS).filter((skillId) =>
+          (game.mode !== "shield" || skillId === "dodge")
+          && (!player || player.activeSkill !== skillId)
+        );
+        const activeSkillId = activeIds.length
+          ? activeIds[Math.floor(Math.random() * activeIds.length)]
+          : null;
+        const offers = [
+          {
+            type: "heal", price: 2, name: "回復アイテム",
+            description: "所持数+1（最大2）。2個所持中に購入するとシールド+1（1回攻撃を防ぐ）。使用時HP全回復。"
+          },
+          ...upgradeIds.slice(0, player && player.passiveSkill === "coinCollector" ? 3 : 2)
+            .map((itemId) => upgradeOffer(itemId)),
+          ...(player && player.passiveSkill === "coinCollector" ? [] : [
+            { type: "passive", skillId: "coinCollector", ...PASSIVE_SKILLS.coinCollector }
+          ]),
+          ...(activeSkillId ? [{ type: "active", skillId: activeSkillId, ...ACTIVE_SKILLS[activeSkillId] }] : [])
+        ];
+        for (const itemId of upgradeIds) {
+          if (offers.length >= 5) break;
+          if (!offers.some((offer) => offer.type === "upgrade" && offer.itemId === itemId)) {
+            offers.push(upgradeOffer(itemId));
+          }
+        }
+        return offers;
+      }
+
+      function offerPurchaseKey(offer) {
+        if (offer.type === "upgrade") return `upgrade:${offer.itemId}`;
+        if (offer.type === "passive") return `passive:${offer.skillId}`;
+        if (offer.type === "active") return `active:${offer.skillId}`;
+        return offer.type;
+      }
+
+      function offerPrice(player, offer) {
+        const purchaseCount = player.shopPurchases[offerPurchaseKey(offer)] || 0;
+        return offer.price + Math.floor(purchaseCount / 2);
+      }
+
+      function playerCanBuyOffer(player, offer) {
+        if (player.coins < offerPrice(player, offer)) return false;
+        if (offer.type === "upgrade" && isUpgradeMaxed(player, offer.itemId)) return false;
+        if (offer.type === "passive" && player.passiveSkill === offer.skillId) return false;
+        if (offer.type === "active" && player.activeSkill === offer.skillId) return false;
+        return true;
+      }
+
+      function shopUnavailableReason(player, offer) {
+        if (offer.type === "upgrade" && isUpgradeMaxed(player, offer.itemId)) return "MAX";
+        if (offer.type === "passive" && player.passiveSkill === offer.skillId) return "装備中";
+        if (offer.type === "active" && player.activeSkill === offer.skillId) return "装備中";
+        if (player.coins < offerPrice(player, offer)) return `コイン不足 (${player.coins}/${offerPrice(player, offer)}C)`;
+        return "";
+      }
+
+      function updateShopButtons() {
+        shopBalance.textContent = game.players.map((player) => `P${player.id}: ${player.coins} COINS`).join("　");
+        const healStock = shopOffersElement.querySelector("[data-heal-stock]");
+        if (healStock) {
+          healStock.textContent = `所持数: ${game.players.map((player) => `P${player.id} ${player.healCharges}/2 + シールド${player.shields}`).join(" / ")}`;
+        }
+        shopOffersElement.querySelectorAll("[data-upgrade-status]").forEach((status) => {
+          const itemId = status.dataset.upgradeStatus;
+          status.textContent = game.players.map((player) =>
+            `P${player.id} Lv ${upgradeLevelLabel(player, itemId)}`
+          ).join(" / ");
+        });
+        shopOffersElement.querySelectorAll("button[data-shop-index]").forEach((button) => {
+          const offer = game.shopOffers[Number(button.dataset.shopIndex)];
+          const player = game.players.find((candidate) => candidate.id === Number(button.dataset.shopPlayer));
+          const canBuy = player && playerCanBuyOffer(player, offer);
+          const price = player ? offerPrice(player, offer) : offer.price;
+          button.disabled = !canBuy;
+          button.textContent = canBuy
+            ? `P${button.dataset.shopPlayer} 購入 (${price}C)`
+            : `P${button.dataset.shopPlayer} ${player ? shopUnavailableReason(player, offer) : "購入不可"}`;
+        });
+      }
+
+      function buyShopOffer(index, playerId) {
+        const offer = game.shopOffers[index];
+        const player = game.players.find((candidate) => candidate.id === playerId);
+        if (!offer || !player || !playerCanBuyOffer(player, offer)) return;
+        const purchaseKey = offerPurchaseKey(offer);
+        player.coins -= offerPrice(player, offer);
+        player.shopPurchases[purchaseKey] = (player.shopPurchases[purchaseKey] || 0) + 1;
+        applyShopOffer(player, offer);
+        if (["campaign", "endless"].includes(game.mode)) saveCheckpoint();
+        updateShopButtons();
+      }
+
+      function applyShopOffer(player, offer) {
+        if (offer.type === "heal") {
+          addHealStock(player);
+        } else if (offer.type === "upgrade") {
+          player.upgrades[offer.itemId]++;
+          if (offer.itemId === "homing") player.upgrades.homing = Math.min(5, player.upgrades.homing);
+        } else if (offer.type === "passive") {
+          player.passiveSkill = offer.skillId;
+        } else if (offer.type === "active") {
+          player.activeSkill = offer.skillId;
+          player.activeCooldown = 0;
+        }
+      }
+
+      function openDuelReward(loser, winner) {
+        game.duelLoserId = loser.id;
+        game.duelWinnerId = winner.id;
+        game.duelRewardOffers = createShopOffers(loser);
+        game.duelRewardSelection = 0;
+        game.state = "duelReward";
+        game.bullets = [];
+        game.beams = [];
+        game.gamepads.clear();
+        duelRewardMessage.textContent = `P${winner.id}の勝利！ P${loser.id}は能力を1つ無料で選び、再戦します。`;
+        duelRewardTip.textContent = loser.controlType === "gamepad"
+          ? "ゲームパッド: 十字キーで選択 / Aで決定"
+          : loser.id === 1 ? "P1: ←→で選択 / Enterで決定" : "P2: J・Lで選択 / NumpadEnterで決定";
+        duelRewardList.innerHTML = game.duelRewardOffers.map((offer, index) => {
+          const title = offer.type === "upgrade" ? UPGRADE_ITEMS[offer.itemId].name
+            : offer.type === "passive" ? `パッシブ: ${offer.name}`
+              : offer.type === "active" ? `アクティブ: ${offer.name}` : offer.name;
+          return `<button class="duel-reward-choice" type="button" data-duel-reward-choice="${index}">
+            <strong>${title}</strong><span>${offer.description}</span><small>無料で獲得</small>
+          </button>`;
+        }).join("");
+        duelRewardPanel.classList.remove("hidden");
+        setDuelRewardSelection(0);
+      }
+
+      function setDuelRewardSelection(index) {
+        if (!game.duelRewardOffers.length) return;
+        game.duelRewardSelection = (index + game.duelRewardOffers.length) % game.duelRewardOffers.length;
+        duelRewardList.querySelectorAll(".duel-reward-choice").forEach((button, buttonIndex) => {
+          button.classList.toggle("is-selected-p1", buttonIndex === game.duelRewardSelection && game.duelLoserId === 1);
+          button.classList.toggle("is-selected-p2", buttonIndex === game.duelRewardSelection && game.duelLoserId === 2);
+        });
+      }
+
+      function chooseDuelReward(index) {
+        if (game.state !== "duelReward") return;
+        const offer = game.duelRewardOffers[index];
+        const loser = game.players.find((player) => player.id === game.duelLoserId);
+        if (!offer || !loser) return;
+        applyShopOffer(loser, offer);
+        const spawnPoints = { 1: [390, 420], 2: [1210, 420] };
+        for (const player of game.players) {
+          const [x, y] = spawnPoints[player.id];
+          player.x = x;
+          player.y = y;
+          player.dead = false;
+          player.hp = player.maxHp;
+          player.invulnerable = 1.2;
+          player.facing = player.id === 1 ? 0 : Math.PI;
+          player.aimAngle = player.facing;
+          player.fireCooldown = 0;
+          player.beamDamageCooldown = 0;
+          player.beamHeat = 0;
+          player.beamOverheat = 0;
+          player.parryTimer = 0;
+          player.parryLock = 0;
+          player.activeParryTimer = 0;
+          player.activeCooldown = 0;
+          player.armorPulse = 0;
+          player.vaultCooldown = 0;
+          player.vaultTimer = 0;
+        }
+        game.bullets = [];
+        game.beams = [];
+        game.particles = [];
+        game.damageNumbers = [];
+        game.enemies = [];
+        game.state = "playing";
+        game.gamepads.clear();
+        duelRewardPanel.classList.add("hidden");
+        updateRangeShopButton();
+      }
+
+      function continueFromShop() {
+        if (game.state !== "shop") return;
+        if (game.wave % 3 === 0) saveCheckpoint();
+        shopPanel.classList.add("hidden");
+        if (game.mode !== "endless" && game.wave >= MAX_WAVE) {
+          game.state = "won";
+          return;
+        }
+        game.state = "playing";
+        game.wavePause = 0.6;
+      }
+
+      function reviveDeadPlayersAtCheckpoint() {
+        for (const player of game.players) {
+          if (!player.dead) continue;
+          let spawn = null;
+          for (let distance = 0; distance <= WORLD.width && !spawn; distance += NAV_CELL) {
+            for (let direction = 0; direction < 8; direction++) {
+              const angle = direction * Math.PI / 4;
+              const x = clamp(WORLD.width / 2 + Math.cos(angle) * distance, 50, WORLD.width - 50);
+              const y = clamp(WORLD.height / 2 + Math.sin(angle) * distance, 50, WORLD.height - 50);
+              const overlapsPlayer = game.players.some((other) =>
+                other !== player && !other.dead
+                && Math.hypot(other.x - x, other.y - y) < other.radius + player.radius + 8
+              );
+              if (!blocked(x, y, player.radius) && !overlapsPlayer) {
+                spawn = { x, y };
+                break;
+              }
+            }
+          }
+          if (!spawn) throw new Error(`Could not find a safe checkpoint spawn for player ${player.id}.`);
+          player.x = spawn.x;
+          player.y = spawn.y;
+          player.dead = false;
+          player.hp = player.maxHp;
+          player.invulnerable = 1.2;
+          player.parryTimer = 0;
+          player.parryLock = 0;
+          player.activeParryTimer = 0;
+          burst(player.x, player.y, player.id === 1 ? "#72e6d0" : "#6eafff", 12);
+        }
+      }
+
+      function openShop() {
+        reviveDeadPlayersAtCheckpoint();
+        game.shopOffers = createShopOffers();
+        const isEndless = game.mode === "endless";
+        const cycleWave = isEndless ? endlessWaveInCycle(game.wave) : game.wave;
+        const loop = isEndless ? endlessLoopForWave(game.wave) : 1;
+        shopEyebrow.textContent = isEndless ? "ENDLESS CHECKPOINT" : "BOSS DEFEATED / CHECKPOINT";
+        shopTitle.textContent = isEndless
+          ? `LOOP ${loop} / WAVE ${cycleWave} CHECKPOINT`
+          : `WAVE ${game.wave} CHECKPOINT`;
+        shopMessage.textContent = "各プレイヤーが自分のコインで購入。アクティブスキルは別のスキルを買うと入れ替わります。";
+        shopContinueButton.textContent = !isEndless && game.wave >= MAX_WAVE
+          ? "リザルトへ"
+          : isEndless
+            ? `次のWAVEへ (LOOP ${endlessLoopForWave(game.wave + 1)} / WAVE ${endlessWaveInCycle(game.wave + 1)})`
+            : `次のWAVEへ (${game.wave + 1}/${MAX_WAVE})`;
+        shopOffersElement.innerHTML = game.shopOffers.map((offer, index) => {
+          const title = offer.type === "passive" ? `パッシブ: ${offer.name}`
+            : offer.type === "active" ? `アクティブ: ${offer.name}` : offer.name;
+          const stockDisplay = offer.type === "heal" ? '<span class="shop-stock" data-heal-stock></span>' : "";
+          const upgradeStatus = offer.type === "upgrade"
+            ? `<span class="shop-stock" data-upgrade-status="${offer.itemId}"></span>`
+            : "";
+          const playerButtons = game.players.map((player) =>
+            `<button class="shop-purchase${player.id === 2 ? " p2" : ""}" type="button" data-shop-index="${index}" data-shop-player="${player.id}">P${player.id} 購入 (${offer.price}C)</button>`
+          ).join("");
+          return `<article class="shop-item" data-shop-card="${index}">
+            <strong>${title}</strong>
+            <span class="shop-price">初回価格: ${offer.price} コイン</span>
+            <span>${offer.description}</span>
+            ${stockDisplay}
+            ${upgradeStatus}
+            ${playerButtons}
+          </article>`;
+        }).join("");
+        shopPanel.classList.remove("hidden");
+        game.state = "shop";
+        if (["campaign", "endless"].includes(game.mode)) saveCheckpoint();
+        game.shopSelection = { 1: 0, 2: 0 };
+        updateShopButtons();
+        for (const player of game.players) setShopSelection(player.id, 0);
+        for (const player of game.players) {
+          if (player.controlType !== "gamepad") continue;
+          const pad = readGamepad(player.gamepadSlot);
+          if (pad) game.gamepads.set(`shop-confirm-${pad.index}`, pad.confirm);
+        }
+      }
+
+      function openRangeShop() {
+        if (game.mode !== "range" || !["playing", "paused"].includes(game.state)) return;
+        game.rangeShopReturnState = game.state;
+        game.rangeShopOffers = [
+          { type: "heal", key: "heal", price: 2, name: "回復アイテム", description: "所持数+1（最大2）。2個所持中に購入するとシールド+1（1回攻撃を防ぐ）。使用時HP全回復。" },
+          ...Object.keys(UPGRADE_ITEMS).map((itemId) => ({
+            ...upgradeOffer(itemId), key: `upgrade:${itemId}`
+          })),
+          ...Object.entries(PASSIVE_SKILLS).map(([skillId, skill]) => ({
+            type: "passive", skillId, key: `passive:${skillId}`, ...skill
+          })),
+          ...Object.entries(ACTIVE_SKILLS).map(([skillId, skill]) => ({
+            type: "active", skillId, key: `active:${skillId}`, ...skill
+          }))
+        ];
+        game.rangeShopSelection = { 1: 0, 2: 0 };
+        rangeShopPanel.classList.remove("hidden");
+        pausePanel.classList.add("hidden");
+        game.state = "rangeShop";
+        renderRangeShop();
+        updateRangeShopButton();
+      }
+
+      function closeRangeShop() {
+        if (game.state !== "rangeShop") return;
+        rangeShopPanel.classList.add("hidden");
+        game.state = game.rangeShopReturnState;
+        if (game.state === "paused") pausePanel.classList.remove("hidden");
+        updateRangeShopButton();
+      }
+
+      function rangeItemStatus(player, offer) {
+        if (offer.type === "heal") return `所持数 ${player.healCharges}/2 + シールド${player.shields}`;
+        if (offer.type === "upgrade") return `Lv ${upgradeLevelLabel(player, offer.itemId)}`;
+        if (offer.type === "passive") return player.passiveSkill === offer.skillId ? "装備中" : "未装備";
+        return player.activeSkill === offer.skillId ? "装備中" : "未装備";
+      }
+
+      function rangeCanBuy(player, offer) {
+        if (offer.type === "heal") return true;
+        if (offer.type === "upgrade") return !isUpgradeMaxed(player, offer.itemId);
+        if (offer.type === "passive") return player.passiveSkill !== offer.skillId;
+        if (offer.type === "active") return player.activeSkill !== offer.skillId;
+        return true;
+      }
+
+      function rangeCanSell(player, offer) {
+        if (offer.type === "heal") return player.healCharges > 0 || player.shields > 0;
+        if (offer.type === "upgrade") return player.upgrades[offer.itemId] > 0;
+        if (offer.type === "passive") return player.passiveSkill === offer.skillId;
+        return player.activeSkill === offer.skillId;
+      }
+
+      function renderRangeShop() {
+        rangeShopBalance.textContent = game.players.map((player) => `P${player.id}: ${player.coins} COINS`).join("　");
+        rangeShopItems.innerHTML = game.rangeShopOffers.map((offer, index) => {
+          const playerStatus = game.players
+            .map((player) => `P${player.id} ${rangeItemStatus(player, offer)}`)
+            .join(" / ");
+          const playerButtons = game.players.map((player) => {
+            const p2 = player.id === 2 ? " p2" : "";
+            return `<button class="range-buy${p2}" type="button" data-range-index="${index}" data-range-player="${player.id}" data-range-action="buy" ${rangeCanBuy(player, offer) ? "" : "disabled"}>P${player.id} 購入</button>
+              <button class="sell-button${p2}" type="button" data-range-index="${index}" data-range-player="${player.id}" data-range-action="sell" ${rangeCanSell(player, offer) ? "" : "disabled"}>売却 +${offer.price}C</button>`;
+          }).join("");
+          return `<article class="range-shop-item" data-range-card="${index}">
+            <div><strong>${offer.name}</strong><small>${offer.description}<br><span class="shop-stock">${playerStatus}</span></small></div>
+            <div class="range-shop-actions">${playerButtons}</div>
+          </article>`;
+        }).join("");
+        for (const player of game.players) setRangeShopSelection(player.id, game.rangeShopSelection[player.id]);
+      }
+
+      function setRangeShopSelection(playerId, index) {
+        if (!game.rangeShopOffers.length) return;
+        game.rangeShopSelection[playerId] = (index + game.rangeShopOffers.length) % game.rangeShopOffers.length;
+        rangeShopItems.querySelectorAll(".range-shop-item").forEach((card, cardIndex) => {
+          if (playerId === 1) card.classList.toggle("is-selected-p1", cardIndex === game.rangeShopSelection[1]);
+          if (playerId === 2) card.classList.toggle("is-selected-p2", cardIndex === game.rangeShopSelection[2]);
+        });
+      }
+
+      function buyRangeItem(index, playerId) {
+        const offer = game.rangeShopOffers[index];
+        const player = game.players.find((candidate) => candidate.id === playerId);
+        if (!offer || !player || !rangeCanBuy(player, offer)) return;
+        if (offer.type === "heal") {
+          addHealStock(player);
+        } else if (offer.type === "upgrade") {
+          player.upgrades[offer.itemId]++;
+        } else if (offer.type === "passive") {
+          player.passiveSkill = offer.skillId;
+        } else if (offer.type === "active") {
+          player.activeSkill = offer.skillId;
+          player.activeCooldown = 0;
+          player.activeParryTimer = 0;
+          player.armorPulse = 0;
+        }
+        renderRangeShop();
+      }
+
+      function sellRangeItem(index, playerId) {
+        const offer = game.rangeShopOffers[index];
+        const player = game.players.find((candidate) => candidate.id === playerId);
+        if (!offer || !player || !rangeCanSell(player, offer)) return;
+        if (offer.type === "heal") {
+          if (player.shields > 0) player.shields--;
+          else player.healCharges--;
+        } else if (offer.type === "upgrade") {
+          player.upgrades[offer.itemId]--;
+          if (offer.itemId === "beam" && player.upgrades.beam === 0) {
+            player.beamDamageCooldown = 0;
+            player.beamHeat = 0;
+            player.beamOverheat = 0;
+          }
+        } else if (offer.type === "passive") {
+          player.passiveSkill = null;
+        } else if (offer.type === "active") {
+          player.activeSkill = null;
+          player.activeCooldown = 0;
+          player.activeParryTimer = 0;
+          player.armorPulse = 0;
+        }
+        player.coins += offer.price;
+        renderRangeShop();
+      }
+
+      function updateRangeShopInput() {
+        for (const player of game.players) {
+          if (player.controlType !== "gamepad") continue;
+          const pad = readGamepad(player.gamepadSlot);
+          if (!pad) continue;
+          const wasLeft = game.gamepads.get(`range-left-${pad.index}`) || false;
+          const wasRight = game.gamepads.get(`range-right-${pad.index}`) || false;
+          const wasBuy = game.gamepads.get(`range-buy-${pad.index}`) || false;
+          const wasSell = game.gamepads.get(`range-sell-${pad.index}`) || false;
+          if (pad.shopLeft && !wasLeft) setRangeShopSelection(player.id, game.rangeShopSelection[player.id] - 1);
+          if (pad.shopRight && !wasRight) setRangeShopSelection(player.id, game.rangeShopSelection[player.id] + 1);
+          if (pad.confirm && !wasBuy) buyRangeItem(game.rangeShopSelection[player.id], player.id);
+          if (pad.sell && !wasSell) sellRangeItem(game.rangeShopSelection[player.id], player.id);
+          game.gamepads.set(`range-left-${pad.index}`, pad.shopLeft);
+          game.gamepads.set(`range-right-${pad.index}`, pad.shopRight);
+          game.gamepads.set(`range-buy-${pad.index}`, pad.confirm);
+          game.gamepads.set(`range-sell-${pad.index}`, pad.sell);
+        }
+      }
+
+      rangeShopItems.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-range-index][data-range-player][data-range-action]");
+        if (!button) return;
+        const index = Number(button.dataset.rangeIndex);
+        const playerId = Number(button.dataset.rangePlayer);
+        setRangeShopSelection(playerId, index);
+        if (button.dataset.rangeAction === "buy") buyRangeItem(index, playerId);
+        else sellRangeItem(index, playerId);
+      });
+      rangeShopOpenButton.addEventListener("click", openRangeShop);
+      rangeShopCloseButton.addEventListener("click", closeRangeShop);
+      pausedRangeShopButton.addEventListener("click", openRangeShop);
+      resumeButton.addEventListener("click", resumeGame);
+      returnToMenuButton.addEventListener("click", returnToMenu);
+
+      shopOffersElement.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-shop-index][data-shop-player]");
+        if (button) {
+          const index = Number(button.dataset.shopIndex);
+          const playerId = Number(button.dataset.shopPlayer);
+          setShopSelection(playerId, index);
+          buyShopOffer(index, playerId);
+        }
+      });
+      shopContinueButton.addEventListener("click", continueFromShop);
+      duelRewardList.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-duel-reward-choice]");
+        if (button) chooseDuelReward(Number(button.dataset.duelRewardChoice));
+      });
+
+      startButton.addEventListener("click", startGame);
+      window.addEventListener("keydown", (event) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+        if (!event.repeat) {
+          if (event.code === "Escape" && !enemyCodexPanel.classList.contains("hidden")) {
+            closeEnemyCodex();
+            return;
+          }
+          if (event.code === "Escape" && game.state === "duelReward") {
+            returnToMenu();
+            return;
+          }
+          if (event.code === "Space" && game.state === "playing") {
+            for (const player of game.players) {
+              if (player.controlType === "keyboard") triggerParry(player);
+            }
+          }
+          if (event.code === "Escape" && game.state === "playing") pauseGame();
+          else if (event.code === "Escape" && game.state === "paused") resumeGame();
+          else if (event.code === "Escape" && game.state === "rangeShop") closeRangeShop();
+          if (event.code === "KeyB" && game.mode === "range" && game.state === "playing") openRangeShop();
+        }
+        keys.add(event.code);
+      });
+      window.addEventListener("keydown", (event) => {
+        if (event.repeat) return;
+        if (game.state === "rangeShop") {
+          if (["ArrowLeft", "ArrowUp"].includes(event.code)) {
+            setRangeShopSelection(1, game.rangeShopSelection[1] - 1);
+          } else if (["ArrowRight", "ArrowDown"].includes(event.code)) {
+            setRangeShopSelection(1, game.rangeShopSelection[1] + 1);
+          } else if (event.code === "Enter") {
+            if (event.shiftKey) sellRangeItem(game.rangeShopSelection[1], 1);
+            else buyRangeItem(game.rangeShopSelection[1], 1);
+          } else if (event.code === "KeyJ") {
+            setRangeShopSelection(2, game.rangeShopSelection[2] - 1);
+          } else if (event.code === "KeyL") {
+            setRangeShopSelection(2, game.rangeShopSelection[2] + 1);
+          } else if (event.code === "NumpadEnter") {
+            if (event.shiftKey) sellRangeItem(game.rangeShopSelection[2], 2);
+            else buyRangeItem(game.rangeShopSelection[2], 2);
+          }
+          return;
+        }
+        if (game.state === "duelReward") {
+          if (game.duelLoserId === 1) {
+            if (event.code === "ArrowLeft" || event.code === "ArrowUp") {
+              setDuelRewardSelection(game.duelRewardSelection - 1);
+            } else if (event.code === "ArrowRight" || event.code === "ArrowDown") {
+              setDuelRewardSelection(game.duelRewardSelection + 1);
+            } else if (event.code === "Enter") {
+              chooseDuelReward(game.duelRewardSelection);
+            }
+          } else if (game.duelLoserId === 2) {
+            if (event.code === "KeyJ") {
+              setDuelRewardSelection(game.duelRewardSelection - 1);
+            } else if (event.code === "KeyL") {
+              setDuelRewardSelection(game.duelRewardSelection + 1);
+            } else if (event.code === "NumpadEnter") {
+              chooseDuelReward(game.duelRewardSelection);
+            }
+          }
+          return;
+        }
+        if (game.state !== "shop") return;
+        if (["ArrowLeft", "ArrowUp"].includes(event.code)) {
+          setShopSelection(1, game.shopSelection[1] - 1);
+        } else if (["ArrowRight", "ArrowDown"].includes(event.code)) {
+          setShopSelection(1, game.shopSelection[1] + 1);
+        } else if (event.code === "KeyJ") {
+          setShopSelection(2, game.shopSelection[2] - 1);
+        } else if (event.code === "KeyL") {
+          setShopSelection(2, game.shopSelection[2] + 1);
+        } else if (event.code === "Enter") {
+          buyShopOffer(game.shopSelection[1], 1);
+        } else if (event.code === "NumpadEnter") {
+          buyShopOffer(game.shopSelection[2], 2);
+        } else if (event.code === "Escape") {
+          continueFromShop();
+        }
+      });
+      window.addEventListener("keyup", (event) => keys.delete(event.code));
+      window.addEventListener("blur", () => {
+        keys.clear();
+        mouse.down = false;
+        mouse.rightDown = false;
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        mouse.x = event.clientX;
+        mouse.y = event.clientY;
+      });
+      canvas.addEventListener("mousedown", (event) => {
+        if (event.button === 0) mouse.down = true;
+        if (event.button === 2) mouse.rightDown = true;
+      });
+      window.addEventListener("mouseup", (event) => {
+        if (event.button === 0) mouse.down = false;
+        if (event.button === 2) mouse.rightDown = false;
+      });
+      canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+      window.addEventListener("gamepadconnected", (event) => {
+        game.gamepads.set(event.gamepad.index, true);
+      });
+      window.addEventListener("gamepaddisconnected", (event) => {
+        game.gamepads.delete(event.gamepad.index);
+      });
+
+      function triggerParry(player) {
+        if (!player || player.dead || player.parryLock > 0 || game.state !== "playing" || game.mode === "shield") return;
+        player.parryTimer = 0.22;
+        player.parryLock = 0.48;
+        burst(player.x, player.y, "#72e6d0", 5);
+      }
+
+      function activateSkill(player, movement) {
+        if (!player || player.dead || game.state !== "playing" || !player.activeSkill || player.activeCooldown > 0) return;
+        if (game.mode === "shield" && player.activeSkill === "armor") return;
+        player.activeCooldown = 10;
+        if (player.activeSkill === "autoParry") {
+          player.activeParryTimer = 3;
+          burst(player.x, player.y, "#fff08a", 14);
+        } else if (player.activeSkill === "dodge") {
+          const direction = Math.hypot(movement.x, movement.y) > 0.1
+            ? normalize(movement.x, movement.y)
+            : { x: Math.cos(player.aimAngle), y: Math.sin(player.aimAngle) };
+          let x = player.x, y = player.y;
+          for (let distance = 8; distance <= 120; distance += 8) {
+            const nextX = player.x + direction.x * distance;
+            const nextY = player.y + direction.y * distance;
+            if (blocked(nextX, nextY, player.radius)) break;
+            x = nextX;
+            y = nextY;
+          }
+          player.x = x;
+          player.y = y;
+          player.invulnerable = Math.max(player.invulnerable, 0.25);
+          burst(x, y, "#8fe9ff", 12);
+        } else if (player.activeSkill === "armor") {
+          const shieldRadius = 135;
+          for (const bullet of game.bullets) {
+            if (bullet.owner === "enemy" && Math.hypot(bullet.x - player.x, bullet.y - player.y) <= shieldRadius) {
+              bullet.life = 0;
+            }
+          }
+          const pelletCount = 18;
+          for (let i = 0; i < pelletCount; i++) {
+            const angle = i / pelletCount * Math.PI * 2;
+            const speed = 390;
+            game.bullets.push({
+              x: player.x + Math.cos(angle) * 20,
+              y: player.y + Math.sin(angle) * 20,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              radius: 5, owner: "player",
+              ownerPlayerId: player.id,
+              damage: 1 + player.upgrades.damage * 0.5,
+              life: 1.4, color: player.id === 1 ? "#72e6d0" : "#6eafff"
+            });
+          }
+          player.armorPulse = 0.4;
+          burst(player.x, player.y, "#8fe9ff", 18);
+        }
+      }
+
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function normalize(x, y) {
+        const length = Math.hypot(x, y);
+        return length > 0.001 ? { x: x / length, y: y / length } : { x: 0, y: 0 };
+      }
+
+      function circleRect(x, y, radius, rect) {
+        const nearestX = clamp(x, rect.x, rect.x + rect.w);
+        const nearestY = clamp(y, rect.y, rect.y + rect.h);
+        const dx = x - nearestX;
+        const dy = y - nearestY;
+        return dx * dx + dy * dy < radius * radius;
+      }
+
+      function closestPointOnSegment(x, y, segment) {
+        const dx = segment.x2 - segment.x1;
+        const dy = segment.y2 - segment.y1;
+        const lengthSquared = dx * dx + dy * dy;
+        const progress = lengthSquared > 0
+          ? clamp(((x - segment.x1) * dx + (y - segment.y1) * dy) / lengthSquared, 0, 1)
+          : 0;
+        const pointX = segment.x1 + dx * progress;
+        const pointY = segment.y1 + dy * progress;
+        return { x: pointX, y: pointY, progress, distance: Math.hypot(x - pointX, y - pointY) };
+      }
+
+      function blocked(x, y, radius) {
+        if (x - radius < 34 || y - radius < 34 || x + radius > WORLD.width - 34 || y + radius > WORLD.height - 34) return true;
+        return obstacles.some((rect) => circleRect(x, y, radius, rect));
+      }
+
+      function moveEntity(entity, dx, dy, radius) {
+        if (!blocked(entity.x + dx, entity.y, radius)) entity.x += dx;
+        if (!blocked(entity.x, entity.y + dy, radius)) entity.y += dy;
+      }
+
+      function rayRectDistance(x, y, dx, dy, rect, padding) {
+        const bounds = [
+          [x, dx, rect.x - padding, rect.x + rect.w + padding],
+          [y, dy, rect.y - padding, rect.y + rect.h + padding]
+        ];
+        let entry = -Infinity;
+        let exit = Infinity;
+        for (const [origin, direction, min, max] of bounds) {
+          if (Math.abs(direction) < 0.0001) {
+            if (origin < min || origin > max) return null;
+            continue;
+          }
+          let near = (min - origin) / direction;
+          let far = (max - origin) / direction;
+          if (near > far) [near, far] = [far, near];
+          entry = Math.max(entry, near);
+          exit = Math.min(exit, far);
+          if (entry > exit) return null;
+        }
+        if (exit <= 0.05) return null;
+        return { entry: Math.max(0, entry), exit };
+      }
+
+      function hasClearShot(source, target) {
+        const deltaX = target.x - source.x;
+        const deltaY = target.y - source.y;
+        const distance = Math.hypot(deltaX, deltaY);
+        const direction = normalize(deltaX, deltaY);
+        const startX = source.x + direction.x * (source.radius + 3);
+        const startY = source.y + direction.y * (source.radius + 3);
+        const shotDistance = distance - source.radius - target.radius - 3;
+        if (shotDistance <= 0) return true;
+        return !obstacles.some((rect) => {
+          const hit = rayRectDistance(startX, startY, direction.x, direction.y, rect, 8);
+          return hit && hit.entry < shotDistance;
+        });
+      }
+
+      function attemptWallVault(player, movement) {
+        if (player.vaultCooldown > 0) return false;
+        const direction = Math.hypot(movement.x, movement.y) > 0.1
+          ? normalize(movement.x, movement.y)
+          : { x: Math.cos(player.aimAngle), y: Math.sin(player.aimAngle) };
+        let nearestWall = null;
+        for (const rect of obstacles) {
+          const hit = rayRectDistance(player.x, player.y, direction.x, direction.y, rect, player.radius + 1);
+          if (hit && hit.entry <= 48 && hit.exit <= 280 && (!nearestWall || hit.entry < nearestWall.entry)) {
+            nearestWall = hit;
+          }
+        }
+        if (!nearestWall) return false;
+
+        const startX = player.x;
+        const startY = player.y;
+        for (let clearance = 6; clearance <= 54; clearance += 8) {
+          const distance = nearestWall.exit + clearance;
+          const x = startX + direction.x * distance;
+          const y = startY + direction.y * distance;
+          if (blocked(x, y, player.radius)) continue;
+          player.x = x;
+          player.y = y;
+          player.vaultCooldown = 0.9;
+          player.vaultTimer = 0.2;
+          burst(startX, startY, "#72e6d0", 7);
+          burst(x, y, "#72e6d0", 10);
+          return true;
+        }
+        return false;
+      }
+
+      function getWalkability(radius) {
+        const key = Math.ceil(radius);
+        if (walkabilityCache.has(key)) return walkabilityCache.get(key);
+        const grid = new Uint8Array(NAV_COLS * NAV_ROWS);
+        for (let row = 0; row < NAV_ROWS; row++) {
+          for (let col = 0; col < NAV_COLS; col++) {
+            const x = col * NAV_CELL + NAV_CELL / 2;
+            const y = row * NAV_CELL + NAV_CELL / 2;
+            if (!blocked(x, y, radius + 2)) grid[row * NAV_COLS + col] = 1;
+          }
+        }
+        walkabilityCache.set(key, grid);
+        return grid;
+      }
+
+      function nearestWalkableCell(grid, col, row) {
+        let nearest = -1;
+        let nearestDistance = Infinity;
+        for (let index = 0; index < grid.length; index++) {
+          if (!grid[index]) continue;
+          const cellCol = index % NAV_COLS;
+          const cellRow = Math.floor(index / NAV_COLS);
+          const dx = cellCol - col;
+          const dy = cellRow - row;
+          const distance = dx * dx + dy * dy;
+          if (distance < nearestDistance) {
+            nearest = index;
+            nearestDistance = distance;
+          }
+        }
+        return nearest;
+      }
+
+      function findPath(startX, startY, radius, goal) {
+        const grid = getWalkability(radius);
+        const startCol = clamp(Math.floor(startX / NAV_CELL), 0, NAV_COLS - 1);
+        const startRow = clamp(Math.floor(startY / NAV_CELL), 0, NAV_ROWS - 1);
+        const goalCol = clamp(Math.floor(goal.x / NAV_CELL), 0, NAV_COLS - 1);
+        const goalRow = clamp(Math.floor(goal.y / NAV_CELL), 0, NAV_ROWS - 1);
+        const start = nearestWalkableCell(grid, startCol, startRow);
+        const finish = nearestWalkableCell(grid, goalCol, goalRow);
+        if (start < 0 || finish < 0 || start === finish) return [];
+
+        const previous = new Int32Array(grid.length);
+        previous.fill(-1);
+        const visited = new Uint8Array(grid.length);
+        const queue = new Int32Array(grid.length);
+        const directions = [
+          [1, 0], [-1, 0], [0, 1], [0, -1],
+          [1, 1], [1, -1], [-1, 1], [-1, -1]
+        ];
+        let head = 0, tail = 0;
+        queue[tail++] = start;
+        visited[start] = 1;
+
+        while (head < tail && !visited[finish]) {
+          const current = queue[head++];
+          const col = current % NAV_COLS;
+          const row = Math.floor(current / NAV_COLS);
+          for (const [dx, dy] of directions) {
+            const nextCol = col + dx;
+            const nextRow = row + dy;
+            if (nextCol < 0 || nextCol >= NAV_COLS || nextRow < 0 || nextRow >= NAV_ROWS) continue;
+            const next = nextRow * NAV_COLS + nextCol;
+            if (visited[next] || !grid[next]) continue;
+            if (dx && dy && (!grid[row * NAV_COLS + nextCol] || !grid[nextRow * NAV_COLS + col])) continue;
+            visited[next] = 1;
+            previous[next] = current;
+            queue[tail++] = next;
+          }
+        }
+
+        if (!visited[finish]) return [];
+        const path = [];
+        for (let current = finish; current !== start; current = previous[current]) {
+          if (current < 0) return [];
+          path.push({
+            x: (current % NAV_COLS) * NAV_CELL + NAV_CELL / 2,
+            y: Math.floor(current / NAV_COLS) * NAV_CELL + NAV_CELL / 2
+          });
+        }
+        path.reverse();
+        return path;
+      }
+
+      function setMapForWave(wave) {
+        const mapIndex = Math.floor(Math.max(0, wave - 1) / 3) % MAPS.length;
+        if (game.mapIndex === mapIndex && obstacles === MAPS[mapIndex].obstacles) return;
+        game.mapIndex = mapIndex;
+        obstacles = MAPS[mapIndex].obstacles;
+        walkabilityCache.clear();
+      }
+
+      function enemyWaypoint(enemy, goal, dt) {
+        enemy.pathTimer -= dt;
+        const goalCol = clamp(Math.floor(goal.x / NAV_CELL), 0, NAV_COLS - 1);
+        const goalRow = clamp(Math.floor(goal.y / NAV_CELL), 0, NAV_ROWS - 1);
+        const goalIndex = goalRow * NAV_COLS + goalCol;
+        if (enemy.pathTimer <= 0 || enemy.pathGoalIndex !== goalIndex) {
+          enemy.path = findPath(enemy.x, enemy.y, enemy.radius, goal);
+          enemy.pathIndex = 0;
+          enemy.pathGoalIndex = goalIndex;
+          enemy.pathTimer = 0.4;
+        }
+
+        while (enemy.pathIndex < enemy.path.length) {
+          const waypoint = enemy.path[enemy.pathIndex];
+          if (Math.hypot(waypoint.x - enemy.x, waypoint.y - enemy.y) > NAV_CELL * 0.4) return waypoint;
+          enemy.pathIndex++;
+        }
+        return Math.hypot(goal.x - enemy.x, goal.y - enemy.y) < NAV_CELL * 1.5 ? goal : null;
+      }
+
+      function homingWaypoint(bullet, goal, dt) {
+        bullet.pathTimer = (bullet.pathTimer || 0) - dt;
+        const goalCol = clamp(Math.floor(goal.x / NAV_CELL), 0, NAV_COLS - 1);
+        const goalRow = clamp(Math.floor(goal.y / NAV_CELL), 0, NAV_ROWS - 1);
+        const goalIndex = goalRow * NAV_COLS + goalCol;
+        if (bullet.pathTimer <= 0 || bullet.pathGoalIndex !== goalIndex) {
+          bullet.path = findPath(bullet.x, bullet.y, bullet.radius, goal);
+          bullet.pathIndex = 0;
+          bullet.pathGoalIndex = goalIndex;
+          bullet.pathTimer = 0.22;
+        }
+
+        while (bullet.pathIndex < bullet.path.length) {
+          const waypoint = bullet.path[bullet.pathIndex];
+          const dx = waypoint.x - bullet.x;
+          const dy = waypoint.y - bullet.y;
+          const moveX = Number.isFinite(bullet.previousX) ? bullet.x - bullet.previousX : 0;
+          const moveY = Number.isFinite(bullet.previousY) ? bullet.y - bullet.previousY : 0;
+          const passed = moveX * dx + moveY * dy <= 0 && Math.hypot(moveX, moveY) > 0;
+          if (Math.hypot(dx, dy) > bullet.radius * 1.5 && !passed) return waypoint;
+          bullet.pathIndex++;
+        }
+        return goal;
+      }
+
+      function nearestEnemy(x, y) {
+        let best = null;
+        let bestDistance = Infinity;
+        for (const enemy of game.enemies) {
+          if (enemy.hp <= 0) continue;
+          const d = Math.hypot(enemy.x - x, enemy.y - y);
+          if (d < bestDistance) { bestDistance = d; best = enemy; }
+        }
+        return best;
+      }
+
+      function nearestOpponent(player) {
+        let best = null;
+        let bestDistance = Infinity;
+        for (const candidate of game.players) {
+          if (candidate.id === player.id || candidate.dead) continue;
+          const distance = Math.hypot(candidate.x - player.x, candidate.y - player.y);
+          if (distance < bestDistance) {
+            best = candidate;
+            bestDistance = distance;
+          }
+        }
+        return best;
+      }
+
+      function targetAlongAim(player, angle) {
+        if (game.mode !== "duel") return enemyAlongAim(player, angle);
+        const target = nearestOpponent(player);
+        if (!target) return null;
+        const dirX = Math.cos(angle);
+        const dirY = Math.sin(angle);
+        const dx = target.x - player.x;
+        const dy = target.y - player.y;
+        const forward = dx * dirX + dy * dirY;
+        const crossTrack = Math.abs(dx * dirY - dy * dirX);
+        return forward > 0 && forward <= 1200 && crossTrack <= target.radius + 18 ? target : null;
+      }
+
+      function enemyAlongAim(player, angle) {
+        const dirX = Math.cos(angle);
+        const dirY = Math.sin(angle);
+        let best = null;
+        let bestDistance = Infinity;
+        for (const enemy of game.enemies) {
+          if (enemy.hp <= 0) continue;
+          const dx = enemy.x - player.x;
+          const dy = enemy.y - player.y;
+          const forward = dx * dirX + dy * dirY;
+          const crossTrack = Math.abs(dx * dirY - dy * dirX);
+          if (forward <= 0 || forward > 800 || crossTrack > enemy.radius + 18) continue;
+          if (forward < bestDistance) {
+            best = enemy;
+            bestDistance = forward;
+          }
+        }
+        return best;
+      }
+
+      function nearestPlayer(x, y) {
+        let best = null;
+        let bestDistance = Infinity;
+        for (const player of game.players) {
+          if (player.dead) continue;
+          const d = Math.hypot(player.x - x, player.y - y);
+          if (d < bestDistance) { bestDistance = d; best = player; }
+        }
+        return best;
+      }
+
+      function findBossSpawn(radius, preferred) {
+        const candidates = [preferred];
+        for (let y = 100; y <= WORLD.height - 100; y += 100) {
+          for (let x = 100; x <= WORLD.width - 100; x += 100) {
+            candidates.push({ x, y });
+          }
+        }
+        const spawn = candidates.find((candidate) => !blocked(candidate.x, candidate.y, radius));
+        if (!spawn) throw new Error("Could not find a safe boss spawn.");
+        return spawn;
+      }
+
+      function spawnWave() {
+        game.wave++;
+        setMapForWave(game.wave);
+        const waveInCycle = game.mode === "endless" ? endlessWaveInCycle(game.wave) : game.wave;
+        const checkpointTier = Math.floor(Math.max(0, game.wave - 1) / 3);
+        const amount = 5 + waveInCycle * 2;
+        for (let i = 0; i < amount; i++) {
+          const edge = Math.floor(Math.random() * 4);
+          let x, y;
+          if (edge === 0) { x = 70 + Math.random() * 1460; y = 70; }
+          else if (edge === 1) { x = 70 + Math.random() * 1460; y = 930; }
+          else if (edge === 2) { x = 70; y = 70 + Math.random() * 860; }
+          else { x = 1530; y = 70 + Math.random() * 860; }
+          if (blocked(x, y, 20)) { x = 800 + Math.random() * 100 - 50; y = edge < 2 ? 80 : 920; }
+          let type = i < 2 ? "shooter" : "runner";
+          let reinforcedTracker = false;
+          const roll = Math.random();
+          if (i === 2 && waveInCycle >= 2) type = "tracker";
+          else if (i >= 2 && waveInCycle >= 2 && roll < 0.35) type = "shooter";
+          if (type !== "tracker" && i >= 2 && waveInCycle >= 3 && roll > 0.78) {
+            type = "tracker";
+            reinforcedTracker = true;
+          }
+          const archetype = type === "tracker"
+            ? ENEMY_ARCHETYPES[reinforcedTracker ? "reinforcedTracker" : "tracker"]
+            : ENEMY_ARCHETYPES[type];
+          const stats = {
+            hp: (type === "runner" && waveInCycle >= 4 ? archetype.lateHp : archetype.hp)
+              + checkpointTier * 0.5,
+            speed: archetype.speed * (1 + checkpointTier * 0.03),
+            radius: archetype.radius,
+            color: archetype.color,
+            fire: archetype.fire / (1 + checkpointTier * 0.04)
+          };
+          game.enemies.push({
+            x, y, type, ...stats, maxHp: stats.hp, reinforced: reinforcedTracker,
+            fireCooldown: (type === "tracker" ? 1.8 + Math.random() * 1.2 : 0.8 + Math.random() * 1.5)
+              / (1 + checkpointTier * 0.04),
+            touchCooldown: 0, phase: Math.random() * Math.PI * 2,
+            path: [], pathIndex: 0, pathTimer: 0, pathGoalIndex: -1
+          });
+        }
+        if (waveInCycle % 3 === 0) {
+          const bossArchetype = waveInCycle === 21 ? "chaosBoss"
+            : waveInCycle === 18 ? "airstrikeBoss"
+            : waveInCycle === 15 ? "armorSplitterBoss"
+            : waveInCycle === 12 ? "mirrorBoss"
+            : waveInCycle === 9 ? "beamBoss"
+              : waveInCycle === 6 ? "splitterBoss" : "shotgunBoss";
+          const archetype = ENEMY_ARCHETYPES[bossArchetype];
+          const preferredSpawn = waveInCycle === 21
+            ? { x: 800, y: 350 }
+            : waveInCycle === 9 || waveInCycle === 18 ? { x: 800, y: 300 } : { x: 800, y: 100 };
+          const bossSpawn = findBossSpawn(archetype.radius, preferredSpawn);
+          const mirrorSourcePlayer = waveInCycle === 12 || waveInCycle === 21
+            ? game.players[Math.floor(Math.random() * game.players.length)]
+            : null;
+          const mirrorUpgrades = mirrorSourcePlayer
+            ? Object.fromEntries(Object.entries(mirrorSourcePlayer.upgrades)
+              .map(([upgrade, level]) => [upgrade, Math.floor(level * MIRROR_ABILITY_SCALE)]))
+            : null;
+          const endlessBossScale = game.mode === "endless"
+            ? 1 + (endlessLoopForWave(game.wave) - 1) * 0.25
+            : 1;
+          const bossHp = Math.round(archetype.hp * endlessBossScale
+            * (game.players.length === 1 ? SOLO_BOSS_HP_SCALE : 1));
+          const boss = {
+            ...bossSpawn, type: "boss", variant: archetype.variant,
+            hp: bossHp, maxHp: bossHp,
+            speed: archetype.speed, radius: archetype.radius, color: archetype.color, fire: archetype.fire,
+            fireCooldown: archetype.variant === "beam" ? archetype.fire
+              : archetype.variant === "mirror" && mirrorUpgrades.beam > 0 ? 0
+                : archetype.variant === "mirror"
+                  ? Math.max(0.22, archetype.fire * Math.pow(0.9, mirrorUpgrades.fireRate))
+                    : archetype.variant === "splitter" ? 1.6
+                      : archetype.variant === "armorSplitter" || archetype.variant === "airstrikeArmor" ? archetype.fire : 1.8,
+            beamFiring: false, beamHeat: 0, beamOverheat: 0,
+            beamDamageCooldown: 0, beamParryCooldown: 0,
+            mirrorUpgrades,
+            mirrorSkill: mirrorSourcePlayer ? mirrorSourcePlayer.activeSkill : null,
+            mirrorSourcePlayerId: mirrorSourcePlayer ? mirrorSourcePlayer.id : null,
+            activeCooldown: 0, activeParryTimer: 0, armorPulse: 0, dodgeInvulnerable: 0,
+            airstrikeCooldown: AIRSTRIKE_INTERVAL, airstrikes: [],
+            armorBarrageCooldown: 5,
+            chaosAttack: null, lastChaosAttack: null,
+            chaosAttackCooldown: archetype.variant === "chaos" ? 1.4 : 0,
+            touchCooldown: 0, phase: 0,
+            path: [], pathIndex: 0, pathTimer: 0, pathGoalIndex: -1
+          };
+          game.enemies.push(boss);
+        }
+        burst(WORLD.width / 2, WORLD.height / 2, "#72e6d0", 18);
+      }
+
+      function firePlayer(player, target) {
+        if (!target || player.fireCooldown > 0 || player.dead) return;
+        const dir = normalize(target.x - player.x, target.y - player.y);
+        if (!dir.x && !dir.y) return;
+        const baseAngle = Math.atan2(dir.y, dir.x);
+        const pelletCount = 1 + player.upgrades.spread * 2;
+        const homingLevel = player.upgrades.homing;
+        const damage = 1 + player.upgrades.damage * 0.5;
+        const pelletSpacing = 0.13 * (1 + player.upgrades.spread * 0.2);
+        const homingTarget = homingLevel > 0 ? targetAlongAim(player, baseAngle) : null;
+        const pelletHomingTargets = Array.from({ length: pelletCount }, (_, index) => {
+          const angle = baseAngle + (index - (pelletCount - 1) / 2) * pelletSpacing;
+          return homingLevel > 0 ? targetAlongAim(player, angle) : null;
+        });
+        player.facing = baseAngle;
+        const speed = 500;
+        for (let i = 0; i < pelletCount; i++) {
+          const offset = (i - (pelletCount - 1) / 2) * pelletSpacing;
+          const angle = baseAngle + offset;
+          game.bullets.push({
+            x: player.x + Math.cos(angle) * 20, y: player.y + Math.sin(angle) * 20,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            speed, turnRate: homingLevel * 1.6,
+            radius: 4, owner: "player", ownerPlayerId: player.id, damage,
+            life: game.mode === "duel" ? 3 : homingLevel > 0 ? 1.6 + homingLevel * 0.12 : 1.4,
+            homingTarget: pelletHomingTargets[i] || homingTarget,
+            path: [], pathIndex: 0, pathTimer: 0, pathGoalIndex: -1,
+            piercesRemaining: player.upgrades.piercing,
+            ricochetsRemaining: player.upgrades.ricochet,
+            hitEnemies: [],
+            color: player.id === 1 ? "#72e6d0" : "#6eafff"
+          });
+        }
+        player.fireCooldown = Math.max(0.07, 0.28 * Math.pow(0.85, player.upgrades.fireRate));
+      }
+
+      function fireBeam(player, target) {
+        if (!target || player.dead) return;
+        const aim = normalize(target.x - player.x, target.y - player.y);
+        if (!aim.x && !aim.y) return;
+        let baseAngle = Math.atan2(aim.y, aim.x);
+        const pelletCount = 1 + player.upgrades.spread * 2;
+        const pelletSpacing = 0.13 * (1 + player.upgrades.spread * 0.2);
+        const homingTarget = player.upgrades.homing > 0 ? targetAlongAim(player, baseAngle) : null;
+        if (homingTarget) baseAngle = Math.atan2(homingTarget.y - player.y, homingTarget.x - player.x);
+        const damage = 1 + player.upgrades.damage * 0.5;
+        const color = player.id === 1 ? "#72e6d0" : "#6eafff";
+        const damagedTargets = new Set();
+        const damageNow = player.beamDamageCooldown <= 0;
+        player.facing = baseAngle;
+        for (let i = 0; i < pelletCount; i++) {
+          const offset = (i - (pelletCount - 1) / 2) * pelletSpacing;
+          let angle = baseAngle + offset;
+          let x = player.x + Math.cos(angle) * 20;
+          let y = player.y + Math.sin(angle) * 20;
+          let remainingDistance = 1000;
+          let ricochets = player.upgrades.ricochet;
+          let targetHits = 0;
+          const maxTargetHits = 1 + player.upgrades.piercing;
+
+          while (remainingDistance > 1) {
+            const dx = Math.cos(angle);
+            const dy = Math.sin(angle);
+            let wallDistance = remainingDistance;
+            let wallRect = null;
+            let wallAxis = null;
+            if (dx > 0) {
+              const distance = (WORLD.width - 34 - x) / dx;
+              if (distance >= 0 && distance < wallDistance) { wallDistance = distance; wallAxis = "x"; wallRect = null; }
+            } else if (dx < 0) {
+              const distance = (34 - x) / dx;
+              if (distance >= 0 && distance < wallDistance) { wallDistance = distance; wallAxis = "x"; wallRect = null; }
+            }
+            if (dy > 0) {
+              const distance = (WORLD.height - 34 - y) / dy;
+              if (distance >= 0 && distance < wallDistance) { wallDistance = distance; wallAxis = "y"; wallRect = null; }
+            } else if (dy < 0) {
+              const distance = (34 - y) / dy;
+              if (distance >= 0 && distance < wallDistance) { wallDistance = distance; wallAxis = "y"; wallRect = null; }
+            }
+            for (const rect of obstacles) {
+              const hit = rayRectDistance(x, y, dx, dy, rect, 4);
+              if (hit && hit.entry < wallDistance) {
+                wallDistance = hit.entry;
+                wallRect = rect;
+                wallAxis = null;
+              }
+            }
+            if (wallDistance <= 0) break;
+
+            const endX = x + dx * wallDistance;
+            const endY = y + dy * wallDistance;
+            const targets = game.mode === "duel"
+              ? game.players.filter((candidate) => candidate.id !== player.id && !candidate.dead)
+              : game.enemies;
+            const candidates = targets.map((target) => {
+              const relativeX = target.x - x;
+              const relativeY = target.y - y;
+              const along = relativeX * dx + relativeY * dy;
+              const across = Math.abs(relativeX * dy - relativeY * dx);
+              return { target, along, across };
+            }).filter(({ target, along, across }) =>
+              target.hp > 0 && !damagedTargets.has(target)
+              && along >= 0 && along <= wallDistance && across < target.radius + 5
+            ).sort((a, b) => a.along - b.along);
+
+            for (const { target } of candidates) {
+              if (targetHits >= maxTargetHits) break;
+              if ((target.variant === "mirror" || target.variant === "chaos") && target.dodgeInvulnerable > 0) continue;
+              if ((target.variant === "mirror" || target.variant === "chaos") && target.activeParryTimer > 0) {
+                if (damageNow && target.beamParryCooldown <= 0) {
+                  game.beams.push({
+                    x1: target.x, y1: target.y, x2: player.x, y2: player.y,
+                    color: "#fff08a", width: 8
+                  });
+                  hurtPlayer(player, 2);
+                  target.beamParryCooldown = 0.24;
+                }
+                break;
+              }
+              damagedTargets.add(target);
+              targetHits++;
+              if (damageNow) {
+                if (game.mode === "duel") {
+                  hurtPlayer(target, damage);
+                  if (game.state !== "playing") return;
+                } else {
+                  damageEnemy(target, damage);
+                }
+              }
+            }
+
+            game.beams.push({ x1: x, y1: y, x2: endX, y2: endY, color });
+            const reachedRangeLimit = wallDistance >= remainingDistance;
+            remainingDistance -= wallDistance;
+            if (reachedRangeLimit || ricochets <= 0 || (!wallRect && !wallAxis)) break;
+
+            if (wallRect) {
+              const xEdgeDistance = Math.min(
+                Math.abs(endX - (wallRect.x - 4)),
+                Math.abs(endX - (wallRect.x + wallRect.w + 4))
+              );
+              const yEdgeDistance = Math.min(
+                Math.abs(endY - (wallRect.y - 4)),
+                Math.abs(endY - (wallRect.y + wallRect.h + 4))
+              );
+              if (Math.abs(xEdgeDistance - yEdgeDistance) < 2) {
+                angle += Math.PI;
+              } else if (xEdgeDistance < yEdgeDistance) {
+                angle = Math.PI - angle;
+              } else {
+                angle = -angle;
+              }
+            } else if (wallAxis === "x") {
+              angle = Math.PI - angle;
+            } else {
+              angle = -angle;
+            }
+            ricochets--;
+            x = endX + Math.cos(angle) * 1.5;
+            y = endY + Math.sin(angle) * 1.5;
+            remainingDistance -= 1.5;
+          }
+        }
+        if (damageNow) {
+          player.beamDamageCooldown = Math.max(
+            0.08,
+            0.24 * Math.pow(0.9, player.upgrades.beam - 1) * Math.pow(0.85, player.upgrades.fireRate)
+          );
+        }
+      }
+
+      function fireBossSplitShot(enemy, target) {
+        const dir = normalize(target.x - enemy.x, target.y - enemy.y);
+        const speed = 255 + waveForAttackSpeed() * 5;
+        fireSplitterProjectile(enemy, dir.x, dir.y, speed);
+      }
+
+      function fireSplitterProjectile(enemy, dirX, dirY, speed) {
+        game.bullets.push({
+          x: enemy.x + dirX * (enemy.radius + 3),
+          y: enemy.y + dirY * (enemy.radius + 3),
+          vx: dirX * speed, vy: dirY * speed,
+          radius: 8, owner: "enemy", damage: 1, life: 6,
+          source: enemy, splitsOnWall: true, piercePlayers: true, hitPlayers: new Set(), color: "#d38aff"
+        });
+      }
+
+      function fireBossShotgunSplit(enemy, target) {
+        const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        const pelletCount = 7;
+        const spread = 0.85;
+        const speed = 255 + waveForAttackSpeed() * 5;
+        for (let i = 0; i < pelletCount; i++) {
+          const angle = baseAngle + (i / (pelletCount - 1) - 0.5) * spread;
+          fireSplitterProjectile(enemy, Math.cos(angle), Math.sin(angle), speed);
+        }
+      }
+
+      function splitBossBullet(bullet) {
+        const pelletCount = 12;
+        const speed = 190;
+        for (let i = 0; i < pelletCount; i++) {
+          const angle = i / pelletCount * Math.PI * 2;
+          game.bullets.push({
+            x: bullet.x, y: bullet.y,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            radius: 5, owner: "enemy", damage: 1, life: 3,
+            source: bullet.source, color: "#ff85d5"
+          });
+        }
+        burst(bullet.x, bullet.y, "#e6a2ff", 12);
+      }
+
+      function damageEnemy(enemy, damage) {
+        if (enemy.hp <= 0) return;
+        if (enemy.type === "target") {
+          const dealt = Number.isFinite(enemy.hp) ? Math.min(damage, enemy.hp) : damage;
+          const damageText = Number.isInteger(dealt) ? String(dealt) : dealt.toFixed(1);
+          enemy.hp = Number.isFinite(enemy.hp) ? Math.max(0, enemy.hp - damage) : enemy.hp;
+          game.damageNumbers.push({
+            x: enemy.x, y: enemy.y - enemy.radius - 8,
+            text: `-${damageText}`, life: 0.85, maxLife: 0.85
+          });
+          if (enemy.hp <= 0) {
+            enemy.respawnTimer = 0.8;
+            burst(enemy.x, enemy.y, enemy.color, 9);
+          }
+          return;
+        }
+        enemy.hp -= damage;
+        if (enemy.hp > 0) return;
+        game.score += enemy.type === "boss" ? 500 : enemy.reinforced ? 100 : enemy.type === "tracker" ? 80 : enemy.type === "shooter" ? 65 : 40;
+        burst(enemy.x, enemy.y, enemy.color, 9);
+        if (Math.random() < 0.08 && game.players.some((p) => !p.dead && p.hp < p.maxHp)) {
+          game.particles.push({ x: enemy.x, y: enemy.y, life: 10, maxLife: 10, pickup: true });
+        }
+      }
+
+      function fireEnemy(enemy, target) {
+        const dir = normalize(target.x - enemy.x, target.y - enemy.y);
+        const speed = 245 + waveForAttackSpeed() * 10;
+        game.bullets.push({
+          x: enemy.x + dir.x * (enemy.radius + 3), y: enemy.y + dir.y * (enemy.radius + 3),
+          vx: dir.x * speed, vy: dir.y * speed,
+          radius: 6, owner: "enemy", damage: 1, life: 4, source: enemy, color: "#ff526c"
+        });
+      }
+
+      function fireTrackingEnemy(enemy, target) {
+        const dir = normalize(target.x - enemy.x, target.y - enemy.y);
+        game.bullets.push({
+          x: enemy.x + dir.x * (enemy.radius + 3), y: enemy.y + dir.y * (enemy.radius + 3),
+          vx: dir.x * 230, vy: dir.y * 230, speed: 230, turnRate: 2.35,
+          radius: 7, owner: "enemy", damage: 1, life: 6,
+          source: enemy, homingTarget: target, color: "#c19aff"
+        });
+      }
+
+      function fireBossShotgun(enemy, target) {
+        const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        const pelletCount = 7;
+        const spread = 0.85;
+        for (let i = 0; i < pelletCount; i++) {
+          const angle = baseAngle + (i / (pelletCount - 1) - 0.5) * spread;
+          const dirX = Math.cos(angle);
+          const dirY = Math.sin(angle);
+          const speed = 280;
+          game.bullets.push({
+            x: enemy.x + dirX * (enemy.radius + 3),
+            y: enemy.y + dirY * (enemy.radius + 3),
+            vx: dirX * speed, vy: dirY * speed,
+            radius: 6, owner: "enemy", damage: 1, life: 3.5,
+            source: enemy, color: "#ff718f"
+          });
+        }
+      }
+
+      function fireAirstrikeBossShotgun(enemy, target) {
+        const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        const pelletCount = 3;
+        const spacing = 0.13 * 1.2;
+        const speed = 245 + waveForAttackSpeed() * 10;
+        for (let i = 0; i < pelletCount; i++) {
+          const angle = baseAngle + (i - (pelletCount - 1) / 2) * spacing;
+          const dirX = Math.cos(angle);
+          const dirY = Math.sin(angle);
+          game.bullets.push({
+            x: enemy.x + dirX * (enemy.radius + 3),
+            y: enemy.y + dirY * (enemy.radius + 3),
+            vx: dirX * speed, vy: dirY * speed,
+            radius: 6, owner: "enemy", damage: 1, life: 3.5,
+            source: enemy, color: "#ff5968"
+          });
+        }
+      }
+
+      function fireAirstrikeBossArmorBarrage(enemy) {
+        const pelletCount = 24;
+        const speed = 420;
+        for (let i = 0; i < pelletCount; i++) {
+          const angle = i / pelletCount * Math.PI * 2;
+          game.bullets.push({
+            x: enemy.x + Math.cos(angle) * (enemy.radius + 3),
+            y: enemy.y + Math.sin(angle) * (enemy.radius + 3),
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            radius: 6, owner: "enemy", damage: 1, life: 2,
+            source: enemy, color: "#ffad62"
+          });
+        }
+        enemy.armorPulse = 0.55;
+        burst(enemy.x, enemy.y, "#ffad62", 20);
+      }
+
+      function fireMirrorBoss(enemy, target) {
+        const upgrades = enemy.mirrorUpgrades;
+        const dir = normalize(target.x - enemy.x, target.y - enemy.y);
+        const baseAngle = Math.atan2(dir.y, dir.x);
+        const pelletCount = 1 + upgrades.spread * 2;
+        const pelletSpacing = 0.13 * (1 + upgrades.spread * 0.2);
+        const damage = 1 + upgrades.damage * 0.5;
+        const speed = 420;
+        for (let i = 0; i < pelletCount; i++) {
+          const angle = baseAngle + (i - (pelletCount - 1) / 2) * pelletSpacing;
+          game.bullets.push({
+            x: enemy.x + Math.cos(angle) * (enemy.radius + 3),
+            y: enemy.y + Math.sin(angle) * (enemy.radius + 3),
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            speed, turnRate: upgrades.homing * 1.6,
+            radius: 5, owner: "enemy", damage,
+            life: upgrades.homing > 0 ? 1.6 + upgrades.homing * 0.12 : 1.4,
+            source: enemy, homingTarget: upgrades.homing > 0 ? target : null,
+            ricochetsRemaining: upgrades.ricochet,
+            piercesRemaining: upgrades.piercing,
+            hitPlayers: new Set(), color: "#ffe078"
+          });
+        }
+      }
+
+      function updateMirrorBossSkill(enemy) {
+        if (!enemy.mirrorSkill || enemy.activeCooldown > 0) return;
+        if (enemy.mirrorSkill === "autoParry") {
+          enemy.activeParryTimer = 3 * MIRROR_ABILITY_SCALE;
+          enemy.activeCooldown = 10;
+          burst(enemy.x, enemy.y, "#fff08a", 14);
+          return;
+        }
+        if (enemy.mirrorSkill === "armor") {
+          const armorRadius = 135 * MIRROR_ABILITY_SCALE;
+          const underAttack = game.bullets.some((bullet) =>
+            bullet.owner === "player" && Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) <= armorRadius
+          );
+          if (!underAttack) return;
+          enemy.activeCooldown = 10;
+          for (const bullet of game.bullets) {
+            if (bullet.owner === "player" && Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) <= armorRadius) {
+              bullet.life = 0;
+            }
+          }
+          const damage = 1 + enemy.mirrorUpgrades.damage * 0.5;
+          const pelletCount = 18 * MIRROR_ABILITY_SCALE;
+          for (let i = 0; i < pelletCount; i++) {
+            const angle = i / pelletCount * Math.PI * 2;
+            const speed = 390;
+            game.bullets.push({
+              x: enemy.x + Math.cos(angle) * 20, y: enemy.y + Math.sin(angle) * 20,
+              vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+              radius: 5, owner: "enemy", damage, life: 1.4,
+              source: enemy, color: "#8fe9ff"
+            });
+          }
+          enemy.armorPulse = 0.4;
+          burst(enemy.x, enemy.y, "#8fe9ff", 18);
+          return;
+        }
+        if (enemy.mirrorSkill === "dodge") {
+          const dodgeDistance = 120 * MIRROR_ABILITY_SCALE;
+          const threat = game.bullets.find((bullet) =>
+            bullet.owner === "player"
+            && Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) < enemy.radius + 90 * MIRROR_ABILITY_SCALE
+          );
+          if (!threat) return;
+          const direction = normalize(-threat.vx, -threat.vy);
+          let x = enemy.x, y = enemy.y;
+          for (let distance = 8; distance <= dodgeDistance; distance += 8) {
+            const nextX = enemy.x + direction.x * distance;
+            const nextY = enemy.y + direction.y * distance;
+            const overlapsPlayer = game.players.some((player) =>
+              !player.dead && Math.hypot(player.x - nextX, player.y - nextY) < player.radius + enemy.radius
+            );
+            if (blocked(nextX, nextY, enemy.radius) || overlapsPlayer) break;
+            x = nextX;
+            y = nextY;
+          }
+          if (x === enemy.x && y === enemy.y) return;
+          enemy.x = x;
+          enemy.y = y;
+          enemy.dodgeInvulnerable = 0.25 * MIRROR_ABILITY_SCALE;
+          enemy.activeCooldown = 10;
+          burst(x, y, "#8fe9ff", 12);
+        }
+      }
+
+      function updateArmorSplitterBossSkill(enemy) {
+        if (enemy.activeCooldown > 0) return;
+        const underAttack = game.bullets.some((bullet) =>
+          bullet.owner === "player" && Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) <= 135
+        );
+        if (!underAttack) return;
+        enemy.activeCooldown = 10;
+        fireArmorSplitterBossBarrage(enemy);
+      }
+
+      function fireArmorSplitterBossBarrage(enemy) {
+        for (const bullet of game.bullets) {
+          if (bullet.owner === "player" && Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) <= 135) {
+            bullet.life = 0;
+          }
+        }
+        for (let i = 0; i < 18; i++) {
+          const angle = i / 18 * Math.PI * 2;
+          const speed = 390;
+          game.bullets.push({
+            x: enemy.x + Math.cos(angle) * 20,
+            y: enemy.y + Math.sin(angle) * 20,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            radius: 5, owner: "enemy", damage: 1, life: 1.4,
+            source: enemy, color: "#ffad62"
+          });
+        }
+        enemy.armorPulse = 0.4;
+        burst(enemy.x, enemy.y, "#ffad62", 18);
+      }
+
+      function queueAirstrikeWarnings(enemy) {
+        const radius = enemy.radius + 12;
+        for (const player of game.players) {
+          if (!player.dead) {
+            enemy.airstrikes.push({
+              x: player.x, y: player.y, radius,
+              duration: AIRSTRIKE_WARNING_DURATION,
+              timeLeft: AIRSTRIKE_WARNING_DURATION,
+              detonated: false
+            });
+          }
+        }
+      }
+
+      function updateAirstrikeWarnings(enemy, dt) {
+        const detonations = [];
+        for (const strike of enemy.airstrikes) {
+          strike.timeLeft -= dt;
+          if (!strike.detonated && strike.timeLeft <= 0) {
+            strike.detonated = true;
+            strike.timeLeft = 0.25;
+            detonations.push(strike);
+            burst(strike.x, strike.y, "#ff334f", 24);
+          }
+        }
+        for (const player of game.players) {
+          if (!player.dead && detonations.some((strike) =>
+            Math.hypot(player.x - strike.x, player.y - strike.y) <= strike.radius + player.radius
+          )) {
+            hurtPlayer(player);
+          }
+        }
+        enemy.airstrikes = enemy.airstrikes.filter((strike) => strike.timeLeft > 0);
+      }
+
+      function updateAirstrikeBoss(enemy, dt) {
+        enemy.airstrikeCooldown -= dt;
+        enemy.armorBarrageCooldown -= dt;
+        if (enemy.airstrikeCooldown <= 0) {
+          queueAirstrikeWarnings(enemy);
+          enemy.airstrikeCooldown = AIRSTRIKE_INTERVAL;
+        }
+        updateAirstrikeWarnings(enemy, dt);
+
+        if (enemy.armorBarrageCooldown <= 0) {
+          fireAirstrikeBossArmorBarrage(enemy);
+          enemy.armorBarrageCooldown = 8;
+        }
+      }
+
+      function fireChaosBossAttack(enemy, target) {
+        const attack = CHAOS_BOSS_ATTACKS[Math.floor(Math.random() * CHAOS_BOSS_ATTACKS.length)];
+        enemy.lastChaosAttack = attack;
+        if (attack === "shotgun") {
+          fireBossShotgun(enemy, target);
+        } else if (attack === "splitter") {
+          fireBossSplitShot(enemy, target);
+        } else if (attack === "beam") {
+          enemy.chaosAttack = "beam";
+          enemy.beamFiring = false;
+          enemy.beamHeat = 0;
+          enemy.beamOverheat = 0;
+          enemy.beamDamageCooldown = 0;
+          enemy.beamParryCooldown = 0;
+          enemy.fireCooldown = 0;
+          return;
+        } else if (attack === "mirror") {
+          updateMirrorBossSkill(enemy);
+          if (enemy.mirrorUpgrades.beam > 0) {
+            enemy.chaosAttack = "mirrorBeam";
+            enemy.beamFiring = false;
+            enemy.beamHeat = 0;
+            enemy.beamOverheat = 0;
+            enemy.beamDamageCooldown = 0;
+            enemy.beamParryCooldown = 0;
+            enemy.fireCooldown = 0;
+            return;
+          }
+          fireMirrorBoss(enemy, target);
+        } else if (attack === "armor") {
+          fireArmorSplitterBossBarrage(enemy);
+        } else if (attack === "splitShotgun") {
+          fireBossShotgunSplit(enemy, target);
+        } else if (attack === "airstrike") {
+          queueAirstrikeWarnings(enemy);
+        } else {
+          fireAirstrikeBossArmorBarrage(enemy);
+        }
+        enemy.chaosAttackCooldown = 2 + Math.random() * 0.7;
+      }
+
+      function updateChaosBoss(enemy, target, distance, dt) {
+        updateAirstrikeWarnings(enemy, dt);
+        if (enemy.chaosAttack === "beam") {
+          updateBeamBoss(enemy, target, dt);
+          if (!enemy.beamFiring && enemy.beamOverheat <= 0 && enemy.beamHeat <= 0) {
+            enemy.chaosAttack = null;
+            enemy.chaosAttackCooldown = 1.1 + Math.random() * 0.6;
+          }
+          return;
+        }
+        if (enemy.chaosAttack === "mirrorBeam") {
+          updateMirrorBossSkill(enemy);
+          updateMirrorBeam(enemy, target, dt);
+          if (!enemy.beamFiring && enemy.beamOverheat <= 0 && enemy.beamHeat <= 0) {
+            enemy.chaosAttack = null;
+            enemy.chaosAttackCooldown = 1.1 + Math.random() * 0.6;
+          }
+          return;
+        }
+        enemy.chaosAttackCooldown -= dt;
+        if (enemy.chaosAttackCooldown <= 0 && distance < 700) {
+          fireChaosBossAttack(enemy, target);
+        }
+      }
+
+      function traceBeamSegments(x, y, angle, maxDistance, beamWidth, maxBounces) {
+        const padding = beamWidth / 2;
+        const minimum = 34 + padding;
+        const maximumX = WORLD.width - minimum;
+        const maximumY = WORLD.height - minimum;
+        let originX = x;
+        let originY = y;
+        let directionX = Math.cos(angle);
+        let directionY = Math.sin(angle);
+        let remaining = maxDistance;
+        const segments = [];
+
+        while (remaining > 1) {
+          let hitDistance = remaining;
+          let reflectX = false;
+          let reflectY = false;
+          let hitObstacle = false;
+          for (const rect of obstacles) {
+            const hit = rayRectDistance(originX, originY, directionX, directionY, rect, padding);
+            if (!hit || hit.entry >= hitDistance) continue;
+            hitDistance = hit.entry;
+            hitObstacle = true;
+            const hitX = originX + directionX * hitDistance;
+            const hitY = originY + directionY * hitDistance;
+            const xFaceDistance = Math.min(
+              Math.abs(hitX - (rect.x - padding)),
+              Math.abs(hitX - (rect.x + rect.w + padding))
+            );
+            const yFaceDistance = Math.min(
+              Math.abs(hitY - (rect.y - padding)),
+              Math.abs(hitY - (rect.y + rect.h + padding))
+            );
+            reflectX = xFaceDistance <= yFaceDistance + 0.5;
+            reflectY = yFaceDistance <= xFaceDistance + 0.5;
+          }
+          const boundaryXDistance = directionX > 0
+            ? (maximumX - originX) / directionX
+            : directionX < 0 ? (minimum - originX) / directionX : Infinity;
+          const boundaryYDistance = directionY > 0
+            ? (maximumY - originY) / directionY
+            : directionY < 0 ? (minimum - originY) / directionY : Infinity;
+          if (boundaryXDistance >= 0 && boundaryXDistance < hitDistance) {
+            hitDistance = boundaryXDistance;
+            reflectX = true;
+            reflectY = false;
+            hitObstacle = true;
+          }
+          if (boundaryYDistance >= 0 && boundaryYDistance < hitDistance) {
+            hitDistance = boundaryYDistance;
+            reflectX = false;
+            reflectY = true;
+            hitObstacle = true;
+          } else if (Math.abs(boundaryXDistance - hitDistance) < 0.5
+            && Math.abs(boundaryYDistance - hitDistance) < 0.5) {
+            reflectX = true;
+            reflectY = true;
+          }
+
+          const endX = originX + directionX * hitDistance;
+          const endY = originY + directionY * hitDistance;
+          segments.push({ x1: originX, y1: originY, x2: endX, y2: endY });
+          remaining -= hitDistance;
+          if (!hitObstacle || segments.length > maxBounces) break;
+          if (reflectX) directionX *= -1;
+          if (reflectY) directionY *= -1;
+          originX = endX;
+          originY = endY;
+        }
+        return segments;
+      }
+
+      function drawReflectedBeam(segments, parryHit, width) {
+        const hitSegment = segments[parryHit.segmentIndex];
+        game.beams.push({
+          x1: parryHit.point.x, y1: parryHit.point.y,
+          x2: hitSegment.x1, y2: hitSegment.y1,
+          color: "#fff08a", width
+        });
+        for (let index = parryHit.segmentIndex - 1; index >= 0; index--) {
+          const segment = segments[index];
+          game.beams.push({ x1: segment.x2, y1: segment.y2, x2: segment.x1, y2: segment.y1, color: "#fff08a", width });
+        }
+      }
+
+      function updateBeamBoss(enemy, target, dt) {
+        enemy.beamDamageCooldown = Math.max(0, enemy.beamDamageCooldown - dt);
+        enemy.beamParryCooldown = Math.max(0, enemy.beamParryCooldown - dt);
+        if (enemy.beamOverheat > 0) {
+          enemy.beamOverheat = Math.max(0, enemy.beamOverheat - dt);
+          enemy.beamHeat = Math.max(0, enemy.beamHeat - BEAM_HEAT_CAPACITY / BEAM_OVERHEAT_DURATION * dt);
+          if (enemy.beamOverheat === 0) enemy.beamHeat = 0;
+          return;
+        }
+        if (!enemy.beamFiring) {
+          enemy.beamHeat = Math.max(0, enemy.beamHeat - 0.35 * dt);
+          if (enemy.fireCooldown > 0) return;
+          enemy.beamFiring = true;
+        }
+
+        enemy.beamHeat = Math.min(BEAM_HEAT_CAPACITY, enemy.beamHeat + dt);
+        const beamWidth = 26;
+        const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        const segments = traceBeamSegments(enemy.x, enemy.y, angle, 900, beamWidth, 2);
+        for (const segment of segments) {
+          game.beams.push({ ...segment, color: "#5ae6ff", width: beamWidth });
+        }
+
+        let parryHit = null;
+        const hitPlayers = new Set();
+        for (let segmentIndex = 0; segmentIndex < segments.length && !parryHit; segmentIndex++) {
+          for (const player of game.players) {
+            if (player.dead) continue;
+            const point = closestPointOnSegment(player.x, player.y, segments[segmentIndex]);
+            if (point.distance > player.radius + beamWidth / 2) continue;
+            if (player.activeParryTimer > 0 || shieldFacesBeam(player, segments[segmentIndex], beamWidth)) {
+              parryHit = { player, point, segmentIndex };
+              break;
+            }
+            hitPlayers.add(player);
+          }
+        }
+
+        if (parryHit) {
+          drawReflectedBeam(segments, parryHit, beamWidth);
+          if (enemy.beamParryCooldown <= 0) {
+            damageEnemy(enemy, 3 + (game.mode === "shield" ? parryHit.player.upgrades.beam * 0.5 : 0));
+            burst(parryHit.player.x, parryHit.player.y, "#fff08a", 8);
+            enemy.beamParryCooldown = 0.24;
+          }
+        } else if (enemy.beamDamageCooldown <= 0 && hitPlayers.size > 0) {
+          for (const player of hitPlayers) hurtPlayer(player);
+          enemy.beamDamageCooldown = 0.28;
+        }
+
+        if (enemy.beamHeat >= BEAM_HEAT_CAPACITY) {
+          enemy.beamHeat = BEAM_HEAT_CAPACITY;
+          enemy.beamFiring = false;
+          enemy.beamOverheat = BEAM_OVERHEAT_DURATION;
+        }
+      }
+
+      function updateMirrorBeam(enemy, target, dt) {
+        const upgrades = enemy.mirrorUpgrades;
+        enemy.beamDamageCooldown = Math.max(0, enemy.beamDamageCooldown - dt);
+        if (enemy.beamOverheat > 0) {
+          enemy.beamOverheat = Math.max(0, enemy.beamOverheat - dt);
+          enemy.beamHeat = Math.max(0, enemy.beamHeat - BEAM_HEAT_CAPACITY / BEAM_OVERHEAT_DURATION * dt);
+          if (enemy.beamOverheat === 0) enemy.beamHeat = 0;
+          return;
+        }
+        if (!enemy.beamFiring) {
+          enemy.beamHeat = Math.max(0, enemy.beamHeat - 0.35 * dt);
+          if (enemy.fireCooldown > 0) return;
+          enemy.beamFiring = true;
+        }
+
+        enemy.beamHeat = Math.min(BEAM_HEAT_CAPACITY, enemy.beamHeat + dt);
+        const beamWidth = 12;
+        const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        const pelletCount = 1 + upgrades.spread * 2;
+        const pelletSpacing = 0.13 * (1 + upgrades.spread * 0.2);
+        const damage = 1 + upgrades.damage * 0.5;
+        const hitPlayers = new Set();
+        let parryHit = null;
+        let parrySegments = null;
+
+        for (let pellet = 0; pellet < pelletCount && !parryHit; pellet++) {
+          const angle = baseAngle + (pellet - (pelletCount - 1) / 2) * pelletSpacing;
+          const segments = traceBeamSegments(enemy.x, enemy.y, angle, 1000, beamWidth, upgrades.ricochet);
+          for (const segment of segments) game.beams.push({ ...segment, color: "#ffe078", width: beamWidth });
+          let targetHits = 0;
+          for (let segmentIndex = 0; segmentIndex < segments.length && !parryHit; segmentIndex++) {
+            const contacts = game.players.map((player) => ({
+              player,
+              point: closestPointOnSegment(player.x, player.y, segments[segmentIndex])
+            }))
+              .filter(({ player, point }) =>
+                !player.dead && point.distance <= player.radius + beamWidth / 2
+              )
+              .sort((a, b) => a.point.progress - b.point.progress);
+            for (const contact of contacts) {
+              if (contact.player.activeParryTimer > 0
+                || shieldFacesBeam(contact.player, segments[segmentIndex], beamWidth)) {
+                parryHit = { player: contact.player, point: contact.point, segmentIndex };
+                parrySegments = segments;
+                break;
+              }
+              if (targetHits >= 1 + upgrades.piercing) break;
+              if (!hitPlayers.has(contact.player)) {
+                hitPlayers.add(contact.player);
+                targetHits++;
+              }
+            }
+          }
+        }
+
+        if (parryHit) {
+          drawReflectedBeam(parrySegments, parryHit, beamWidth);
+          if (enemy.beamParryCooldown <= 0) {
+            damageEnemy(enemy, 3 + (game.mode === "shield" ? parryHit.player.upgrades.beam * 0.5 : 0));
+            enemy.beamParryCooldown = 0.24;
+          }
+        } else if (hitPlayers.size > 0 && enemy.beamDamageCooldown <= 0) {
+          for (const player of hitPlayers) hurtPlayer(player, damage);
+          enemy.beamDamageCooldown = Math.max(
+            0.08,
+            0.24 * Math.pow(0.9, upgrades.beam - 1) * Math.pow(0.85, upgrades.fireRate)
+          );
+        }
+
+        if (enemy.beamHeat >= BEAM_HEAT_CAPACITY) {
+          enemy.beamHeat = BEAM_HEAT_CAPACITY;
+          enemy.beamFiring = false;
+          enemy.beamOverheat = BEAM_OVERHEAT_DURATION;
+        }
+      }
+
+      function reflectMirrorBullet(bullet, boss) {
+        const target = nearestPlayer(boss.x, boss.y);
+        const dir = target
+          ? normalize(target.x - boss.x, target.y - boss.y)
+          : normalize(-bullet.vx, -bullet.vy);
+        bullet.x = boss.x + dir.x * (boss.radius + bullet.radius + 3);
+        bullet.y = boss.y + dir.y * (boss.radius + bullet.radius + 3);
+        bullet.vx = dir.x * 590;
+        bullet.vy = dir.y * 590;
+        bullet.owner = "enemy";
+        bullet.damage = 2;
+        bullet.life = 1.8;
+        bullet.radius = 7;
+        bullet.color = "#fff08a";
+        bullet.source = boss;
+        bullet.homingTarget = null;
+        bullet.ricochetsRemaining = 0;
+        bullet.piercesRemaining = 0;
+        bullet.hitPlayers = new Set();
+      }
+
+      function reflectBullet(bullet, player) {
+        const returnTarget = game.mode === "duel"
+          ? game.players.find((candidate) => candidate.id !== player.id && !candidate.dead)
+          : bullet.source && bullet.source.hp > 0
+            ? bullet.source
+            : nearestEnemy(player.x, player.y);
+        let dir = returnTarget && returnTarget.hp > 0
+          ? normalize(returnTarget.x - player.x, returnTarget.y - player.y)
+          : normalize(-bullet.vx, -bullet.vy);
+        if (!dir.x && !dir.y) dir = normalize(-bullet.vx, -bullet.vy);
+        bullet.x = player.x + dir.x * (player.radius + bullet.radius + 3);
+        bullet.y = player.y + dir.y * (player.radius + bullet.radius + 3);
+        const shieldMode = game.mode === "shield";
+        const bulletSpeed = shieldMode ? 590 * Math.pow(1.15, player.upgrades.fireRate) : 590;
+        bullet.vx = dir.x * bulletSpeed;
+        bullet.vy = dir.y * bulletSpeed;
+        bullet.owner = "player";
+        bullet.ownerPlayerId = player.id;
+        bullet.damage = shieldMode ? 2 * (1 + player.upgrades.damage * 0.5) : 2;
+        bullet.life = 1.8;
+        bullet.radius = 7;
+        bullet.color = "#fff08a";
+        bullet.source = null;
+        bullet.homingTarget = null;
+        bullet.returnTarget = shieldMode && player.upgrades.homing <= 0 ? null : returnTarget;
+        bullet.returnSpeed = shieldMode ? bulletSpeed : 640;
+        bullet.turnRate = shieldMode ? player.upgrades.homing * 1.6 : bullet.turnRate;
+        bullet.ricochetsRemaining = shieldMode ? player.upgrades.ricochet : 0;
+        bullet.piercesRemaining = shieldMode ? player.upgrades.piercing : 0;
+        bullet.hitEnemies = [];
+        bullet.hitPlayers = new Set();
+        burst(player.x, player.y, "#fff08a", 12);
+        game.score += 25;
+        if (shieldMode && player.upgrades.spread > 0) {
+          const pelletCount = 1 + player.upgrades.spread * 2;
+          const baseAngle = Math.atan2(dir.y, dir.x);
+          const spacing = 0.13 * (1 + player.upgrades.spread * 0.2);
+          for (let index = 0; index < pelletCount; index++) {
+            if (index === (pelletCount - 1) / 2) continue;
+            const angle = baseAngle + (index - (pelletCount - 1) / 2) * spacing;
+            game.bullets.push({
+              ...bullet,
+              vx: Math.cos(angle) * bulletSpeed,
+              vy: Math.sin(angle) * bulletSpeed,
+              hitEnemies: [],
+              hitPlayers: new Set()
+            });
+          }
+        }
+      }
+
+      function shieldBlocksBullet(player, bullet) {
+        const previousX = Number.isFinite(bullet.previousX) ? bullet.previousX : bullet.x;
+        const previousY = Number.isFinite(bullet.previousY) ? bullet.previousY : bullet.y;
+        return segmentIntersectsShield(player, previousX, previousY, bullet.x, bullet.y, bullet.radius);
+      }
+
+      function shieldFacesBeam(player, segment, beamWidth) {
+        if (game.mode !== "shield") return false;
+        return segmentIntersectsShield(
+          player, segment.x1, segment.y1, segment.x2, segment.y2, beamWidth / 2
+        );
+      }
+
+      function segmentIntersectsShield(player, startX, startY, endX, endY, padding) {
+        const forwardX = Math.cos(player.aimAngle);
+        const forwardY = Math.sin(player.aimAngle);
+        const perpendicularX = -forwardY;
+        const perpendicularY = forwardX;
+        const startDx = startX - player.x;
+        const startDy = startY - player.y;
+        const endDx = endX - player.x;
+        const endDy = endY - player.y;
+        const startForward = startDx * forwardX + startDy * forwardY;
+        const endForward = endDx * forwardX + endDy * forwardY;
+        const deltaForward = endForward - startForward;
+        if (deltaForward >= 0) return false;
+        const startAcross = startDx * perpendicularX + startDy * perpendicularY;
+        const endAcross = endDx * perpendicularX + endDy * perpendicularY;
+        const deltaAcross = endAcross - startAcross;
+        const halfWidth = player.shieldWidth + player.upgrades.spread * 5 + padding;
+        const bounds = [
+          [startForward, deltaForward, player.radius + 4 - padding, player.radius + 15 + padding],
+          [startAcross, deltaAcross, -halfWidth, halfWidth]
+        ];
+        let entry = 0;
+        let exit = 1;
+        for (const [position, delta, min, max] of bounds) {
+          if (Math.abs(delta) < 1e-9) {
+            if (position < min || position > max) return false;
+            continue;
+          }
+          let first = (min - position) / delta;
+          let last = (max - position) / delta;
+          if (first > last) [first, last] = [last, first];
+          entry = Math.max(entry, first);
+          exit = Math.min(exit, last);
+          if (entry > exit) return false;
+        }
+        return true;
+      }
+
+      function updatePlayerAim(player, pad) {
+        player.autoAimHeld = player.controlType === "gamepad"
+          ? !!(pad && pad.autoAim)
+          : player.id === 1 ? mouse.rightDown : keys.has("ControlRight");
+        player.autoAimTarget = null;
+
+        if (player.autoAimHeld) {
+          const target = game.mode === "duel" ? nearestOpponent(player) : nearestEnemy(player.x, player.y);
+          if (target && Math.hypot(target.x - player.x, target.y - player.y) < 650) {
+            player.autoAimTarget = target;
+            player.aimTarget = target;
+            player.aimAngle = Math.atan2(target.y - player.y, target.x - player.x);
+            return;
+          }
+        }
+
+        let aimX = 0, aimY = 0;
+        if (pad && Math.hypot(pad.aimX, pad.aimY) > 0.3) {
+          aimX = pad.aimX;
+          aimY = pad.aimY;
+        } else if (player.controlType === "keyboard" && player.id === 1) {
+          aimX = mouseWorld.x - player.x;
+          aimY = mouseWorld.y - player.y;
+        } else if (player.controlType === "keyboard") {
+          aimX = (keys.has("KeyL") ? 1 : 0) - (keys.has("KeyJ") ? 1 : 0);
+          aimY = (keys.has("KeyK") ? 1 : 0) - (keys.has("KeyI") ? 1 : 0);
+        }
+
+        if (aimX || aimY) {
+          player.aimAngle = Math.atan2(aimY, aimX);
+        }
+        player.aimTarget = {
+          x: player.x + Math.cos(player.aimAngle) * 500,
+          y: player.y + Math.sin(player.aimAngle) * 500
+        };
+      }
+
+      function getConnectedGamepads() {
+        const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
+        return pads.filter((candidate) => candidate && candidate.connected !== false);
+      }
+
+      function updateControllerStatus(time) {
+        if (time - lastControllerStatusUpdate < 500) return;
+        lastControllerStatusUpdate = time;
+        const pads = getConnectedGamepads();
+        controllerStatus.textContent = pads.length
+          ? `ゲームパッド検出: ${pads.length}台 (${pads[0].mapping || "標準外"}入力)`
+          : "ゲームパッド未検出 — 接続してからボタンを押し、ブラウザーに認識させてください";
+      }
+
+      function readGamepad(playerIndex) {
+        const connectedPads = getConnectedGamepads();
+        const pad = connectedPads[playerIndex];
+        if (!pad) return null;
+        const axis = (value) => Math.abs(value) < 0.16 ? 0 : value;
+        return {
+          index: pad.index,
+          moveX: axis(pad.axes[0] || 0),
+          moveY: axis(pad.axes[1] || 0),
+          aimX: axis(pad.axes[2] || 0),
+          aimY: axis(pad.axes[3] || 0),
+          heal: !!(pad.buttons[0] && pad.buttons[0].pressed),
+          confirm: !!(pad.buttons[0] && pad.buttons[0].pressed),
+          sell: !!(pad.buttons[2] && pad.buttons[2].pressed),
+          skill: !!(pad.buttons[3] && pad.buttons[3].pressed),
+          rangeShop: !!(pad.buttons[1] && pad.buttons[1].pressed),
+          pause: !!(pad.buttons[9] && pad.buttons[9].pressed),
+          back: !!(pad.buttons[8] && pad.buttons[8].pressed),
+          fire: !!(pad.buttons[7] && (pad.buttons[7].pressed || pad.buttons[7].value > 0.2)),
+          autoAim: !!(pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.2)),
+          parry: !!(pad.buttons[4] && pad.buttons[4].pressed),
+          vault: !!(pad.buttons[5] && pad.buttons[5].pressed),
+          shopLeft: !!(pad.buttons[14] && pad.buttons[14].pressed) || (pad.axes[0] || 0) < -0.6,
+          shopRight: !!(pad.buttons[15] && pad.buttons[15].pressed) || (pad.axes[0] || 0) > 0.6,
+        };
+      }
+
+      function updateGamepadMenuInput() {
+        for (const player of game.players) {
+          if (player.controlType !== "gamepad") continue;
+          const pad = readGamepad(player.gamepadSlot);
+          if (!pad) continue;
+          const wasPaused = game.gamepads.get(`pause-${pad.index}`) || false;
+          const wasRangeShop = game.gamepads.get(`range-shop-${pad.index}`) || false;
+          const wasBack = game.gamepads.get(`back-${pad.index}`) || false;
+          const wasConfirm = game.gamepads.get(`gameover-confirm-${pad.index}`) || false;
+          if ((game.state === "won" || game.state === "lost") && pad.confirm && !wasConfirm) {
+            if (game.state === "lost" && checkpointState) restartFromCheckpoint();
+            else startGame();
+          }
+          if ((game.state === "won" || game.state === "lost") && pad.back && !wasBack) {
+            returnToMenu();
+          }
+          if (pad.pause && !wasPaused) {
+            if (game.state === "playing") pauseGame();
+            else if (game.state === "paused") resumeGame();
+          }
+          if (pad.rangeShop && !wasRangeShop) {
+            if (game.mode === "range" && (game.state === "playing" || game.state === "paused")) openRangeShop();
+            else if (game.state === "rangeShop") closeRangeShop();
+            else if (game.state === "paused") returnToMenu();
+          }
+          if (pad.back && !wasBack) {
+            if (game.state === "paused") returnToMenu();
+            else if (game.state === "rangeShop") closeRangeShop();
+          }
+          game.gamepads.set(`pause-${pad.index}`, pad.pause);
+          game.gamepads.set(`range-shop-${pad.index}`, pad.rangeShop);
+          game.gamepads.set(`back-${pad.index}`, pad.back);
+          game.gamepads.set(`gameover-confirm-${pad.index}`, pad.confirm);
+        }
+      }
+
+      function playerInput(player, dt) {
+        if (player.dead) return;
+        let moveX = 0, moveY = 0, fire = false;
+        let padVaultDown = false;
+        const pad = player.controlType === "gamepad" ? readGamepad(player.gamepadSlot) : null;
+        let skillDown = false;
+        if (pad) {
+          moveX = pad.moveX;
+          moveY = pad.moveY;
+          fire = game.mode !== "shield" && pad.fire;
+          const wasHealing = game.gamepads.get(`heal-${pad.index}`) || false;
+          if (pad.heal && !wasHealing) useHealing(player);
+          game.gamepads.set(`heal-${pad.index}`, pad.heal);
+          const wasPressed = game.gamepads.get(`parry-${pad.index}`) || false;
+          if (pad.parry && !wasPressed) triggerParry(player);
+          game.gamepads.set(`parry-${pad.index}`, pad.parry);
+          skillDown = pad.skill;
+          padVaultDown = pad.vault;
+        }
+
+        if (player.controlType === "keyboard") {
+          const healKey = player.id === 1 ? "KeyQ" : "Numpad1";
+          const healDown = keys.has(healKey);
+          if (healDown && !player.healKeyDown) useHealing(player);
+          player.healKeyDown = healDown;
+          skillDown = keys.has(player.id === 1 ? "ShiftLeft" : "ShiftRight");
+          if (player.id === 1) {
+            moveX = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
+            moveY = (keys.has("KeyS") ? 1 : 0) - (keys.has("KeyW") ? 1 : 0);
+            fire = game.mode !== "shield" && mouse.down;
+          } else {
+            moveX = (keys.has("ArrowRight") ? 1 : 0) - (keys.has("ArrowLeft") ? 1 : 0);
+            moveY = (keys.has("ArrowDown") ? 1 : 0) - (keys.has("ArrowUp") ? 1 : 0);
+            fire = game.mode !== "shield" && keys.has("Enter");
+          }
+        }
+
+        const direction = normalize(moveX, moveY);
+        if (skillDown && !player.skillKeyDown) activateSkill(player, direction);
+        player.skillKeyDown = skillDown;
+        const vaultKey = player.id === 1 ? "KeyE" : "Numpad0";
+        const keyVaultDown = player.controlType === "keyboard" && keys.has(vaultKey);
+        if (keyVaultDown && !player.vaultKeyDown) attemptWallVault(player, direction);
+        player.vaultKeyDown = keyVaultDown;
+        if (pad && padVaultDown) {
+          const wasPressed = game.gamepads.get(`vault-${pad.index}`) || false;
+          if (!wasPressed) attemptWallVault(player, direction);
+          game.gamepads.set(`vault-${pad.index}`, true);
+        } else if (pad) {
+          game.gamepads.set(`vault-${pad.index}`, false);
+        }
+        moveEntity(player, direction.x * player.speed * dt, direction.y * player.speed * dt, player.radius);
+
+        player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+        player.beamDamageCooldown = Math.max(0, player.beamDamageCooldown - dt);
+        player.parryTimer = Math.max(0, player.parryTimer - dt);
+        player.parryLock = Math.max(0, player.parryLock - dt);
+        player.invulnerable = Math.max(0, player.invulnerable - dt);
+        player.activeCooldown = Math.max(0, player.activeCooldown - dt);
+        player.activeParryTimer = Math.max(0, player.activeParryTimer - dt);
+        player.armorPulse = Math.max(0, player.armorPulse - dt);
+        player.vaultCooldown = Math.max(0, player.vaultCooldown - dt);
+        player.vaultTimer = Math.max(0, player.vaultTimer - dt);
+        updatePlayerAim(player, pad);
+        player.facing = player.aimAngle;
+        if (game.mode === "shield") {
+          player.beamHeat = 0;
+          player.beamOverheat = 0;
+        } else if (player.upgrades.beam > 0) {
+          updateBeamHeat(player, dt, fire);
+          if (fire && player.beamOverheat <= 0) fireBeam(player, player.aimTarget);
+          else player.beamDamageCooldown = 0;
+        } else if (fire && player.fireCooldown <= 0) {
+          firePlayer(player, player.aimTarget);
+        }
+      }
+
+      function updateBeamHeat(beamUser, dt, firing) {
+        if (beamUser.beamOverheat > 0) {
+          beamUser.beamOverheat = Math.max(0, beamUser.beamOverheat - dt);
+          beamUser.beamHeat = Math.max(
+            0,
+            beamUser.beamHeat - PLAYER_BEAM_HEAT_CAPACITY / PLAYER_BEAM_OVERHEAT_DURATION * dt
+          );
+          if (beamUser.beamOverheat === 0) beamUser.beamHeat = 0;
+          return;
+        }
+        if (firing) {
+          beamUser.beamHeat = Math.min(PLAYER_BEAM_HEAT_CAPACITY, beamUser.beamHeat + dt);
+          if (beamUser.beamHeat >= PLAYER_BEAM_HEAT_CAPACITY) {
+            beamUser.beamOverheat = PLAYER_BEAM_OVERHEAT_DURATION;
+          }
+        } else {
+          beamUser.beamHeat = Math.max(0, beamUser.beamHeat - 0.35 * dt);
+        }
+      }
+
+      function updateShopInput() {
+        for (const player of game.players) {
+          if (player.controlType !== "gamepad") continue;
+          const pad = readGamepad(player.gamepadSlot);
+          if (!pad) continue;
+          const wasLeft = game.gamepads.get(`shop-left-${pad.index}`) || false;
+          const wasRight = game.gamepads.get(`shop-right-${pad.index}`) || false;
+          const wasConfirm = game.gamepads.get(`shop-confirm-${pad.index}`) || false;
+          if (pad.shopLeft && !wasLeft) setShopSelection(player.id, game.shopSelection[player.id] - 1);
+          if (pad.shopRight && !wasRight) setShopSelection(player.id, game.shopSelection[player.id] + 1);
+          if (pad.confirm && !wasConfirm) buyShopOffer(game.shopSelection[player.id], player.id);
+          game.gamepads.set(`shop-left-${pad.index}`, pad.shopLeft);
+          game.gamepads.set(`shop-right-${pad.index}`, pad.shopRight);
+          game.gamepads.set(`shop-confirm-${pad.index}`, pad.confirm);
+        }
+      }
+
+      function updateDuelRewardInput() {
+        const player = game.players.find((candidate) => candidate.id === game.duelLoserId);
+        if (!player || player.controlType !== "gamepad") return;
+        const pad = readGamepad(player.gamepadSlot);
+        if (!pad) return;
+        const wasLeft = game.gamepads.get(`duel-left-${pad.index}`) || false;
+        const wasRight = game.gamepads.get(`duel-right-${pad.index}`) || false;
+        const wasConfirm = game.gamepads.get(`duel-confirm-${pad.index}`) || false;
+        if (pad.shopLeft && !wasLeft) setDuelRewardSelection(game.duelRewardSelection - 1);
+        if (pad.shopRight && !wasRight) setDuelRewardSelection(game.duelRewardSelection + 1);
+        if (pad.confirm && !wasConfirm) chooseDuelReward(game.duelRewardSelection);
+        game.gamepads.set(`duel-left-${pad.index}`, pad.shopLeft);
+        game.gamepads.set(`duel-right-${pad.index}`, pad.shopRight);
+        game.gamepads.set(`duel-confirm-${pad.index}`, pad.confirm);
+      }
+
+      function updateEnemies(dt) {
+        for (const enemy of game.enemies) {
+          if (enemy.type === "target") {
+            if (enemy.hp <= 0) {
+              enemy.respawnTimer -= dt;
+              if (enemy.respawnTimer <= 0) enemy.hp = enemy.maxHp;
+            }
+            continue;
+          }
+          if (enemy.hp <= 0) continue;
+          enemy.fireCooldown -= dt;
+          enemy.touchCooldown -= dt;
+          if (enemy.variant === "mirror" || enemy.variant === "armorSplitter" || enemy.variant === "chaos") {
+            enemy.activeCooldown = Math.max(0, enemy.activeCooldown - dt);
+            enemy.armorPulse = Math.max(0, enemy.armorPulse - dt);
+            if (enemy.variant === "mirror" || enemy.variant === "chaos") {
+              enemy.activeParryTimer = Math.max(0, enemy.activeParryTimer - dt);
+              enemy.beamParryCooldown = Math.max(0, enemy.beamParryCooldown - dt);
+              enemy.dodgeInvulnerable = Math.max(0, enemy.dodgeInvulnerable - dt);
+            }
+          } else if (enemy.variant === "airstrikeArmor") {
+            enemy.armorPulse = Math.max(0, enemy.armorPulse - dt);
+          }
+          const target = nearestPlayer(enemy.x, enemy.y);
+          if (!target) continue;
+          if (game.mode === "shield" && enemy.type === "runner" && enemy.fireCooldown <= 0) {
+            fireEnemy(enemy, target);
+            enemy.fireCooldown = 2.6 + Math.random() * 0.8;
+          }
+          if (enemy.variant === "mirror") updateMirrorBossSkill(enemy);
+          if (enemy.variant === "armorSplitter") updateArmorSplitterBossSkill(enemy);
+          if (enemy.variant === "airstrikeArmor") updateAirstrikeBoss(enemy, dt);
+          const dx = target.x - enemy.x;
+          const dy = target.y - enemy.y;
+          const distance = Math.hypot(dx, dy) || 1;
+          let moveFactor = 1;
+          if (enemy.type === "boss") {
+            if (distance < 220) moveFactor = -0.6;
+            else if (distance < 340) moveFactor = 0;
+            if (enemy.variant === "beam") {
+              updateBeamBoss(enemy, target, dt);
+              if (enemy.hp <= 0) continue;
+            } else if (enemy.variant === "mirror" && enemy.mirrorUpgrades.beam > 0) {
+              updateMirrorBeam(enemy, target, dt);
+              if (enemy.hp <= 0) continue;
+            } else if (enemy.variant === "chaos") {
+              updateChaosBoss(enemy, target, distance, dt);
+              if (enemy.hp <= 0) continue;
+            } else if (enemy.fireCooldown <= 0 && distance < 700) {
+              if (enemy.variant === "splitter") {
+                fireBossSplitShot(enemy, target);
+                enemy.fireCooldown = enemy.fire * (0.9 + Math.random() * 0.2);
+              } else if (enemy.variant === "armorSplitter") {
+                fireBossShotgunSplit(enemy, target);
+                enemy.fireCooldown = enemy.fire * (0.9 + Math.random() * 0.2);
+              } else if (enemy.variant === "airstrikeArmor") {
+                fireAirstrikeBossShotgun(enemy, target);
+                enemy.fireCooldown = enemy.fire * (0.9 + Math.random() * 0.2);
+              } else if (enemy.variant === "mirror") {
+                fireMirrorBoss(enemy, target);
+                enemy.fireCooldown = Math.max(0.22, enemy.fire * Math.pow(0.9, enemy.mirrorUpgrades.fireRate));
+              } else {
+                fireBossShotgun(enemy, target);
+                enemy.fireCooldown = enemy.fire * (0.9 + Math.random() * 0.2);
+              }
+            }
+          } else if (enemy.type === "shooter" || enemy.type === "tracker") {
+            if (distance < 150) moveFactor = -0.75;
+            else if (distance < (enemy.type === "tracker" ? 290 : 250)) moveFactor = 0;
+            const fireRange = enemy.type === "tracker" ? 650 : 520;
+            if (enemy.fireCooldown <= 0 && distance < fireRange) {
+              if (enemy.type === "tracker") fireTrackingEnemy(enemy, target);
+              else fireEnemy(enemy, target);
+              enemy.fireCooldown = enemy.fire * (0.85 + Math.random() * 0.35);
+            }
+          }
+          if (enemy.type !== "tracker" && !hasClearShot(enemy, target)) moveFactor = 1;
+          if (moveFactor !== 0) {
+            let goal = target;
+            if (moveFactor < 0) {
+              const away = normalize(enemy.x - target.x, enemy.y - target.y);
+              goal = {
+                x: clamp(enemy.x + away.x * 240, 50, WORLD.width - 50),
+                y: clamp(enemy.y + away.y * 240, 50, WORLD.height - 50)
+              };
+            }
+            const waypoint = enemyWaypoint(enemy, goal, dt);
+            if (waypoint) {
+              const direction = normalize(waypoint.x - enemy.x, waypoint.y - enemy.y);
+              const speed = enemy.speed * Math.abs(moveFactor);
+              moveEntity(enemy, direction.x * speed * dt, direction.y * speed * dt, enemy.radius);
+            }
+          }
+          if (distance < enemy.radius + target.radius + 2 && enemy.touchCooldown <= 0) {
+            hurtPlayer(target);
+            enemy.touchCooldown = 0.85;
+          }
+        }
+        game.enemies = game.enemies.filter((enemy) => enemy.type === "target" || enemy.hp > 0);
+      }
+
+      function hurtPlayer(player, damage = 1) {
+        if (player.invulnerable > 0 || player.dead) return;
+        player.invulnerable = 0.9;
+        if (player.shields > 0) {
+          player.shields--;
+          burst(player.x, player.y, "#8fe9ff", 14);
+          return;
+        }
+        player.hp -= damage;
+        burst(player.x, player.y, "#ff6076", 12);
+        if (player.hp <= 0) {
+          player.dead = true;
+          if (game.mode === "duel") {
+            const winner = game.players.find((candidate) => !candidate.dead);
+            if (winner) {
+              game.duelWins[winner.id]++;
+              game.duelWinnerId = winner.id;
+              if (game.duelWins[winner.id] >= DUEL_WINS_TO_WIN) {
+                game.state = "won";
+                game.bullets = [];
+                game.beams = [];
+                game.gamepads.clear();
+              } else {
+                openDuelReward(player, winner);
+              }
+            } else game.state = "lost";
+          } else if (game.players.every((p) => p.dead)) {
+            game.state = "lost";
+          }
+        }
+      }
+
+      function ricochetBulletAtWall(bullet, previousX, previousY, hitRect, hitBoundary) {
+        if (hitBoundary) {
+          if (bullet.x - bullet.radius < 34 || bullet.x + bullet.radius > WORLD.width - 34) {
+            bullet.vx = -bullet.vx;
+            bullet.x = previousX;
+          }
+          if (bullet.y - bullet.radius < 34 || bullet.y + bullet.radius > WORLD.height - 34) {
+            bullet.vy = -bullet.vy;
+            bullet.y = previousY;
+          }
+          return;
+        }
+        const hitX = circleRect(bullet.x, previousY, bullet.radius, hitRect);
+        const hitY = circleRect(previousX, bullet.y, bullet.radius, hitRect);
+        if (hitX && !hitY) {
+          bullet.vx = -bullet.vx;
+          bullet.x = previousX;
+        } else if (hitY && !hitX) {
+          bullet.vy = -bullet.vy;
+          bullet.y = previousY;
+        } else {
+          bullet.vx = -bullet.vx;
+          bullet.vy = -bullet.vy;
+          bullet.x = previousX;
+          bullet.y = previousY;
+        }
+      }
+
+      function updateBullets(dt) {
+        const bulletsToUpdate = game.bullets;
+        game.bullets = [];
+        for (const bullet of bulletsToUpdate) {
+          if (game.state !== "playing") break;
+          const previousX = bullet.x;
+          const previousY = bullet.y;
+          bullet.life -= dt;
+          if (bullet.life <= 0) continue;
+          if (bullet.owner === "player" && bullet.homingTarget && !bullet.returnTarget) {
+            if (bullet.homingTarget.hp <= 0) {
+              bullet.homingTarget = game.mode === "duel"
+                ? game.players.find((player) => player.id !== bullet.ownerPlayerId && !player.dead)
+                : nearestEnemy(bullet.x, bullet.y);
+            }
+            if (bullet.homingTarget) {
+              const waypoint = homingWaypoint(bullet, bullet.homingTarget, dt);
+              const targetAngle = Math.atan2(waypoint.y - bullet.y, waypoint.x - bullet.x);
+              const currentAngle = Math.atan2(bullet.vy, bullet.vx);
+              const delta = Math.atan2(Math.sin(targetAngle - currentAngle), Math.cos(targetAngle - currentAngle));
+              const followingPath = bullet.pathIndex < bullet.path.length;
+              const angle = followingPath
+                ? targetAngle
+                : currentAngle + clamp(delta, -bullet.turnRate * dt, bullet.turnRate * dt);
+              bullet.vx = Math.cos(angle) * bullet.speed;
+              bullet.vy = Math.sin(angle) * bullet.speed;
+            }
+          }
+          if (bullet.owner === "enemy" && bullet.homingTarget) {
+            if (bullet.homingTarget.dead) bullet.homingTarget = nearestPlayer(bullet.x, bullet.y);
+            if (bullet.homingTarget) {
+              const targetAngle = Math.atan2(bullet.homingTarget.y - bullet.y, bullet.homingTarget.x - bullet.x);
+              const currentAngle = Math.atan2(bullet.vy, bullet.vx);
+              const delta = Math.atan2(Math.sin(targetAngle - currentAngle), Math.cos(targetAngle - currentAngle));
+              const angle = currentAngle + clamp(delta, -bullet.turnRate * dt, bullet.turnRate * dt);
+              bullet.vx = Math.cos(angle) * bullet.speed;
+              bullet.vy = Math.sin(angle) * bullet.speed;
+            }
+          }
+          if (bullet.owner === "player" && bullet.returnTarget) {
+            if (bullet.returnTarget.hp <= 0) bullet.returnTarget = nearestEnemy(bullet.x, bullet.y);
+            if (bullet.returnTarget) {
+              const dir = normalize(bullet.returnTarget.x - bullet.x, bullet.returnTarget.y - bullet.y);
+              bullet.vx = dir.x * bullet.returnSpeed;
+              bullet.vy = dir.y * bullet.returnSpeed;
+            }
+          }
+          bullet.x += bullet.vx * dt;
+          bullet.y += bullet.vy * dt;
+          bullet.previousX = previousX;
+          bullet.previousY = previousY;
+          if (bullet.owner === "enemy" || game.mode === "duel" && bullet.owner === "player") {
+            const hitWall = obstacles.some((rect) => circleRect(bullet.x, bullet.y, bullet.radius, rect));
+            const hitBoundary = bullet.x - bullet.radius < 34 || bullet.y - bullet.radius < 34
+              || bullet.x + bullet.radius > WORLD.width - 34 || bullet.y + bullet.radius > WORLD.height - 34;
+            if (hitWall || hitBoundary) {
+              if (bullet.splitsOnWall) {
+                splitBossBullet(bullet);
+                bullet.life = 0;
+                continue;
+              }
+              const hitRect = obstacles.find((rect) => circleRect(bullet.x, bullet.y, bullet.radius, rect));
+              if (bullet.ricochetsRemaining > 0) {
+                bullet.ricochetsRemaining--;
+                ricochetBulletAtWall(bullet, previousX, previousY, hitRect, hitBoundary);
+              } else {
+                bullet.life = 0;
+                continue;
+              }
+            }
+            for (const player of game.players) {
+              if (player.dead) continue;
+              if (game.mode === "duel" && bullet.owner === "player" && player.id === bullet.ownerPlayerId) continue;
+              const distance = Math.hypot(bullet.x - player.x, bullet.y - player.y);
+              if ((game.mode === "shield" && bullet.owner === "enemy" && shieldBlocksBullet(player, bullet))
+                || (player.activeParryTimer > 0 && distance < player.radius + bullet.radius)
+                || (player.parryTimer > 0 && distance < player.radius + bullet.radius + 16)) {
+                reflectBullet(bullet, player);
+                break;
+              }
+              if (distance < player.radius + bullet.radius
+                && !(bullet.hitPlayers && bullet.hitPlayers.has(player.id))) {
+                hurtPlayer(player, bullet.damage);
+                if (bullet.piercePlayers) {
+                  bullet.hitPlayers.add(player.id);
+                } else if (bullet.piercesRemaining > 0) {
+                  bullet.piercesRemaining--;
+                  if (!bullet.hitPlayers) bullet.hitPlayers = new Set();
+                  bullet.hitPlayers.add(player.id);
+                } else {
+                  if (!bullet.hitPlayers) bullet.hitPlayers = new Set();
+                  bullet.hitPlayers.add(player.id);
+                  bullet.life = 0;
+                  break;
+                }
+              }
+            }
+          } else {
+            for (const enemy of game.enemies) {
+              if (enemy.hp <= 0) continue;
+              if (bullet.hitEnemies && bullet.hitEnemies.includes(enemy)) continue;
+              if (Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) < bullet.radius + enemy.radius) {
+                if ((enemy.variant === "mirror" || enemy.variant === "chaos") && enemy.activeParryTimer > 0) {
+                  reflectMirrorBullet(bullet, enemy);
+                  break;
+                }
+                if ((enemy.variant === "mirror" || enemy.variant === "chaos") && enemy.dodgeInvulnerable > 0) {
+                  bullet.life = 0;
+                  break;
+                }
+                damageEnemy(enemy, bullet.damage);
+                if (bullet.hitEnemies) bullet.hitEnemies.push(enemy);
+                if (bullet.piercesRemaining > 0) {
+                  bullet.piercesRemaining--;
+                } else {
+                  bullet.life = 0;
+                  break;
+                }
+              }
+            }
+            const hitRect = obstacles.find((rect) => circleRect(bullet.x, bullet.y, bullet.radius, rect));
+            const hitBoundary = bullet.x - bullet.radius < 34 || bullet.y - bullet.radius < 34
+              || bullet.x + bullet.radius > WORLD.width - 34 || bullet.y + bullet.radius > WORLD.height - 34;
+            if ((hitRect || hitBoundary) && bullet.life > 0) {
+              if (bullet.ricochetsRemaining > 0) {
+                bullet.ricochetsRemaining--;
+                ricochetBulletAtWall(bullet, previousX, previousY, hitRect, hitBoundary);
+              } else {
+                bullet.life = 0;
+              }
+            }
+          }
+          if (bullet.life > 0) game.bullets.push(bullet);
+        }
+      }
+
+      function burst(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 35 + Math.random() * 140;
+          game.particles.push({
+            x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            life: 0.25 + Math.random() * 0.35, maxLife: 0.6, color
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (const particle of game.particles) {
+          if (particle.pickup) {
+            particle.life -= dt;
+            for (const player of game.players) {
+              if (!player.dead && player.hp < player.maxHp && Math.hypot(particle.x - player.x, particle.y - player.y) < 27) {
+                player.hp++;
+                particle.life = 0;
+                burst(particle.x, particle.y, "#72e6d0", 8);
+              }
+            }
+          } else {
+            particle.life -= dt;
+            particle.x += (particle.vx || 0) * dt;
+            particle.y += (particle.vy || 0) * dt;
+            particle.vx *= 0.95;
+            particle.vy *= 0.95;
+          }
+        }
+        game.particles = game.particles.filter((particle) => particle.life > 0);
+        for (const damageNumber of game.damageNumbers) {
+          damageNumber.life -= dt;
+          damageNumber.y -= 30 * dt;
+        }
+        game.damageNumbers = game.damageNumbers.filter((damageNumber) => damageNumber.life > 0);
+      }
+
+      function update(dt) {
+        updateGamepadMenuInput();
+        if (game.state === "duelReward") {
+          game.beams = [];
+          updateDuelRewardInput();
+          return;
+        }
+        if (game.state === "shop") {
+          game.beams = [];
+          updateShopInput();
+          return;
+        }
+        if (game.state === "rangeShop") {
+          game.beams = [];
+          updateRangeShopInput();
+          return;
+        }
+        if (game.state !== "playing") {
+          game.beams = [];
+          return;
+        }
+        game.beams = [];
+        if (game.wavePause > 0) {
+          game.wavePause -= dt;
+          if (game.wavePause <= 0) {
+            if (game.mode !== "endless" && game.wave >= MAX_WAVE) {
+              game.state = "won";
+              return;
+            }
+            if (game.mode === "campaign" || game.mode === "endless" || game.mode === "shield") spawnWave();
+          }
+        }
+
+        for (const player of game.players) {
+          if (game.state !== "playing") break;
+          playerInput(player, dt);
+        }
+        if (game.state !== "playing") return;
+        updateEnemies(dt);
+        updateBullets(dt);
+        updateParticles(dt);
+
+        if ((game.mode === "campaign" || game.mode === "endless" || game.mode === "shield") && game.state === "playing"
+          && game.enemies.length === 0 && game.wave > 0 && game.wavePause <= 0) {
+          const bossBonus = game.wave % 3 === 0 ? game.wave / 3 * 2 : 0;
+          for (const player of game.players) {
+            player.coins += 1 + (player.passiveSkill === "coinCollector" ? 1 : 0) + bossBonus;
+          }
+          if (game.wave % 3 === 0) {
+            openShop();
+          } else if (game.mode !== "endless" && game.wave >= MAX_WAVE) {
+            game.state = "won";
+          } else {
+            game.wavePause = 1.6;
+          }
+        }
+      }
+
+      function cameraTransform() {
+        const active = game.players.filter((p) => !p.dead);
+        const focusX = active.length ? active.reduce((sum, p) => sum + p.x, 0) / active.length : WORLD.width / 2;
+        const focusY = active.length ? active.reduce((sum, p) => sum + p.y, 0) / active.length : WORLD.height / 2;
+        const baseScale = Math.min(viewWidth / 920, viewHeight / 620, 1.15);
+        let targetScale = baseScale;
+        if (active.length > 1) {
+          const edgePadding = Math.min(96, Math.min(viewWidth, viewHeight) * 0.12);
+          const playerSpanX = Math.abs(active[0].x - active[1].x) + active[0].radius + active[1].radius;
+          const playerSpanY = Math.abs(active[0].y - active[1].y) + active[0].radius + active[1].radius;
+          targetScale = Math.min(
+            baseScale,
+            (viewWidth - edgePadding * 2) / Math.max(1, playerSpanX),
+            (viewHeight - edgePadding * 2) / Math.max(1, playerSpanY)
+          );
+        }
+        scale = targetScale < scale ? targetScale : scale + (targetScale - scale) * 0.12;
+        const halfW = viewWidth / scale / 2;
+        const halfH = viewHeight / scale / 2;
+        game.camera.x = halfW >= WORLD.width / 2 ? WORLD.width / 2 : clamp(focusX, halfW, WORLD.width - halfW);
+        game.camera.y = halfH >= WORLD.height / 2 ? WORLD.height / 2 : clamp(focusY, halfH, WORLD.height - halfH);
+        mouseWorld = {
+          x: (mouse.x - viewWidth / 2) / scale + game.camera.x,
+          y: (mouse.y - viewHeight / 2) / scale + game.camera.y
+        };
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, viewWidth, viewHeight);
+        cameraTransform();
+        ctx.save();
+        ctx.translate(viewWidth / 2, viewHeight / 2);
+        ctx.scale(scale, scale);
+        ctx.translate(-game.camera.x, -game.camera.y);
+        drawMap();
+        drawAirstrikeWarnings();
+        drawBeams();
+        drawBullets();
+        drawEnemies();
+        drawPlayers();
+        drawParticles();
+        drawDamageNumbers();
+        ctx.restore();
+        drawOffscreenEnemyIndicators();
+        drawHud();
+        if (game.state === "won" && game.mode === "duel") {
+          drawOverlay(
+            `P${game.duelWinnerId} WINS`,
+            `${game.duelWins[1]} - ${game.duelWins[2]} / ${DUEL_WINS_TO_WIN}本先取`,
+            true,
+            "Enter / Aで再戦 / Esc / Backで設定"
+          );
+        } else if (game.state === "won") {
+          drawOverlay("SECTOR CLEAR", `${MAX_WAVE}ウェーブ突破！  スコア ${game.score}`, true);
+        }
+        if (game.state === "lost") {
+          const restartMessage = checkpointState
+            ? `EnterでWAVE${checkpointState.wave + 1}から再開 / Escで設定`
+            : "Enterで再挑戦 / Escで設定";
+          drawOverlay("SIGNAL LOST", `スコア ${game.score}`, true, restartMessage);
+        }
+      }
+
+      function drawOffscreenEnemyIndicators() {
+        if (game.state === "menu") return;
+        const centerX = viewWidth / 2;
+        const centerY = viewHeight / 2;
+        const margin = 52;
+        for (const enemy of game.enemies) {
+          const screenX = centerX + (enemy.x - game.camera.x) * scale;
+          const screenY = centerY + (enemy.y - game.camera.y) * scale;
+          const insideViewport = screenX >= 0 && screenX <= viewWidth && screenY >= 0 && screenY <= viewHeight;
+          const hiddenByHud = screenY >= 16 && screenY <= 180;
+          if (insideViewport && !hiddenByHud) continue;
+
+          const dx = screenX - centerX;
+          const dy = screenY - centerY;
+          const tx = dx === 0 ? Infinity : (centerX - margin) / Math.abs(dx);
+          const ty = dy === 0 ? Infinity : (centerY - margin) / Math.abs(dy);
+          const edgeT = Math.min(tx, ty);
+          let x = clamp(centerX + dx * edgeT, margin, viewWidth - margin);
+          let y = clamp(centerY + dy * edgeT, margin, viewHeight - margin);
+          if (x < 435 && y < 235) y = 250;
+
+          const color = enemy.type === "boss" ? enemy.variant === "chaos" ? "#d875ff" : enemy.variant === "airstrikeArmor" ? "#ff5968" : enemy.variant === "armorSplitter" ? "#ffad62" : enemy.variant === "mirror" ? "#ffe078" : enemy.variant === "beam" ? "#5ae6ff" : enemy.variant === "splitter" ? "#c08cff" : "#ff496f"
+            : enemy.type === "target" ? "#ffd36e"
+            : enemy.type === "tracker" ? "#c19aff"
+              : enemy.type === "shooter" ? "#ffb36b" : "#ff7189";
+          const angle = Math.atan2(dy, dx);
+          const size = enemy.type === "boss" ? 14 : 10;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(angle);
+          ctx.fillStyle = "#07101ddd";
+          ctx.beginPath();
+          ctx.arc(0, 0, size + 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(size + 4, 0);
+          ctx.lineTo(-size, -size);
+          ctx.lineTo(-size + 4, 0);
+          ctx.lineTo(-size, size);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          const player = nearestPlayer(enemy.x, enemy.y);
+          if (player) {
+            const distance = Math.round(Math.hypot(enemy.x - player.x, enemy.y - player.y));
+            ctx.fillStyle = "#eaf2fc";
+            ctx.font = "700 11px Segoe UI, sans-serif";
+            ctx.textAlign = x < centerX ? "left" : "right";
+            ctx.fillText(`${distance}`, x + (x < centerX ? 17 : -17), y + 4);
+          }
+        }
+        ctx.textAlign = "left";
+      }
+
+      function drawMap() {
+        const theme = MAPS[game.mapIndex].theme;
+        ctx.fillStyle = theme.floor;
+        ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+        ctx.strokeStyle = theme.grid;
+        ctx.lineWidth = 1;
+        for (let x = 50; x < WORLD.width; x += 50) {
+          ctx.beginPath(); ctx.moveTo(x, 40); ctx.lineTo(x, WORLD.height - 40); ctx.stroke();
+        }
+        for (let y = 50; y < WORLD.height; y += 50) {
+          ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(WORLD.width - 40, y); ctx.stroke();
+        }
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(38, 38, WORLD.width - 76, WORLD.height - 76);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = theme.innerBorder;
+        ctx.strokeRect(52, 52, WORLD.width - 104, WORLD.height - 104);
+        for (const rect of obstacles) {
+          ctx.fillStyle = theme.shadow;
+          ctx.fillRect(rect.x + 5, rect.y + 7, rect.w, rect.h);
+          ctx.fillStyle = theme.wall;
+          ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+          ctx.fillStyle = theme.highlight;
+          ctx.fillRect(rect.x + 3, rect.y + 3, rect.w - 6, Math.min(5, rect.h - 6));
+          ctx.strokeStyle = theme.wallStroke;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2);
+        }
+        ctx.fillStyle = theme.accent;
+        ctx.beginPath(); ctx.arc(800, 500, 48, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = theme.accentStroke;
+        ctx.beginPath(); ctx.arc(800, 500, 48, 0, Math.PI * 2); ctx.stroke();
+        ctx.save();
+        ctx.fillStyle = theme.wallStroke;
+        ctx.font = "800 16px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(MAPS[game.mapIndex].name, WORLD.width / 2, 75);
+        ctx.restore();
+      }
+
+      function drawPlayers() {
+        for (const player of game.players) {
+          if (player.dead) continue;
+          const color = player.id === 1 ? "#72e6d0" : "#6eafff";
+          const aimDistance = player.autoAimTarget
+            ? Math.min(430, Math.hypot(player.autoAimTarget.x - player.x, player.autoAimTarget.y - player.y))
+            : 175;
+          const aimEndX = player.x + Math.cos(player.aimAngle) * aimDistance;
+          const aimEndY = player.y + Math.sin(player.aimAngle) * aimDistance;
+          ctx.save();
+          ctx.globalAlpha = player.autoAimTarget ? 0.82 : 0.48;
+          ctx.strokeStyle = player.autoAimTarget ? "#fff08a" : color;
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 7]);
+          ctx.beginPath();
+          ctx.moveTo(player.x + Math.cos(player.aimAngle) * 21, player.y + Math.sin(player.aimAngle) * 21);
+          ctx.lineTo(aimEndX, aimEndY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(aimEndX, aimEndY, 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          if (player.parryTimer > 0) {
+            const progress = 1 - player.parryTimer / 0.22;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 24 + progress * 32, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255,240,138,${0.9 - progress * 0.55})`;
+            ctx.lineWidth = 4;
+            ctx.stroke();
+          }
+          if (player.vaultTimer > 0) {
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius + 10 + (0.2 - player.vaultTimer) * 55, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(114,230,208,${player.vaultTimer / 0.2})`;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+          if (player.activeParryTimer > 0) {
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 30 + (3 - player.activeParryTimer) * 3, 0, Math.PI * 2);
+            ctx.strokeStyle = "#fff08a";
+            ctx.lineWidth = 4;
+            ctx.stroke();
+          }
+          if (player.armorPulse > 0) {
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 135 * (1 - player.armorPulse / 0.4), 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(143,233,255,${player.armorPulse / 0.4})`;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+          if (player.invulnerable > 0 && Math.floor(performance.now() / 90) % 2 === 0) continue;
+          ctx.save();
+          ctx.translate(player.x, player.y);
+          ctx.rotate(player.facing);
+          if (game.mode === "shield") {
+            const shieldWidth = player.shieldWidth + player.upgrades.spread * 5;
+            ctx.fillStyle = "#d7f4ff";
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(player.radius + 4, -shieldWidth);
+            ctx.lineTo(player.radius + 15, -shieldWidth * 0.72);
+            ctx.lineTo(player.radius + 15, shieldWidth * 0.72);
+            ctx.lineTo(player.radius + 4, shieldWidth);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#08111b";
+          ctx.beginPath(); ctx.arc(0, 2, player.radius + 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(19, 0); ctx.lineTo(-11, -12); ctx.lineTo(-7, 0); ctx.lineTo(-11, 12);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#f5fbff";
+          ctx.beginPath(); ctx.arc(2, 0, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawEnemies() {
+        for (const enemy of game.enemies) {
+          if (enemy.type === "target") {
+            ctx.save();
+            if (enemy.hp <= 0) ctx.globalAlpha = 0.4;
+            ctx.strokeStyle = "#ffd36e";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius * 0.55, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius * 0.12, 0, Math.PI * 2);
+            ctx.fillStyle = "#fff1c2";
+            ctx.fill();
+            ctx.fillStyle = "#fff1c2";
+            ctx.font = "700 11px Segoe UI, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(enemy.targetName, enemy.x, enemy.y - enemy.radius - 25);
+            ctx.fillText(Number.isFinite(enemy.hp) ? `${enemy.hp}/${enemy.maxHp} HP` : "∞ HP", enemy.x, enemy.y - enemy.radius - 11);
+            if (Number.isFinite(enemy.maxHp)) {
+              const barWidth = 48;
+              const barX = enemy.x - barWidth / 2;
+              const barY = enemy.y + enemy.radius + 7;
+              ctx.fillStyle = "#263443";
+              ctx.fillRect(barX, barY, barWidth, 4);
+              ctx.fillStyle = "#72e6d0";
+              ctx.fillRect(barX, barY, barWidth * enemy.hp / enemy.maxHp, 4);
+            }
+            ctx.restore();
+            continue;
+          }
+          if (enemy.type === "boss") {
+            const splitter = enemy.variant === "splitter";
+            const beamBoss = enemy.variant === "beam";
+            const mirrorBoss = enemy.variant === "mirror";
+            const armorSplitterBoss = enemy.variant === "armorSplitter";
+            const airstrikeBoss = enemy.variant === "airstrikeArmor";
+            const chaosBoss = enemy.variant === "chaos";
+            ctx.strokeStyle = (armorSplitterBoss || airstrikeBoss || chaosBoss) && enemy.armorPulse > 0
+              ? "#fff0a8"
+              : (mirrorBoss || chaosBoss) && enemy.activeParryTimer > 0
+              ? "#fff08a"
+              : airstrikeBoss ? "#ffb3bb" : armorSplitterBoss ? "#ffd0a3" : chaosBoss ? "#f0c8ff"
+                : mirrorBoss ? "#fff0a8" : beamBoss ? "#b5f8ff" : splitter ? "#e2bdff" : "#ffb2c2";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius + 7, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.save();
+            ctx.fillStyle = airstrikeBoss ? "#ffe0e3" : armorSplitterBoss ? "#fff0e0" : chaosBoss ? "#f7eaff"
+              : mirrorBoss ? "#fff4c8" : beamBoss ? "#e0fbff" : splitter ? "#f1e6ff" : "#ffe6ec";
+            ctx.font = "800 12px Segoe UI, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(
+              airstrikeBoss ? "AIRSTRIKE ARMOR BOSS"
+                : armorSplitterBoss ? "ARMOR SPLITTER BOSS"
+                : mirrorBoss ? `P${enemy.mirrorSourcePlayerId} MIRROR BOSS`
+                : chaosBoss ? `CHAOS: ${CHAOS_BOSS_ATTACK_LABELS[enemy.lastChaosAttack] || "RANDOM ATTACK"}`
+                : beamBoss ? "RICOCHET BEAM BOSS" : splitter ? "SPLITTER BOSS" : "SHOTGUN BOSS",
+              enemy.x, enemy.y - enemy.radius - 24
+            );
+            ctx.restore();
+          }
+          if ((enemy.variant === "armorSplitter" || enemy.variant === "airstrikeArmor" || enemy.variant === "chaos")
+            && enemy.armorPulse > 0) {
+            ctx.beginPath();
+            const pulseDuration = enemy.variant === "armorSplitter"
+              || enemy.variant === "chaos" && enemy.lastChaosAttack === "armor" ? 0.4 : 0.55;
+            ctx.arc(enemy.x, enemy.y, 135 * (1 - enemy.armorPulse / pulseDuration), 0, Math.PI * 2);
+            ctx.strokeStyle = enemy.variant === "airstrikeArmor"
+              ? `rgba(255,89,104,${enemy.armorPulse / pulseDuration})`
+              : `rgba(255,173,98,${enemy.armorPulse / pulseDuration})`;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+          if (enemy.type === "tracker") {
+            ctx.strokeStyle = "#d9c2ff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius + 4, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          if (game.players.some((player) => player.autoAimTarget === enemy)) {
+            ctx.strokeStyle = "#fff08a";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius + 8, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#070b12";
+          ctx.beginPath(); ctx.ellipse(enemy.x, enemy.y + 5, enemy.radius + 5, enemy.radius * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = enemy.color;
+          ctx.beginPath(); ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#17202a";
+          ctx.beginPath(); ctx.arc(enemy.x + 4, enemy.y - 3, 4, 0, Math.PI * 2); ctx.fill();
+          if (enemy.hp < enemy.maxHp || enemy.maxHp > 1) {
+            const barWidth = enemy.type === "boss" ? 110 : enemy.radius * 2;
+            const barHeight = enemy.type === "boss" ? 6 : 4;
+            const barX = enemy.x - barWidth / 2;
+            const barY = enemy.y - enemy.radius - 11;
+            ctx.fillStyle = "#263443";
+            ctx.fillRect(barX, barY, barWidth, barHeight);
+            ctx.fillStyle = "#ff7589";
+            ctx.fillRect(barX, barY, barWidth * enemy.hp / enemy.maxHp, barHeight);
+          }
+          if (enemy.variant === "beam"
+            || enemy.variant === "mirror" && enemy.mirrorUpgrades.beam > 0
+            || enemy.variant === "chaos" && (enemy.chaosAttack === "beam" || enemy.chaosAttack === "mirrorBeam")) {
+            const heatWidth = 90;
+            const heatX = enemy.x - heatWidth / 2;
+            const heatY = enemy.y + enemy.radius + 10;
+            ctx.fillStyle = "#263443";
+            ctx.fillRect(heatX, heatY, heatWidth, 5);
+            ctx.fillStyle = enemy.beamOverheat > 0 ? "#ff6076"
+              : enemy.variant === "mirror" ? "#ffe078" : enemy.variant === "chaos" ? "#d875ff" : "#5ae6ff";
+            ctx.fillRect(heatX, heatY, heatWidth * (enemy.beamHeat / BEAM_HEAT_CAPACITY), 5);
+            ctx.fillStyle = "#eaf2fc";
+            ctx.font = "700 9px Segoe UI, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(
+              enemy.beamOverheat > 0 ? `OVERHEAT ${enemy.beamOverheat.toFixed(1)}s` : `HEAT ${enemy.beamHeat.toFixed(1)}/${BEAM_HEAT_CAPACITY}s`,
+              enemy.x, heatY + 17
+            );
+            ctx.textAlign = "left";
+          }
+        }
+      }
+
+      function drawAirstrikeWarnings() {
+        for (const enemy of game.enemies) {
+          if (enemy.variant !== "airstrikeArmor" && enemy.variant !== "chaos") continue;
+          for (const strike of enemy.airstrikes) {
+            ctx.save();
+            if (strike.detonated) {
+              const progress = strike.timeLeft / 0.25;
+              ctx.fillStyle = `rgba(255,45,65,${progress * 0.32})`;
+              ctx.strokeStyle = `rgba(255,100,110,${progress})`;
+              ctx.lineWidth = 5;
+              ctx.beginPath();
+              ctx.arc(strike.x, strike.y, strike.radius * (1.15 - progress * 0.15), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            } else {
+              const progress = 1 - strike.timeLeft / strike.duration;
+              const pulse = Math.sin(performance.now() / 65) * 3;
+              ctx.fillStyle = "rgba(255,35,55,0.2)";
+              ctx.strokeStyle = "#ff354f";
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.arc(strike.x, strike.y, strike.radius + pulse, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.strokeStyle = "#ffe7a3";
+              ctx.lineWidth = 6;
+              ctx.beginPath();
+              ctx.arc(
+                strike.x, strike.y, strike.radius * 0.78,
+                -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress
+              );
+              ctx.stroke();
+
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.font = "800 16px Segoe UI, sans-serif";
+              ctx.lineWidth = 4;
+              ctx.strokeStyle = "#4a0710";
+              ctx.strokeText(`空爆 ${Math.max(0, strike.timeLeft).toFixed(1)}s`, strike.x, strike.y);
+              ctx.fillStyle = "#fff5ed";
+              ctx.fillText(`空爆 ${Math.max(0, strike.timeLeft).toFixed(1)}s`, strike.x, strike.y);
+            }
+            ctx.restore();
+          }
+        }
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+      }
+
+      function drawBullets() {
+        for (const bullet of game.bullets) {
+          ctx.shadowBlur = bullet.owner === "player" ? 12 : 7;
+          ctx.shadowColor = bullet.color;
+          ctx.fillStyle = bullet.color;
+          ctx.beginPath(); ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+
+      function drawBeams() {
+        for (const beam of game.beams) {
+          ctx.save();
+          ctx.strokeStyle = beam.color;
+          ctx.shadowBlur = 18;
+          ctx.shadowColor = beam.color;
+          ctx.lineWidth = beam.width || 7;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(beam.x1, beam.y1);
+          ctx.lineTo(beam.x2, beam.y2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawParticles() {
+        for (const particle of game.particles) {
+          if (particle.pickup) {
+            ctx.fillStyle = "#72e6d0";
+            ctx.beginPath(); ctx.arc(particle.x, particle.y, 9 + Math.sin(performance.now() / 130) * 2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#10221f";
+            ctx.fillRect(particle.x - 2, particle.y - 6, 4, 12);
+            ctx.fillRect(particle.x - 6, particle.y - 2, 12, 4);
+          } else {
+            ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+            ctx.fillStyle = particle.color;
+            ctx.beginPath(); ctx.arc(particle.x, particle.y, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+
+      function drawDamageNumbers() {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = "800 17px Segoe UI, sans-serif";
+        for (const damageNumber of game.damageNumbers) {
+          ctx.globalAlpha = Math.max(0, damageNumber.life / damageNumber.maxLife);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#101820";
+          ctx.strokeText(damageNumber.text, damageNumber.x, damageNumber.y);
+          ctx.fillStyle = "#fff1c2";
+          ctx.fillText(damageNumber.text, damageNumber.x, damageNumber.y);
+        }
+        ctx.restore();
+      }
+
+      function drawHud() {
+        if (game.state === "menu") return;
+        ctx.save();
+        ctx.fillStyle = "#72e6d0";
+        ctx.font = "800 14px Segoe UI, sans-serif";
+        const displayWave = Math.max(1, game.wave);
+        const modeLabel = game.mode === "range" ? "SHOOTING RANGE"
+          : game.mode === "duel" ? "DEATHMATCH"
+            : game.mode === "shield" ? `REFLECT SURVIVAL / WAVE ${Math.min(game.wave || 1, MAX_WAVE)}`
+              : game.mode === "endless"
+                ? `ENDLESS LOOP ${endlessLoopForWave(displayWave)} / WAVE ${endlessWaveInCycle(displayWave)}`
+                : `WAVE ${Math.min(game.wave || 1, MAX_WAVE)} / ${MAX_WAVE}`;
+        ctx.fillText(modeLabel, 30, 40);
+        ctx.fillStyle = "#eaf2fc";
+        ctx.font = "700 13px Segoe UI, sans-serif";
+        const scoreLabel = game.mode === "duel"
+          ? `P1 ${game.duelWins[1]} - ${game.duelWins[2]} P2 / ${DUEL_WINS_TO_WIN}`
+          : `SCORE ${game.score}`;
+        ctx.textAlign = "right";
+        ctx.fillText(scoreLabel, viewWidth - 30, 40);
+        ctx.textAlign = "left";
+        const sideBySide = game.players.length === 2;
+        const columnWidth = sideBySide ? (viewWidth - 72) / 2 : viewWidth - 60;
+        game.players.forEach((player, index) => {
+          const x = sideBySide ? 24 + index * Math.max(320, viewWidth * 0.34) : 30;
+          const y = 68;
+          ctx.font = "700 13px Segoe UI, sans-serif";
+          ctx.fillStyle = player.id === 1 ? "#72e6d0" : "#6eafff";
+          ctx.fillText(`P${player.id}`, x, y);
+          for (let heart = 0; heart < player.maxHp; heart++) {
+            ctx.fillStyle = !player.dead && heart < player.hp ? "#ff6076" : "#394552";
+            ctx.fillText("♥", x + 30 + heart * 17, y);
+          }
+          ctx.font = "11px Segoe UI, sans-serif";
+          ctx.fillStyle = "#ffd879";
+          ctx.fillText(`COIN ${player.coins}`, x + 92, y);
+          ctx.fillStyle = "#cbd8e8";
+          ctx.fillText(`HEAL ×${player.healCharges}  SHIELD ×${player.shields}`, x + 168, y);
+          if (player.dead) {
+            ctx.fillStyle = "#ff8292";
+            ctx.fillText("DOWN", x + 280, y);
+          }
+          ctx.fillStyle = "#aebdd0";
+          ctx.font = "10px Segoe UI, sans-serif";
+          const passiveLabel = player.passiveSkill ? `PASSIVE ${PASSIVE_SKILLS[player.passiveSkill].name}` : "PASSIVE -";
+          ctx.fillText(
+            `DMG ${upgradeLevelLabel(player, "damage")}  RATE ${upgradeLevelLabel(player, "fireRate")}  SPREAD ${upgradeLevelLabel(player, "spread")} (${1 + player.upgrades.spread * 2})  HOME ${upgradeLevelLabel(player, "homing")}`,
+            x, y + 18
+          );
+          ctx.fillText(
+            `BEAM ${upgradeLevelLabel(player, "beam")}  RICOCHET ${upgradeLevelLabel(player, "ricochet")}  PIERCE ${upgradeLevelLabel(player, "piercing")}`,
+            x, y + 32
+          );
+          ctx.fillText(passiveLabel, x, y + 46);
+          const activeLabel = player.activeParryTimer > 0
+            ? `AUTO PARRY ${player.activeParryTimer.toFixed(1)}s`
+            : `SKILL ${player.activeSkill ? ACTIVE_SKILLS[player.activeSkill].name : "未装備"}`;
+          ctx.fillStyle = player.id === 1 ? "#72e6d0" : "#6eafff";
+          ctx.fillText(activeLabel, x, y + 63);
+          const gaugeX = x;
+          const gaugeY = y + 72;
+          const gaugeWidth = Math.max(40, Math.min(132, columnWidth - 48));
+          const gaugeHeight = 8;
+          ctx.fillStyle = "#273747";
+          ctx.fillRect(gaugeX, gaugeY, gaugeWidth, gaugeHeight);
+          if (player.activeSkill) {
+            ctx.fillStyle = player.activeCooldown > 0 ? "#f0b85b" : "#72e6d0";
+            ctx.fillRect(gaugeX, gaugeY, gaugeWidth * (player.activeCooldown / 10), gaugeHeight);
+            ctx.strokeStyle = "#71869a";
+            ctx.strokeRect(gaugeX, gaugeY, gaugeWidth, gaugeHeight);
+            ctx.fillStyle = "#eaf2fc";
+            ctx.fillText(
+              player.activeCooldown > 0 ? `${player.activeCooldown.toFixed(1)}s` : "READY",
+              gaugeX + gaugeWidth + 8, y + 80
+            );
+          } else {
+            ctx.fillStyle = "#8290a1";
+            ctx.fillText("-", gaugeX + gaugeWidth + 8, y + 80);
+          }
+          const beamGaugeY = y + 91;
+          ctx.fillStyle = "#273747";
+          ctx.fillRect(gaugeX, beamGaugeY, gaugeWidth, 6);
+          if (player.upgrades.beam > 0 && game.mode !== "shield") {
+            ctx.fillStyle = player.beamOverheat > 0 ? "#ff6076" : "#5ae6ff";
+            ctx.fillRect(gaugeX, beamGaugeY, gaugeWidth * (player.beamHeat / PLAYER_BEAM_HEAT_CAPACITY), 6);
+            ctx.strokeStyle = "#71869a";
+            ctx.strokeRect(gaugeX, beamGaugeY, gaugeWidth, 6);
+            ctx.fillStyle = "#eaf2fc";
+            ctx.fillText(
+              player.beamOverheat > 0
+                ? `OVERHEAT ${player.beamOverheat.toFixed(1)}s`
+                : `BEAM HEAT ${player.beamHeat.toFixed(1)}/${PLAYER_BEAM_HEAT_CAPACITY}s`,
+              gaugeX + gaugeWidth + 8, y + 99
+            );
+          } else {
+            ctx.fillStyle = "#8290a1";
+            ctx.fillText("-", gaugeX + gaugeWidth + 8, y + 99);
+          }
+        });
+        if (game.state === "playing") {
+          ctx.fillStyle = "#eaf2fccc";
+          ctx.font = "12px Segoe UI, sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText("ESC  PAUSE", viewWidth - 20, 28);
+          const gamepadPlayers = game.players.filter((player) => player.controlType === "gamepad").length;
+          if (gamepadPlayers > getConnectedGamepads().length) {
+            ctx.fillStyle = "#ffb36b";
+            ctx.fillText("GAMEPAD NOT DETECTED", viewWidth - 20, 48);
+          }
+          if (game.wavePause > 0 && game.wave > 0) {
+            ctx.textAlign = "center";
+            ctx.font = "800 24px Segoe UI, sans-serif";
+            ctx.fillStyle = "#eaf2fc";
+            ctx.fillText(game.mode !== "endless" && game.wave >= MAX_WAVE && game.enemies.length === 0
+              ? "SECTOR CLEAR" : `WAVE ${game.wave} CLEAR`, viewWidth / 2, 72);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawOverlay(title, subtitle, showRestart = false, restartMessage = "Enterで再挑戦 / Escで設定") {
+        ctx.fillStyle = "#050914aa";
+        ctx.fillRect(0, 0, viewWidth, viewHeight);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#72e6d0";
+        ctx.font = "900 42px Segoe UI, sans-serif";
+        ctx.fillText(title, viewWidth / 2, viewHeight / 2 - 12);
+        ctx.fillStyle = "#eef5ff";
+        ctx.font = "16px Segoe UI, sans-serif";
+        ctx.fillText(showRestart ? `${subtitle}  —  ${restartMessage}` : subtitle, viewWidth / 2, viewHeight / 2 + 25);
+        ctx.textAlign = "left";
+      }
+
+      window.addEventListener("keydown", (event) => {
+        if (event.code === "Enter" && (game.state === "won" || game.state === "lost")) {
+          if (game.state === "lost" && checkpointState) restartFromCheckpoint();
+          else startGame();
+        }
+        if (event.code === "Escape" && (game.state === "won" || game.state === "lost")) returnToMenu();
+      });
+
+      function frame(time) {
+        const dt = Math.min((time - game.lastTime) / 1000 || 0, 0.033);
+        game.lastTime = time;
+        updateControllerStatus(time);
+        update(dt);
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
