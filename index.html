@@ -521,6 +521,7 @@
           <select id="control1">
             <option value="keyboard">キーボード＋マウス</option>
             <option value="gamepad">ゲームパッド</option>
+            <option value="touch">タッチ操作</option>
           </select>
         </label>
         <label>ゲームモード
@@ -928,12 +929,14 @@
       }
 
       function mobileTouchInputActive() {
-        return touchDevice && game.state === "playing"
-          && window.matchMedia("(orientation: landscape)").matches;
+        const touchSelected = game.players.some((player) => player.id === 1 && player.controlType === "touch");
+        return (touchDevice || touchSelected) && game.state === "playing"
+          && (!touchDevice || window.matchMedia("(orientation: landscape)").matches);
       }
 
       function updateMobileTouchUI() {
-        const visible = touchDevice && game.state === "playing";
+        const touchSelected = game.players.some((player) => player.id === 1 && player.controlType === "touch");
+        const visible = (touchDevice || touchSelected) && game.state === "playing";
         mobileTouch.classList.toggle("is-active", visible);
         rangeShopOpenButton.classList.toggle("mobile-hidden", visible && game.mode === "range");
         if (!visible) {
@@ -1095,7 +1098,8 @@
         const playerIds = new Set();
         for (const player of save.players) {
           if (!player || ![1, 2].includes(player.id) || playerIds.has(player.id)
-            || !["keyboard", "gamepad"].includes(player.controlType)
+            || !["keyboard", "gamepad", "touch"].includes(player.controlType)
+            || player.controlType === "touch" && player.id !== 1
             || !(player.gamepadSlot === null || Number.isSafeInteger(player.gamepadSlot) && player.gamepadSlot >= 0)
             || !Number.isSafeInteger(player.healCharges) || player.healCharges < 0 || player.healCharges > 2
             || !Number.isSafeInteger(player.shields) || player.shields < 0
