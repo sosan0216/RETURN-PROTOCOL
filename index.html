@@ -3987,6 +3987,7 @@
         burst(player.x, player.y, "#ff6076", 12);
         if (player.hp <= 0) {
           player.dead = true;
+          if (game.mode !== "duel") game.score = Math.max(0, game.score - 1000);
           if (game.mode === "endless") {
             game.endlessDeaths++;
             if (game.endlessDeaths >= 3) {
