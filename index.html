@@ -965,21 +965,26 @@
       }
 
       function mobileTouchInputActive() {
-        const touchSelected = game.players.some((player) => player.id === 1 && player.controlType === "touch");
-        return (touchDevice || touchSelected) && game.state === "playing"
+        const player = game.players.find((candidate) => candidate.id === 1);
+        const touchSelected = player?.controlType === "touch";
+        const gamepadFallback = touchDevice && player?.controlType === "gamepad"
+          && !readGamepad(player.gamepadSlot);
+        return (touchSelected || gamepadFallback) && game.state === "playing"
           && (!touchDevice || window.matchMedia("(orientation: landscape)").matches);
       }
 
       function updateMobileTouchUI() {
-        const touchSelected = game.players.some((player) => player.id === 1 && player.controlType === "touch");
-        const visible = (touchDevice || touchSelected) && game.state === "playing";
+        const player = game.players.find((candidate) => candidate.id === 1);
+        const touchSelected = player?.controlType === "touch";
+        const gamepadFallback = touchDevice && player?.controlType === "gamepad"
+          && !readGamepad(player.gamepadSlot);
+        const visible = !!player && (touchSelected || gamepadFallback) && game.state === "playing";
         mobileTouch.classList.toggle("is-active", visible);
         rangeShopOpenButton.classList.toggle("mobile-hidden", visible && game.mode === "range");
         if (!visible) {
           mobileTouchState.actions.clear();
           resetTouchStick();
         }
-        const player = game.players.find((candidate) => candidate.id === 1);
         touchFireButton.hidden = !player || game.mode === "shield";
         touchParryButton.hidden = !player || game.mode === "shield";
         touchRangeShopButton.hidden = !player || game.mode !== "range";
@@ -3558,17 +3563,24 @@
       }
 
       function getConnectedGamepads() {
-        const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
-        return pads.filter((candidate) => candidate && candidate.connected !== false);
+        if (!navigator.getGamepads) return [];
+        try {
+          return Array.from(navigator.getGamepads())
+            .filter((candidate) => candidate && candidate.connected !== false);
+        } catch {
+          return [];
+        }
       }
 
       function updateControllerStatus(time) {
         if (time - lastControllerStatusUpdate < 500) return;
         lastControllerStatusUpdate = time;
         const pads = getConnectedGamepads();
-        controllerStatus.textContent = pads.length
-          ? `ゲームパッド検出: ${pads.length}台 (${pads[0].mapping || "標準外"}入力)`
-          : "ゲームパッド未検出 — 接続してからボタンを押し、ブラウザーに認識させてください";
+        controllerStatus.textContent = !navigator.getGamepads
+          ? "このブラウザーはゲームパッド入力に対応していません。タッチ操作を選んでください"
+          : pads.length
+            ? `ゲームパッド検出: ${pads.length}台 (${pads[0].mapping || "標準外"}入力)`
+            : "ゲームパッド未検出 — 接続してからボタンを押し、ブラウザーに認識させてください";
       }
 
       function readGamepad(playerIndex) {
