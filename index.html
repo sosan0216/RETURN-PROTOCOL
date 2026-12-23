@@ -646,12 +646,6 @@
     <div class="card ranking-card">
       <p class="eyebrow">LOCAL LEADERBOARD</p>
       <h1 id="rankingTitle">ランキング</h1>
-      <label class="ranking-toolbar" for="rankingSource">記録の種類
-        <select id="rankingSource">
-          <option value="local">ローカル記録</option>
-          <option value="online">オンライン記録</option>
-        </select>
-      </label>
       <label class="ranking-toolbar" for="rankingMode">モード
         <select id="rankingMode">
           <option value="campaign">キャンペーン</option>
@@ -773,7 +767,6 @@
       const enemyCodexCloseButton = document.querySelector("#enemyCodexClose");
       const rankingButton = document.querySelector("#rankingButton");
       const rankingPanel = document.querySelector("#rankingPanel");
-      const rankingSourceSelect = document.querySelector("#rankingSource");
       const rankingModeSelect = document.querySelector("#rankingMode");
       const rankingStatus = document.querySelector("#rankingStatus");
       const rankingList = document.querySelector("#rankingList");
@@ -1146,7 +1139,6 @@
       }
 
       function submitRankingResult(result) {
-        // Keep this adapter boundary stable; the online backend can upsert one best result per user and mode.
         try {
           const saved = JSON.parse(localStorage.getItem(RANKINGS_STORAGE_KEY) || "[]");
           const allEntries = Array.isArray(saved) ? saved.filter((entry) =>
@@ -1270,14 +1262,6 @@
       function renderRankingPanel() {
         rankingList.replaceChildren();
         const mode = rankingModeSelect.value;
-        if (rankingSourceSelect.value === "online") {
-          rankingStatus.textContent = "オンラインランキングAPIは未接続です。接続後はユーザー・モードごとの最高記録を表示します。";
-          const empty = document.createElement("p");
-          empty.className = "ranking-empty";
-          empty.textContent = "オンライン記録はまだありません。";
-          rankingList.append(empty);
-          return;
-        }
         const entries = loadRankingEntries(mode);
         rankingStatus.textContent = "このブラウザーに保存された上位50件です。記録をダブルクリックすると強化内容を表示します。";
         if (!entries.length) {
@@ -1583,7 +1567,6 @@
       });
       enemyCodexCloseButton.addEventListener("click", closeEnemyCodex);
       rankingButton.addEventListener("click", openRankingPanel);
-      rankingSourceSelect.addEventListener("change", renderRankingPanel);
       rankingModeSelect.addEventListener("change", renderRankingPanel);
       rankingCloseButton.addEventListener("click", closeRankingPanel);
 
