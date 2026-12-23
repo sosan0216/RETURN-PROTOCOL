@@ -91,7 +91,7 @@
       font-size: 13px;
     }
 
-    select, button {
+    select, input, button {
       min-height: 42px;
       border: 1px solid #3b506b;
       border-radius: 8px;
@@ -100,7 +100,7 @@
       font: inherit;
     }
 
-    select { padding: 0 10px; }
+    select, input { padding: 0 10px; }
 
     button {
       width: 100%;
@@ -243,6 +243,7 @@
     }
 
     .ranking-toolbar { margin: 18px 0 8px; }
+    .ranking-toolbar select { margin-top: 6px; }
     .ranking-note { margin: 8px 0 12px; color: #aebdd0; font-size: 12px; }
     .ranking-list { display: grid; gap: 8px; }
     .ranking-entry {
@@ -253,7 +254,7 @@
     }
     .ranking-entry-summary {
       display: grid;
-      grid-template-columns: 42px minmax(90px, 1.2fr) minmax(92px, 1fr) minmax(72px, .8fr) minmax(80px, .8fr);
+      grid-template-columns: minmax(100px, 1fr) 42px minmax(90px, 1.2fr) minmax(92px, 1fr) minmax(72px, .8fr) minmax(80px, .8fr);
       gap: 8px;
       align-items: center;
       width: 100%;
@@ -263,6 +264,7 @@
       background: transparent;
       text-align: left;
       font-size: 13px;
+      overflow-wrap: anywhere;
     }
     .ranking-entry-summary:hover { background: #18283b; }
     .ranking-entry-details { padding: 0 12px 12px; color: #cbd8e8; font-size: 12px; line-height: 1.6; }
@@ -275,8 +277,6 @@
         grid-template-columns: 32px 1fr 1fr;
         font-size: 12px;
       }
-      .ranking-entry-summary span:nth-child(4),
-      .ranking-entry-summary span:nth-child(5) { grid-column: auto; }
     }
 
     .fullscreen-button {
@@ -568,6 +568,9 @@
       <h1>RETURN<br>PROTOCOL</h1>
       <p class="intro">キャンペーン、無限に続くエンドレス、盾で敵弾を返すPvE、能力を賭けて戦う2人対戦、射撃場からモードを選択。</p>
       <div class="settings">
+        <label>プレイヤー名
+          <input id="playerName" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名">
+        </label>
         <label>プレイ人数
           <select id="playerCount">
             <option value="1">1人</option>
@@ -643,6 +646,12 @@
     <div class="card ranking-card">
       <p class="eyebrow">LOCAL LEADERBOARD</p>
       <h1 id="rankingTitle">ランキング</h1>
+      <label class="ranking-toolbar" for="rankingSource">記録の種類
+        <select id="rankingSource">
+          <option value="local">ローカル記録</option>
+          <option value="online">オンライン記録</option>
+        </select>
+      </label>
       <label class="ranking-toolbar" for="rankingMode">モード
         <select id="rankingMode">
           <option value="campaign">キャンペーン</option>
@@ -652,7 +661,7 @@
           <option value="range">射撃場</option>
         </select>
       </label>
-      <p class="ranking-note" id="rankingStatus">このブラウザーに保存された上位50件です。記録をダブルクリックすると強化内容を表示します。</p>
+      <p class="ranking-note" id="rankingStatus">このブラウザーに保存された記録です。記録をダブルクリックすると強化内容を表示します。</p>
       <div class="ranking-list" id="rankingList" aria-live="polite"></div>
       <button class="secondary-button" id="rankingClose" type="button">戻る</button>
     </div>
@@ -742,6 +751,7 @@
       const gameOverContinueButton = document.querySelector("#gameOverContinueButton");
       const gameOverMenuButton = document.querySelector("#gameOverMenuButton");
       const menu = document.querySelector("#menu");
+      const playerNameInput = document.querySelector("#playerName");
       const playerCountSelect = document.querySelector("#playerCount");
       const control1Select = document.querySelector("#control1");
       const control2Select = document.querySelector("#control2");
@@ -763,6 +773,7 @@
       const enemyCodexCloseButton = document.querySelector("#enemyCodexClose");
       const rankingButton = document.querySelector("#rankingButton");
       const rankingPanel = document.querySelector("#rankingPanel");
+      const rankingSourceSelect = document.querySelector("#rankingSource");
       const rankingModeSelect = document.querySelector("#rankingMode");
       const rankingStatus = document.querySelector("#rankingStatus");
       const rankingList = document.querySelector("#rankingList");
@@ -792,6 +803,7 @@
       const MAX_WAVE = 21;
       const CAMPAIGN_SAVE_KEY = "return-protocol.campaign-checkpoint";
       const ENDLESS_SAVE_KEY = "return-protocol.endless-checkpoint";
+      const PLAYER_NAME_STORAGE_KEY = "return-protocol.player-name";
       const RANKINGS_STORAGE_KEY = "return-protocol.local-rankings.v1";
       const RANKING_LIMIT_PER_MODE = 50;
       const RANKING_MODE_LABELS = {
@@ -1078,6 +1090,29 @@
           ? ACTIVE_SKILLS[player.activeSkill].name : "スキル未装備";
       }
 
+      function normalizePlayerName(value) {
+        const cleaned = String(value || "")
+          .replace(/[\u0000-\u001f\u007f]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+        return Array.from(cleaned).slice(0, 16).join("") || "プレイヤー";
+      }
+
+      function getPlayerDisplayName() {
+        const name = normalizePlayerName(playerNameInput.value);
+        playerNameInput.value = name;
+        try { localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name); } catch {}
+        return name;
+      }
+
+      function initializePlayerDisplayName() {
+        try {
+          playerNameInput.value = normalizePlayerName(localStorage.getItem(PLAYER_NAME_STORAGE_KEY));
+        } catch {
+          playerNameInput.value = "プレイヤー";
+        }
+      }
+
       function rankEntryOrder(a, b) {
         return b.score - a.score
           || (b.wave ?? -1) - (a.wave ?? -1)
@@ -1088,6 +1123,7 @@
       function isValidRankingEntry(entry) {
         return !!entry && entry.schemaVersion === 1
           && typeof entry.id === "string"
+          && (entry.playerName === undefined || typeof entry.playerName === "string")
           && Object.prototype.hasOwnProperty.call(RANKING_MODE_LABELS, entry.mode)
           && Number.isSafeInteger(entry.score) && entry.score >= 0
           && (entry.wave === null || Number.isSafeInteger(entry.wave) && entry.wave >= 0)
@@ -1145,6 +1181,7 @@
           schemaVersion: 1,
           id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
           mode: game.mode,
+          playerName: getPlayerDisplayName(),
           score: Math.max(0, Math.floor(game.score)),
           wave: ["duel", "range"].includes(game.mode) ? null : game.wave,
           deaths: game.deaths,
@@ -1172,6 +1209,7 @@
         summary.type = "button";
         summary.setAttribute("aria-expanded", "false");
         const summaryValues = [
+          entry.playerName || "プレイヤー",
           `#${rank}`,
           `SCORE ${entry.score}`,
           entry.wave === null ? "階層 —" : entry.mode === "endless"
@@ -1232,6 +1270,14 @@
       function renderRankingPanel() {
         rankingList.replaceChildren();
         const mode = rankingModeSelect.value;
+        if (rankingSourceSelect.value === "online") {
+          rankingStatus.textContent = "オンラインランキングAPIは未接続です。接続後はユーザー・モードごとの最高記録を表示します。";
+          const empty = document.createElement("p");
+          empty.className = "ranking-empty";
+          empty.textContent = "オンライン記録はまだありません。";
+          rankingList.append(empty);
+          return;
+        }
         const entries = loadRankingEntries(mode);
         rankingStatus.textContent = "このブラウザーに保存された上位50件です。記録をダブルクリックすると強化内容を表示します。";
         if (!entries.length) {
@@ -1524,10 +1570,12 @@
         option.textContent = preset.label;
         rangeTargetPresetSelect.append(option);
       });
+      initializePlayerDisplayName();
       updateModeOptions();
       renderEnemyCodex();
 
       gameModeSelect.addEventListener("change", updateModeOptions);
+      playerNameInput.addEventListener("change", getPlayerDisplayName);
       enemyCodexButton.addEventListener("click", () => {
         renderEnemyCodex();
         menu.classList.add("hidden");
@@ -1535,6 +1583,7 @@
       });
       enemyCodexCloseButton.addEventListener("click", closeEnemyCodex);
       rankingButton.addEventListener("click", openRankingPanel);
+      rankingSourceSelect.addEventListener("change", renderRankingPanel);
       rankingModeSelect.addEventListener("change", renderRankingPanel);
       rankingCloseButton.addEventListener("click", closeRankingPanel);
 
