@@ -236,6 +236,17 @@
     .secondary-button:hover { background: #344a64; }
     #enemyCodexButton { margin-top: 10px; }
 
+    .fullscreen-button {
+      position: fixed;
+      z-index: 10;
+      top: max(12px, calc(env(safe-area-inset-top) + 8px));
+      right: max(12px, calc(env(safe-area-inset-right) + 8px));
+      width: auto;
+      min-width: 126px;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+
     .range-shop-open {
       position: fixed;
       z-index: 5;
