@@ -236,6 +236,49 @@
     .secondary-button:hover { background: #344a64; }
     #enemyCodexButton { margin-top: 10px; }
 
+    .ranking-card {
+      width: min(920px, 100%);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+    }
+
+    .ranking-toolbar { margin: 18px 0 8px; }
+    .ranking-note { margin: 8px 0 12px; color: #aebdd0; font-size: 12px; }
+    .ranking-list { display: grid; gap: 8px; }
+    .ranking-entry {
+      overflow: hidden;
+      border: 1px solid #334761;
+      border-radius: 9px;
+      background: #0b1321;
+    }
+    .ranking-entry-summary {
+      display: grid;
+      grid-template-columns: 42px minmax(90px, 1.2fr) minmax(92px, 1fr) minmax(72px, .8fr) minmax(80px, .8fr);
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+      min-height: 48px;
+      padding: 8px 12px;
+      color: #eef5ff;
+      background: transparent;
+      text-align: left;
+      font-size: 13px;
+    }
+    .ranking-entry-summary:hover { background: #18283b; }
+    .ranking-entry-details { padding: 0 12px 12px; color: #cbd8e8; font-size: 12px; line-height: 1.6; }
+    .ranking-entry-details p { margin: 4px 0; }
+    .ranking-entry-details strong { color: #72e6d0; }
+    .ranking-empty { margin: 12px 0; color: #aebdd0; }
+
+    @media (max-width: 600px) {
+      .ranking-entry-summary {
+        grid-template-columns: 32px 1fr 1fr;
+        font-size: 12px;
+      }
+      .ranking-entry-summary span:nth-child(4),
+      .ranking-entry-summary span:nth-child(5) { grid-column: auto; }
+    }
+
     .fullscreen-button {
       position: fixed;
       z-index: 10;
@@ -570,6 +613,7 @@
       <button class="secondary-button fullscreen-button" id="fullscreenButton" type="button">全画面表示</button>
       <p class="controller-status hidden" id="fullscreenStatus" role="status"></p>
       <button class="secondary-button" id="enemyCodexButton" type="button">敵図鑑</button>
+      <button class="secondary-button" id="rankingButton" type="button">ランキング</button>
       <p class="controls">
         プレイヤーごとに操作方法を選択<br>
         P1: WASD移動 / E壁越え / Q回復 / Spaceパリィ / Shiftスキル / マウス照準・左クリック射撃 / 右クリック中は照準補助<br>
@@ -592,6 +636,25 @@
       <p class="intro">キャンペーンに出現する敵の特徴と基本HPです。ボスHPはソロ時に70%になります。</p>
       <div class="enemy-codex-list" id="enemyCodexList"></div>
       <button class="secondary-button" id="enemyCodexClose" type="button">戻る</button>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="rankingPanel" aria-labelledby="rankingTitle">
+    <div class="card ranking-card">
+      <p class="eyebrow">LOCAL LEADERBOARD</p>
+      <h1 id="rankingTitle">ランキング</h1>
+      <label class="ranking-toolbar" for="rankingMode">モード
+        <select id="rankingMode">
+          <option value="campaign">キャンペーン</option>
+          <option value="endless">エンドレス</option>
+          <option value="shield">リフレクト・サバイバル</option>
+          <option value="duel">デスマッチ</option>
+          <option value="range">射撃場</option>
+        </select>
+      </label>
+      <p class="ranking-note" id="rankingStatus">このブラウザーに保存された上位50件です。記録をダブルクリックすると強化内容を表示します。</p>
+      <div class="ranking-list" id="rankingList" aria-live="polite"></div>
+      <button class="secondary-button" id="rankingClose" type="button">戻る</button>
     </div>
   </section>
 
@@ -698,6 +761,12 @@
       const enemyCodexPanel = document.querySelector("#enemyCodexPanel");
       const enemyCodexList = document.querySelector("#enemyCodexList");
       const enemyCodexCloseButton = document.querySelector("#enemyCodexClose");
+      const rankingButton = document.querySelector("#rankingButton");
+      const rankingPanel = document.querySelector("#rankingPanel");
+      const rankingModeSelect = document.querySelector("#rankingMode");
+      const rankingStatus = document.querySelector("#rankingStatus");
+      const rankingList = document.querySelector("#rankingList");
+      const rankingCloseButton = document.querySelector("#rankingClose");
       const shopPanel = document.querySelector("#shopPanel");
       const shopEyebrow = document.querySelector("#shopEyebrow");
       const shopTitle = document.querySelector("#shopTitle");
@@ -723,6 +792,15 @@
       const MAX_WAVE = 21;
       const CAMPAIGN_SAVE_KEY = "return-protocol.campaign-checkpoint";
       const ENDLESS_SAVE_KEY = "return-protocol.endless-checkpoint";
+      const RANKINGS_STORAGE_KEY = "return-protocol.local-rankings.v1";
+      const RANKING_LIMIT_PER_MODE = 50;
+      const RANKING_MODE_LABELS = {
+        campaign: "キャンペーン",
+        endless: "エンドレス",
+        shield: "リフレクト・サバイバル",
+        duel: "デスマッチ",
+        range: "射撃場"
+      };
       const CHECKPOINT_SAVE_VERSION = 1;
       const DUEL_WINS_TO_WIN = 3;
       const SOLO_BOSS_HP_SCALE = 0.7;
@@ -929,6 +1007,8 @@
         damageNumbers: [],
         wave: 0,
         score: 0,
+        deaths: 0,
+        rankingResultRecorded: false,
         mapIndex: 0,
         shopOffers: [],
         shopSelection: { 1: 0, 2: 0 },
@@ -998,12 +1078,181 @@
           ? ACTIVE_SKILLS[player.activeSkill].name : "スキル未装備";
       }
 
+      function rankEntryOrder(a, b) {
+        return b.score - a.score
+          || (b.wave ?? -1) - (a.wave ?? -1)
+          || a.deaths - b.deaths
+          || a.completedAt.localeCompare(b.completedAt);
+      }
+
+      function isValidRankingEntry(entry) {
+        return !!entry && entry.schemaVersion === 1
+          && typeof entry.id === "string"
+          && Object.prototype.hasOwnProperty.call(RANKING_MODE_LABELS, entry.mode)
+          && Number.isSafeInteger(entry.score) && entry.score >= 0
+          && (entry.wave === null || Number.isSafeInteger(entry.wave) && entry.wave >= 0)
+          && Number.isSafeInteger(entry.deaths) && entry.deaths >= 0
+          && typeof entry.completedAt === "string" && Number.isFinite(Date.parse(entry.completedAt))
+          && Array.isArray(entry.players) && entry.players.length > 0 && entry.players.length <= 2
+          && entry.players.every((player) => player && [1, 2].includes(player.id)
+            && player.upgrades && typeof player.upgrades === "object");
+      }
+
+      function loadRankingEntries(mode) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(RANKINGS_STORAGE_KEY) || "[]");
+          if (!Array.isArray(saved)) return [];
+          return saved.filter((entry) => isValidRankingEntry(entry) && entry.mode === mode)
+            .sort(rankEntryOrder).slice(0, RANKING_LIMIT_PER_MODE);
+        } catch {
+          return [];
+        }
+      }
+
+      function submitRankingResult(result) {
+        // Keep this adapter boundary stable; the online backend can upsert one best result per user and mode.
+        try {
+          const saved = JSON.parse(localStorage.getItem(RANKINGS_STORAGE_KEY) || "[]");
+          const allEntries = Array.isArray(saved) ? saved.filter((entry) =>
+            isValidRankingEntry(entry)
+          ) : [];
+          const modeEntries = [...allEntries.filter((entry) => entry.mode === result.mode), result]
+            .sort(rankEntryOrder).slice(0, RANKING_LIMIT_PER_MODE);
+          const otherModes = allEntries.filter((entry) => entry.mode !== result.mode);
+          localStorage.setItem(RANKINGS_STORAGE_KEY, JSON.stringify([...otherModes, ...modeEntries]));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function snapshotRunPlayer(player) {
+        return {
+          id: player.id,
+          upgrades: Object.fromEntries(Object.keys(UPGRADE_ITEMS).map((itemId) => [
+            itemId, Number.isSafeInteger(player.upgrades[itemId]) ? player.upgrades[itemId] : 0
+          ])),
+          passiveSkill: player.passiveSkill,
+          activeSkill: player.activeSkill
+        };
+      }
+
+      function recordFinishedRun() {
+        if (game.rankingResultRecorded
+          || !Object.prototype.hasOwnProperty.call(RANKING_MODE_LABELS, game.mode)) return;
+        game.rankingResultRecorded = true;
+        const result = {
+          schemaVersion: 1,
+          id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          mode: game.mode,
+          score: Math.max(0, Math.floor(game.score)),
+          wave: ["duel", "range"].includes(game.mode) ? null : game.wave,
+          deaths: game.deaths,
+          completedAt: new Date().toISOString(),
+          players: game.players.map(snapshotRunPlayer)
+        };
+        if (!submitRankingResult(result)) {
+          rankingStatus.textContent = "保存容量が足りず、今回の記録を保存できませんでした。";
+        }
+      }
+
+      function appendRankingDetailLine(parent, label, value) {
+        const line = document.createElement("p");
+        const title = document.createElement("strong");
+        title.textContent = `${label}: `;
+        line.append(title, document.createTextNode(value));
+        parent.append(line);
+      }
+
+      function createRankingEntryElement(entry, rank) {
+        const article = document.createElement("article");
+        article.className = "ranking-entry";
+        const summary = document.createElement("button");
+        summary.className = "ranking-entry-summary";
+        summary.type = "button";
+        summary.setAttribute("aria-expanded", "false");
+        const summaryValues = [
+          `#${rank}`,
+          `SCORE ${entry.score}`,
+          entry.wave === null ? "階層 —" : entry.mode === "endless"
+            ? `LOOP ${endlessLoopForWave(entry.wave)} / WAVE ${endlessWaveInCycle(entry.wave)}`
+            : `階層 ${entry.wave}`,
+          `死亡 ${entry.deaths}回`,
+          new Date(entry.completedAt).toLocaleString()
+        ];
+        for (const value of summaryValues) {
+          const item = document.createElement("span");
+          item.textContent = value;
+          summary.append(item);
+        }
+        const details = document.createElement("div");
+        details.className = "ranking-entry-details hidden";
+        for (const player of entry.players) {
+          const playerTitle = document.createElement("p");
+          const playerLabel = document.createElement("strong");
+          playerLabel.textContent = `P${player.id}`;
+          playerTitle.append(playerLabel);
+          details.append(playerTitle);
+          const upgrades = Object.entries(UPGRADE_ITEMS).map(([itemId, item]) => {
+            const level = Number.isSafeInteger(player.upgrades?.[itemId]) ? player.upgrades[itemId] : 0;
+            return `${item.name} Lv${level}`;
+          }).join(" / ");
+          appendRankingDetailLine(details, "強化", upgrades);
+          appendRankingDetailLine(details, "パッシブ", player.passiveSkill && PASSIVE_SKILLS[player.passiveSkill]
+            ? PASSIVE_SKILLS[player.passiveSkill].name : "なし");
+          appendRankingDetailLine(details, "アクティブ", player.activeSkill && ACTIVE_SKILLS[player.activeSkill]
+            ? ACTIVE_SKILLS[player.activeSkill].name : "なし");
+        }
+        const toggleDetails = () => {
+          details.classList.toggle("hidden");
+          summary.setAttribute("aria-expanded", String(!details.classList.contains("hidden")));
+        };
+        let lastTouchTap = 0;
+        let ignoreTouchDblClickUntil = 0;
+        summary.addEventListener("dblclick", () => {
+          if (performance.now() < ignoreTouchDblClickUntil) return;
+          toggleDetails();
+        });
+        summary.addEventListener("click", (event) => {
+          if (event.detail === 0) toggleDetails();
+        });
+        summary.addEventListener("pointerup", (event) => {
+          if (event.pointerType !== "touch") return;
+          const now = performance.now();
+          if (lastTouchTap > 0 && now - lastTouchTap < 400) {
+            toggleDetails();
+            ignoreTouchDblClickUntil = now + 400;
+          }
+          lastTouchTap = now;
+        });
+        article.append(summary, details);
+        return article;
+      }
+
+      function renderRankingPanel() {
+        rankingList.replaceChildren();
+        const mode = rankingModeSelect.value;
+        const entries = loadRankingEntries(mode);
+        rankingStatus.textContent = "このブラウザーに保存された上位50件です。記録をダブルクリックすると強化内容を表示します。";
+        if (!entries.length) {
+          const empty = document.createElement("p");
+          empty.className = "ranking-empty";
+          empty.textContent = "このモードの記録はまだありません。";
+          rankingList.append(empty);
+          return;
+        }
+        entries.forEach((entry, index) => rankingList.append(createRankingEntryElement(entry, index + 1)));
+      }
+
       function updateGameOverPanel() {
         const visible = game.state === "won" || game.state === "lost";
         const wasHidden = gameOverPanel.classList.contains("hidden");
         gameOverPanel.classList.toggle("hidden", !visible);
         if (!visible) return;
-        if (wasHidden) gameOverContinueButton.focus();
+        if (wasHidden) {
+          recordFinishedRun();
+          gameOverContinueButton.focus();
+        }
         gameOverEyebrow.textContent = game.state === "won" ? "RUN COMPLETE" : "RUN ENDED";
         gameOverTitle.textContent = game.state === "won"
           ? game.mode === "duel" ? `P${game.duelWinnerId} WINS` : "SECTOR CLEAR"
@@ -1163,6 +1412,7 @@
         if (!save || save.version !== CHECKPOINT_SAVE_VERSION || save.mode !== mode
           || !validWave
           || !Number.isSafeInteger(save.score) || save.score < 0 || !Array.isArray(save.players)
+          || save.deaths !== undefined && (!Number.isSafeInteger(save.deaths) || save.deaths < 0)
           || save.players.length < 1 || save.players.length > 2
           || mode === "endless" && save.endlessDeaths !== undefined
             && (!Number.isSafeInteger(save.endlessDeaths) || save.endlessDeaths < 0 || save.endlessDeaths > 2)) return false;
@@ -1284,6 +1534,9 @@
         enemyCodexPanel.classList.remove("hidden");
       });
       enemyCodexCloseButton.addEventListener("click", closeEnemyCodex);
+      rankingButton.addEventListener("click", openRankingPanel);
+      rankingModeSelect.addEventListener("change", renderRankingPanel);
+      rankingCloseButton.addEventListener("click", closeRankingPanel);
 
       function startGame() {
         game.mode = gameModeSelect.value;
@@ -1332,6 +1585,8 @@
         game.particles = [];
         game.damageNumbers = [];
         game.score = 0;
+        game.deaths = 0;
+        game.rankingResultRecorded = false;
         game.endlessDeaths = 0;
         game.duelRewardOffers = [];
         game.duelLoserId = null;
@@ -1372,6 +1627,19 @@
         menu.classList.remove("hidden");
       }
 
+      function openRankingPanel() {
+        renderRankingPanel();
+        menu.classList.add("hidden");
+        rankingPanel.classList.remove("hidden");
+        rankingCloseButton.focus();
+      }
+
+      function closeRankingPanel() {
+        rankingPanel.classList.add("hidden");
+        menu.classList.remove("hidden");
+        rankingButton.focus();
+      }
+
       function updateRangeShopButton() {
         const visible = game.mode === "range" && game.state === "playing";
         rangeShopOpenButton.classList.toggle("hidden", !visible);
@@ -1395,6 +1663,7 @@
       function returnToMenu() {
         game.state = "menu";
         gameOverPanel.classList.add("hidden");
+        rankingPanel.classList.add("hidden");
         document.querySelectorAll(".gamepad-focus").forEach((element) => element.classList.remove("gamepad-focus"));
         game.bullets = [];
         game.beams = [];
@@ -1416,6 +1685,7 @@
           mode: game.mode,
           wave: game.wave,
           score: game.score,
+          deaths: game.deaths,
           endlessDeaths: game.mode === "endless" ? game.endlessDeaths : 0,
           players: game.players.map((player) => ({
             id: player.id,
@@ -1457,6 +1727,7 @@
       function saveEndlessDeathCount() {
         if (game.mode !== "endless" || !checkpointState) return;
         checkpointState.endlessDeaths = game.endlessDeaths;
+        checkpointState.deaths = game.deaths;
         try {
           localStorage.setItem(checkpointStorageKey("endless"), JSON.stringify(checkpointState));
         } catch (error) {
@@ -1465,10 +1736,24 @@
         }
       }
 
+      function saveCampaignDeathCount() {
+        if (game.mode !== "campaign" || !checkpointState) return;
+        checkpointState.deaths = game.deaths;
+        try {
+          localStorage.setItem(checkpointStorageKey("campaign"), JSON.stringify(checkpointState));
+        } catch (error) {
+          checkpointSaveIssue = `繧ｭ繝｣繝ｳ繝壹・繝ｳ縺ｮ豁ｻ莠｡蝗樊焚繧剃ｿ晏ｭ倥〒縺阪∪縺帙ｓ: ${error.message}`;
+          setCheckpointSaveStatus(checkpointSaveIssue);
+        }
+      }
+
       function restartFromCheckpoint() {
         if (!checkpointState) return startGame();
         game.mode = checkpointState.mode || game.mode;
         game.wave = checkpointState.wave;
+        game.deaths = Number.isSafeInteger(checkpointState.deaths)
+          ? checkpointState.deaths : checkpointState.endlessDeaths || 0;
+        game.rankingResultRecorded = false;
         game.endlessDeaths = game.mode === "endless" ? checkpointState.endlessDeaths || 0 : 0;
         const positions = [[660, 540], [680, 575]];
         game.players = checkpointState.players.map((saved, index) => {
@@ -2080,6 +2365,10 @@
         if (!event.repeat) {
           if (event.code === "Escape" && !enemyCodexPanel.classList.contains("hidden")) {
             closeEnemyCodex();
+            return;
+          }
+          if (event.code === "Escape" && !rankingPanel.classList.contains("hidden")) {
+            closeRankingPanel();
             return;
           }
           if (event.code === "Escape" && game.state === "duelReward") {
@@ -3614,7 +3903,9 @@
 
       function gamepadMenuControls() {
         const codexOpen = !enemyCodexPanel.classList.contains("hidden");
+        const rankingOpen = !rankingPanel.classList.contains("hidden");
         const root = codexOpen ? enemyCodexPanel
+          : rankingOpen ? rankingPanel
           : game.state === "menu" ? menu
             : game.state === "paused" ? pausePanel
               : ["won", "lost"].includes(game.state) ? gameOverPanel : null;
@@ -3684,6 +3975,7 @@
             if (pad.confirm && !wasConfirm) activateGamepadMenuSelection();
             if (pad.back && !wasBack) {
               if (!enemyCodexPanel.classList.contains("hidden")) closeEnemyCodex();
+              else if (!rankingPanel.classList.contains("hidden")) closeRankingPanel();
               else if (game.state === "paused" || game.state === "won" || game.state === "lost") returnToMenu();
             }
             game.gamepads.set(`menu-up-${pad.index}`, pad.menuUp);
@@ -3987,7 +4279,9 @@
         burst(player.x, player.y, "#ff6076", 12);
         if (player.hp <= 0) {
           player.dead = true;
+          game.deaths++;
           if (game.mode !== "duel") game.score = Math.max(0, game.score - 1000);
+          if (game.mode === "campaign") saveCampaignDeathCount();
           if (game.mode === "endless") {
             game.endlessDeaths++;
             if (game.endlessDeaths >= 3) {
