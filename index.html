@@ -506,6 +506,7 @@
       const AIRSTRIKE_INTERVAL = 2;
       const AIRSTRIKE_WARNING_DURATION = 1;
       const MIRROR_ABILITY_SCALE = 0.5;
+      const ENDLESS_BOSS_CYCLE_PROGRESS = 0.5;
       const CHAOS_BOSS_ATTACKS = [
         "shotgun", "splitter", "beam", "mirror", "armor", "splitShotgun", "airstrike", "airstrikeBarrage"
       ];
@@ -526,7 +527,7 @@
       const MAX_UPGRADE_LEVELS = {
         damage: Infinity,
         fireRate: 9,
-        spread: Infinity,
+        spread: 5,
         homing: 5,
         beam: 12,
         ricochet: Infinity,
@@ -535,7 +536,7 @@
       const UPGRADE_ITEMS = {
         damage: { name: "ダメージアップ", price: 2, description: "弾ダメージ+50%。" },
         fireRate: { name: "連射速度アップ", price: 1, description: "発射間隔を15%短縮。" },
-        spread: { name: "散弾化", price: 2, description: "同時発射数+2、弾の広がりも強化。連射間隔は変化しない。" },
+        spread: { name: "散弾化", price: 2, description: "同時発射数+2。Lv3以降は範囲を保ったまま弾が増加。連射間隔は変化しない。" },
         homing: { name: "ホーミング", price: 2, description: "狙った敵を追尾。5段階で最大性能。" },
         beam: { name: "ビーム化", price: 3, description: "射撃中ビームを照射。強化ごとにダメージ間隔を短縮。" },
         ricochet: { name: "跳弾", price: 2, description: "弾が壁で跳ね返る回数+1。" },
@@ -544,7 +545,7 @@
       const SHIELD_UPGRADE_DESCRIPTIONS = {
         damage: "反射弾のダメージ+50%。",
         fireRate: "反射弾の弾速+15%。",
-        spread: "盾の幅を広げ、反射弾の数+2。",
+        spread: "Lv2までは盾の幅と反射弾の数を強化。Lv3以降は範囲を保って弾数を増加。",
         homing: "反射弾が敵を追尾。5段階で最大性能。",
         beam: "敵のビームを盾で反射したときのダメージを強化。",
         ricochet: "反射弾が壁で跳ね返る回数+1。",
@@ -583,43 +584,43 @@
         shotgunBoss: {
           name: "ショットガンボス", type: "boss", hp: 48, speed: 38, radius: 36, color: "#f04f78", fire: 2.5,
           behavior: "広がる複数の弾をまとめて発射する。",
-          hpDescription: "48 (ソロ34)"
+          hpDescription: "48 (ソロ初回34 / 以降24)"
         },
         splitterBoss: {
           name: "分裂弾ボス", type: "boss", variant: "splitter",
           hp: 110, speed: 33, radius: 42, color: "#a15aff", fire: 1.45,
           behavior: "プレイヤーを貫通する弾を撃ち、壁に当たると12方向へ分裂させる。",
-          hpDescription: "110 (ソロ77)"
+          hpDescription: "110 (ソロ初回77 / 以降55)"
         },
         beamBoss: {
           name: "リコシェビームボス", type: "boss", variant: "beam",
           hp: 270, speed: 30, radius: 44, color: "#5ae6ff", fire: 2.2,
           behavior: "太いビームを跳弾させる。4秒間照射すると5秒間オーバーヒートする。",
-          hpDescription: "270 (ソロ189)"
+          hpDescription: "270 (ソロ初回189 / 以降135)"
         },
         mirrorBoss: {
           name: "ミラーボス", type: "boss", variant: "mirror",
           hp: 390, speed: 34, radius: 46, color: "#ffe078", fire: 0.48,
           behavior: "WAVE12に出現。出現時にP1またはP2の武器強化とアクティブスキルを半分の効果でランダムにコピーする。通常弾の発射間隔を調整。",
-          hpDescription: "390 (ソロ273)"
+          hpDescription: "390 (ソロ初回273 / 以降195)"
         },
         armorSplitterBoss: {
           name: "アーマー分裂ボス", type: "boss", variant: "armorSplitter",
           hp: 540, speed: 30, radius: 48, color: "#ffad62", fire: 2.4,
           behavior: "WAVE15に出現。散弾を壁で分裂させ、弾丸アーマーで周囲のプレイヤー弾を消して反撃する。",
-          hpDescription: "540 (ソロ378)"
+          hpDescription: "540 (ソロ初回378 / 以降270)"
         },
         airstrikeBoss: {
           name: "空爆ボス", type: "boss", variant: "airstrikeArmor",
           hp: 720, speed: 27, radius: 52, color: "#ff5968", fire: 1.7,
           behavior: "WAVE18に出現。赤い予告範囲を空爆し、弾を消さずに強化弾丸アーマーの全方位弾を放つ。通常射撃は3発の散弾。",
-          hpDescription: "720 (ソロ504)"
+          hpDescription: "720 (ソロ初回504 / 以降360)"
         },
         chaosBoss: {
           name: "カオスボス", type: "boss", variant: "chaos",
           hp: 1000, speed: 25, radius: 54, color: "#d875ff", fire: 2.4,
           behavior: "WAVE21に出現。歴代ボスの攻撃から毎回ランダムに選んで攻撃する。",
-          hpDescription: "1000 (ソロ700)"
+          hpDescription: "1000 (ソロ初回700 / 以降500)"
         }
       };
       const TARGET_HP_PRESETS = [
@@ -708,6 +709,7 @@
         duelLoserId: null,
         duelWinnerId: null,
         duelWins: { 1: 0, 2: 0 },
+        endlessDeaths: 0,
         rangeShopOffers: [],
         rangeShopSelection: { 1: 0, 2: 0 },
         rangeShopReturnState: "playing",
@@ -749,6 +751,22 @@
         return Math.floor((wave - 1) / MAX_WAVE) + 1;
       }
 
+      function soloBossHpScale(wave) {
+        return wave === 3 ? SOLO_BOSS_HP_SCALE : 0.5;
+      }
+
+      function endlessBossHp(baseHp, wave) {
+        const loop = endlessLoopForWave(wave);
+        if (loop === 1) return baseHp;
+        const firstBossHp = ENEMY_ARCHETYPES.shotgunBoss.hp;
+        const lastBossHp = ENEMY_ARCHETYPES.chaosBoss.hp;
+        const cycleRise = (lastBossHp - firstBossHp) * ENDLESS_BOSS_CYCLE_PROGRESS;
+        const cycleStartHp = lastBossHp + 2 + (loop - 2) * (cycleRise + 2);
+        return Math.round(
+          cycleStartHp + (baseHp - firstBossHp) * ENDLESS_BOSS_CYCLE_PROGRESS
+        );
+      }
+
       function waveForAttackSpeed() {
         return game.mode === "endless" ? endlessWaveInCycle(game.wave) : game.wave;
       }
@@ -770,10 +788,14 @@
       }
 
       function isValidCheckpoint(save, mode) {
+        const validWave = Number.isSafeInteger(save?.wave)
+          && (mode === "endless" && save.wave === 0 || save.wave >= 3 && save.wave % 3 === 0);
         if (!save || save.version !== CHECKPOINT_SAVE_VERSION || save.mode !== mode
-          || !Number.isSafeInteger(save.wave) || save.wave < 3 || save.wave % 3 !== 0
+          || !validWave
           || !Number.isSafeInteger(save.score) || save.score < 0 || !Array.isArray(save.players)
-          || save.players.length < 1 || save.players.length > 2) return false;
+          || save.players.length < 1 || save.players.length > 2
+          || mode === "endless" && save.endlessDeaths !== undefined
+            && (!Number.isSafeInteger(save.endlessDeaths) || save.endlessDeaths < 0 || save.endlessDeaths > 2)) return false;
         const playerIds = new Set();
         for (const player of save.players) {
           if (!player || ![1, 2].includes(player.id) || playerIds.has(player.id)
@@ -939,6 +961,7 @@
         game.particles = [];
         game.damageNumbers = [];
         game.score = 0;
+        game.endlessDeaths = 0;
         game.duelRewardOffers = [];
         game.duelLoserId = null;
         game.duelWinnerId = null;
@@ -955,6 +978,7 @@
         duelRewardPanel.classList.add("hidden");
         menu.classList.add("hidden");
         updateRangeShopButton();
+        if (game.mode === "endless") saveCheckpoint();
         startButton.blur();
       }
 
@@ -1019,6 +1043,7 @@
           mode: game.mode,
           wave: game.wave,
           score: game.score,
+          endlessDeaths: game.mode === "endless" ? game.endlessDeaths : 0,
           players: game.players.map((player) => ({
             id: player.id,
             controlType: player.controlType,
@@ -1056,9 +1081,22 @@
         }
       }
 
+      function saveEndlessDeathCount() {
+        if (game.mode !== "endless" || !checkpointState) return;
+        checkpointState.endlessDeaths = game.endlessDeaths;
+        try {
+          localStorage.setItem(checkpointStorageKey("endless"), JSON.stringify(checkpointState));
+        } catch (error) {
+          checkpointSaveIssue = `エンドレスの復活回数を保存できません: ${error.message}`;
+          setCheckpointSaveStatus(checkpointSaveIssue);
+        }
+      }
+
       function restartFromCheckpoint() {
         if (!checkpointState) return startGame();
         game.mode = checkpointState.mode || game.mode;
+        game.wave = checkpointState.wave;
+        game.endlessDeaths = game.mode === "endless" ? checkpointState.endlessDeaths || 0 : 0;
         const positions = [[660, 540], [680, 575]];
         game.players = checkpointState.players.map((saved, index) => {
           const [x, y] = positions[index];
@@ -1067,6 +1105,9 @@
           player.shields = saved.shields;
           player.coins = saved.coins;
           player.upgrades = { ...saved.upgrades };
+          for (const itemId of Object.keys(MAX_UPGRADE_LEVELS)) {
+            player.upgrades[itemId] = Math.min(player.upgrades[itemId] || 0, upgradeMaxLevel(itemId));
+          }
           player.shopPurchases = { ...saved.shopPurchases };
           player.passiveSkill = saved.passiveSkill;
           player.activeSkill = saved.activeSkill;
@@ -1077,7 +1118,6 @@
         game.beams = [];
         game.particles = [];
         game.damageNumbers = [];
-        game.wave = checkpointState.wave;
         game.score = checkpointState.score;
         setMapForWave(game.wave + 1);
         game.wavePause = 0.6;
@@ -1131,17 +1171,31 @@
       }
 
       function upgradeMaxLabel(itemId) {
-        const maxLevel = MAX_UPGRADE_LEVELS[itemId];
-        return Number.isFinite(maxLevel) ? `Lv ${maxLevel}` : "上限なし";
+        return `Lv ${upgradeMaxLevel(itemId)}`;
       }
 
       function upgradeLevelLabel(player, itemId) {
-        return `${player.upgrades[itemId]}/${Number.isFinite(MAX_UPGRADE_LEVELS[itemId]) ? MAX_UPGRADE_LEVELS[itemId] : "∞"}`;
+        return `${player.upgrades[itemId]}/${upgradeMaxLevel(itemId)}`;
+      }
+
+      function upgradeMaxLevel(itemId, mode = game.mode) {
+        const maxLevel = MAX_UPGRADE_LEVELS[itemId];
+        if (Number.isFinite(maxLevel)) return maxLevel;
+        if (mode !== "endless") return 10;
+        const completedThreeLoopSets = Math.floor(game.wave / (MAX_WAVE * 3));
+        return 30 + completedThreeLoopSets * 10;
       }
 
       function isUpgradeMaxed(player, itemId) {
-        const maxLevel = MAX_UPGRADE_LEVELS[itemId];
-        return Number.isFinite(maxLevel) && player.upgrades[itemId] >= maxLevel;
+        return player.upgrades[itemId] >= upgradeMaxLevel(itemId);
+      }
+
+      function spreadPattern(level) {
+        const pelletCount = 1 + level * 2;
+        if (pelletCount <= 1) return { pelletCount, spacing: 0 };
+        const spreadLevel = Math.min(level, 2);
+        const totalAngle = 0.13 * (1 + spreadLevel * 0.2) * (2 * spreadLevel);
+        return { pelletCount, spacing: totalAngle / (pelletCount - 1) };
       }
 
       function upgradeOffer(itemId) {
@@ -1257,8 +1311,9 @@
         if (offer.type === "heal") {
           addHealStock(player);
         } else if (offer.type === "upgrade") {
-          player.upgrades[offer.itemId]++;
-          if (offer.itemId === "homing") player.upgrades.homing = Math.min(5, player.upgrades.homing);
+          player.upgrades[offer.itemId] = Math.min(
+            upgradeMaxLevel(offer.itemId), player.upgrades[offer.itemId] + 1
+          );
         } else if (offer.type === "passive") {
           player.passiveSkill = offer.skillId;
         } else if (offer.type === "active") {
@@ -1385,6 +1440,7 @@
       }
 
       function openShop() {
+        if (game.mode === "endless") game.endlessDeaths = 0;
         reviveDeadPlayersAtCheckpoint();
         game.shopOffers = createShopOffers();
         const isEndless = game.mode === "endless";
@@ -1994,31 +2050,6 @@
         return Math.hypot(goal.x - enemy.x, goal.y - enemy.y) < NAV_CELL * 1.5 ? goal : null;
       }
 
-      function homingWaypoint(bullet, goal, dt) {
-        bullet.pathTimer = (bullet.pathTimer || 0) - dt;
-        const goalCol = clamp(Math.floor(goal.x / NAV_CELL), 0, NAV_COLS - 1);
-        const goalRow = clamp(Math.floor(goal.y / NAV_CELL), 0, NAV_ROWS - 1);
-        const goalIndex = goalRow * NAV_COLS + goalCol;
-        if (bullet.pathTimer <= 0 || bullet.pathGoalIndex !== goalIndex) {
-          bullet.path = findPath(bullet.x, bullet.y, bullet.radius, goal);
-          bullet.pathIndex = 0;
-          bullet.pathGoalIndex = goalIndex;
-          bullet.pathTimer = 0.22;
-        }
-
-        while (bullet.pathIndex < bullet.path.length) {
-          const waypoint = bullet.path[bullet.pathIndex];
-          const dx = waypoint.x - bullet.x;
-          const dy = waypoint.y - bullet.y;
-          const moveX = Number.isFinite(bullet.previousX) ? bullet.x - bullet.previousX : 0;
-          const moveY = Number.isFinite(bullet.previousY) ? bullet.y - bullet.previousY : 0;
-          const passed = moveX * dx + moveY * dy <= 0 && Math.hypot(moveX, moveY) > 0;
-          if (Math.hypot(dx, dy) > bullet.radius * 1.5 && !passed) return waypoint;
-          bullet.pathIndex++;
-        }
-        return goal;
-      }
-
       function nearestEnemy(x, y) {
         let best = null;
         let bestDistance = Infinity;
@@ -2161,11 +2192,13 @@
             ? Object.fromEntries(Object.entries(mirrorSourcePlayer.upgrades)
               .map(([upgrade, level]) => [upgrade, Math.floor(level * MIRROR_ABILITY_SCALE)]))
             : null;
-          const endlessBossScale = game.mode === "endless"
-            ? 1 + (endlessLoopForWave(game.wave) - 1) * 0.25
-            : 1;
-          const bossHp = Math.round(archetype.hp * endlessBossScale
-            * (game.players.length === 1 ? SOLO_BOSS_HP_SCALE : 1));
+          const bossBaseHp = game.mode === "endless"
+            ? endlessBossHp(archetype.hp, game.wave)
+            : archetype.hp;
+          const soloScale = game.players.length !== 1 ? 1
+            : ["campaign", "endless"].includes(game.mode) ? soloBossHpScale(game.wave)
+              : SOLO_BOSS_HP_SCALE;
+          const bossHp = Math.round(bossBaseHp * soloScale);
           const boss = {
             ...bossSpawn, type: "boss", variant: archetype.variant,
             hp: bossHp, maxHp: bossHp,
@@ -2199,10 +2232,9 @@
         const dir = normalize(target.x - player.x, target.y - player.y);
         if (!dir.x && !dir.y) return;
         const baseAngle = Math.atan2(dir.y, dir.x);
-        const pelletCount = 1 + player.upgrades.spread * 2;
+        const { pelletCount, spacing: pelletSpacing } = spreadPattern(player.upgrades.spread);
         const homingLevel = player.upgrades.homing;
         const damage = 1 + player.upgrades.damage * 0.5;
-        const pelletSpacing = 0.13 * (1 + player.upgrades.spread * 0.2);
         const homingTarget = homingLevel > 0 ? targetAlongAim(player, baseAngle) : null;
         const pelletHomingTargets = Array.from({ length: pelletCount }, (_, index) => {
           const angle = baseAngle + (index - (pelletCount - 1) / 2) * pelletSpacing;
@@ -2216,11 +2248,10 @@
           game.bullets.push({
             x: player.x + Math.cos(angle) * 20, y: player.y + Math.sin(angle) * 20,
             vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-            speed, turnRate: homingLevel * 1.6,
+            speed, turnRate: homingLevel * 0.8,
             radius: 4, owner: "player", ownerPlayerId: player.id, damage,
             life: game.mode === "duel" ? 3 : homingLevel > 0 ? 1.6 + homingLevel * 0.12 : 1.4,
             homingTarget: pelletHomingTargets[i] || homingTarget,
-            path: [], pathIndex: 0, pathTimer: 0, pathGoalIndex: -1,
             piercesRemaining: player.upgrades.piercing,
             ricochetsRemaining: player.upgrades.ricochet,
             hitEnemies: [],
@@ -2235,8 +2266,7 @@
         const aim = normalize(target.x - player.x, target.y - player.y);
         if (!aim.x && !aim.y) return;
         let baseAngle = Math.atan2(aim.y, aim.x);
-        const pelletCount = 1 + player.upgrades.spread * 2;
-        const pelletSpacing = 0.13 * (1 + player.upgrades.spread * 0.2);
+        const { pelletCount, spacing: pelletSpacing } = spreadPattern(player.upgrades.spread);
         const homingTarget = player.upgrades.homing > 0 ? targetAlongAim(player, baseAngle) : null;
         if (homingTarget) baseAngle = Math.atan2(homingTarget.y - player.y, homingTarget.x - player.x);
         const damage = 1 + player.upgrades.damage * 0.5;
@@ -2513,8 +2543,7 @@
         const upgrades = enemy.mirrorUpgrades;
         const dir = normalize(target.x - enemy.x, target.y - enemy.y);
         const baseAngle = Math.atan2(dir.y, dir.x);
-        const pelletCount = 1 + upgrades.spread * 2;
-        const pelletSpacing = 0.13 * (1 + upgrades.spread * 0.2);
+        const { pelletCount, spacing: pelletSpacing } = spreadPattern(upgrades.spread);
         const damage = 1 + upgrades.damage * 0.5;
         const speed = 420;
         for (let i = 0; i < pelletCount; i++) {
@@ -2905,8 +2934,7 @@
         enemy.beamHeat = Math.min(BEAM_HEAT_CAPACITY, enemy.beamHeat + dt);
         const beamWidth = 12;
         const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
-        const pelletCount = 1 + upgrades.spread * 2;
-        const pelletSpacing = 0.13 * (1 + upgrades.spread * 0.2);
+        const { pelletCount, spacing: pelletSpacing } = spreadPattern(upgrades.spread);
         const damage = 1 + upgrades.damage * 0.5;
         const hitPlayers = new Set();
         let parryHit = null;
@@ -3008,9 +3036,10 @@
         bullet.color = "#fff08a";
         bullet.source = null;
         bullet.homingTarget = null;
-        bullet.returnTarget = shieldMode && player.upgrades.homing <= 0 ? null : returnTarget;
+        bullet.returnTarget = shieldMode ? null : returnTarget;
+        bullet.homingTarget = shieldMode && player.upgrades.homing > 0 ? returnTarget : null;
         bullet.returnSpeed = shieldMode ? bulletSpeed : 640;
-        bullet.turnRate = shieldMode ? player.upgrades.homing * 1.6 : bullet.turnRate;
+        bullet.turnRate = shieldMode ? player.upgrades.homing * 0.8 : bullet.turnRate;
         bullet.ricochetsRemaining = shieldMode ? player.upgrades.ricochet : 0;
         bullet.piercesRemaining = shieldMode ? player.upgrades.piercing : 0;
         bullet.hitEnemies = [];
@@ -3018,9 +3047,8 @@
         burst(player.x, player.y, "#fff08a", 12);
         game.score += 25;
         if (shieldMode && player.upgrades.spread > 0) {
-          const pelletCount = 1 + player.upgrades.spread * 2;
+          const { pelletCount, spacing } = spreadPattern(player.upgrades.spread);
           const baseAngle = Math.atan2(dir.y, dir.x);
-          const spacing = 0.13 * (1 + player.upgrades.spread * 0.2);
           for (let index = 0; index < pelletCount; index++) {
             if (index === (pelletCount - 1) / 2) continue;
             const angle = baseAngle + (index - (pelletCount - 1) / 2) * spacing;
@@ -3064,7 +3092,7 @@
         const startAcross = startDx * perpendicularX + startDy * perpendicularY;
         const endAcross = endDx * perpendicularX + endDy * perpendicularY;
         const deltaAcross = endAcross - startAcross;
-        const halfWidth = player.shieldWidth + player.upgrades.spread * 5 + padding;
+        const halfWidth = player.shieldWidth + Math.min(player.upgrades.spread, 2) * 5 + padding;
         const bounds = [
           [startForward, deltaForward, player.radius + 4 - padding, player.radius + 15 + padding],
           [startAcross, deltaAcross, -halfWidth, halfWidth]
@@ -3443,6 +3471,23 @@
         burst(player.x, player.y, "#ff6076", 12);
         if (player.hp <= 0) {
           player.dead = true;
+          if (game.mode === "endless") {
+            game.endlessDeaths++;
+            if (game.endlessDeaths >= 3) {
+              try {
+                localStorage.removeItem(checkpointStorageKey("endless"));
+              } catch (error) {
+                checkpointSaveIssue = `エンドレスのセーブデータを消去できません: ${error.message}`;
+              }
+              checkpointState = null;
+              updateCheckpointStartOptions();
+              game.state = "lost";
+              game.bullets = [];
+              game.beams = [];
+            } else {
+              saveEndlessDeathCount();
+            }
+          }
           if (game.mode === "duel") {
             const winner = game.players.find((candidate) => !candidate.dead);
             if (winner) {
@@ -3507,14 +3552,12 @@
                 : nearestEnemy(bullet.x, bullet.y);
             }
             if (bullet.homingTarget) {
-              const waypoint = homingWaypoint(bullet, bullet.homingTarget, dt);
-              const targetAngle = Math.atan2(waypoint.y - bullet.y, waypoint.x - bullet.x);
+              const targetAngle = Math.atan2(
+                bullet.homingTarget.y - bullet.y, bullet.homingTarget.x - bullet.x
+              );
               const currentAngle = Math.atan2(bullet.vy, bullet.vx);
               const delta = Math.atan2(Math.sin(targetAngle - currentAngle), Math.cos(targetAngle - currentAngle));
-              const followingPath = bullet.pathIndex < bullet.path.length;
-              const angle = followingPath
-                ? targetAngle
-                : currentAngle + clamp(delta, -bullet.turnRate * dt, bullet.turnRate * dt);
+              const angle = currentAngle + clamp(delta, -bullet.turnRate * dt, bullet.turnRate * dt);
               bullet.vx = Math.cos(angle) * bullet.speed;
               bullet.vy = Math.sin(angle) * bullet.speed;
             }
@@ -3779,10 +3822,16 @@
           drawOverlay("SECTOR CLEAR", `${MAX_WAVE}ウェーブ突破！  スコア ${game.score}`, true);
         }
         if (game.state === "lost") {
+          const endlessLimitReached = game.mode === "endless" && game.endlessDeaths >= 3;
           const restartMessage = checkpointState
             ? `EnterでWAVE${checkpointState.wave + 1}から再開 / Escで設定`
             : "Enterで再挑戦 / Escで設定";
-          drawOverlay("SIGNAL LOST", `スコア ${game.score}`, true, restartMessage);
+          const lostMessage = game.mode === "endless"
+            ? endlessLimitReached
+              ? `チェックポイント間に3回倒れました。残機 0/3。スコア ${game.score}`
+              : `残機 ${Math.max(0, 3 - game.endlessDeaths)}/3  スコア ${game.score}`
+            : `スコア ${game.score}`;
+          drawOverlay("SIGNAL LOST", lostMessage, true, restartMessage);
         }
       }
 
@@ -3942,7 +3991,7 @@
           ctx.translate(player.x, player.y);
           ctx.rotate(player.facing);
           if (game.mode === "shield") {
-            const shieldWidth = player.shieldWidth + player.upgrades.spread * 5;
+            const shieldWidth = player.shieldWidth + Math.min(player.upgrades.spread, 2) * 5;
             ctx.fillStyle = "#d7f4ff";
             ctx.strokeStyle = color;
             ctx.lineWidth = 2;
@@ -4216,7 +4265,7 @@
           : game.mode === "duel" ? "DEATHMATCH"
             : game.mode === "shield" ? `REFLECT SURVIVAL / WAVE ${Math.min(game.wave || 1, MAX_WAVE)}`
               : game.mode === "endless"
-                ? `ENDLESS LOOP ${endlessLoopForWave(displayWave)} / WAVE ${endlessWaveInCycle(displayWave)}`
+                ? `ENDLESS LOOP ${endlessLoopForWave(displayWave)} / WAVE ${endlessWaveInCycle(displayWave)} / DEATHS ${game.endlessDeaths}/3`
                 : `WAVE ${Math.min(game.wave || 1, MAX_WAVE)} / ${MAX_WAVE}`;
         ctx.fillText(modeLabel, 30, 40);
         ctx.fillStyle = "#eaf2fc";
