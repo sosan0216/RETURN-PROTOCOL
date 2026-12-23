@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <title>RETURN PROTOCOL</title>
   <style>
     :root {
@@ -314,6 +314,164 @@
     .enemy-codex-entry strong { color: var(--enemy-color); }
     .enemy-codex-entry p { margin: 5px 0 0; color: #b6c4d6; font-size: 13px; line-height: 1.5; }
 
+    .mobile-touch {
+      position: fixed;
+      z-index: 6;
+      inset: 0;
+      display: none;
+      pointer-events: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .mobile-touch.is-active { display: block; }
+
+    .touch-stick {
+      position: absolute;
+      left: max(18px, calc(env(safe-area-inset-left) + 14px));
+      bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+      display: grid;
+      place-items: center;
+      width: clamp(112px, 20vmin, 150px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      color: #eef5ff99;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      pointer-events: auto;
+    }
+
+    .touch-stick-ring, .touch-stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .touch-stick-ring {
+      width: 100%;
+      height: 100%;
+      border: 1px solid #c8f5ed55;
+      background: #10222c88;
+      box-shadow: inset 0 0 22px #72e6d022, 0 4px 24px #0005;
+      backdrop-filter: blur(3px);
+    }
+
+    .touch-stick-knob {
+      width: 43%;
+      height: 43%;
+      border: 1px solid #d8fff2aa;
+      background: #72e6d055;
+      box-shadow: inset 0 0 14px #d7fff255, 0 3px 12px #0007;
+      transform: translate(calc(-50% + var(--stick-x, 0px)), calc(-50% + var(--stick-y, 0px)));
+    }
+
+    .touch-actions {
+      position: absolute;
+      right: max(14px, calc(env(safe-area-inset-right) + 12px));
+      bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
+      width: clamp(190px, 34vw, 256px);
+      height: clamp(150px, 38vh, 202px);
+      pointer-events: none;
+    }
+
+    .touch-action, .touch-pause {
+      position: absolute;
+      display: grid;
+      place-content: center;
+      gap: 1px;
+      width: 56px;
+      min-height: 56px;
+      padding: 4px;
+      border: 1px solid #e9fffb77;
+      border-radius: 50%;
+      color: #f3fffd;
+      background: #152a34aa;
+      box-shadow: 0 4px 18px #0006, inset 0 0 12px #72e6d022;
+      backdrop-filter: blur(4px);
+      font-size: 9px;
+      font-weight: 900;
+      line-height: 1.05;
+      pointer-events: auto;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .touch-action:active, .touch-action.is-pressed, .touch-pause:active {
+      border-color: #baffef;
+      background: #72e6d077;
+      transform: scale(.94);
+    }
+
+    .touch-action small {
+      color: #b8e6db;
+      font-size: 8px;
+    }
+
+    .touch-action-vault { left: 0; top: 6px; }
+    .touch-action-heal { left: 12px; bottom: 4px; }
+    .touch-action-parry { left: 76px; bottom: 12px; }
+    .touch-action-skill { right: 66px; top: 0; }
+    .touch-action-fire {
+      right: 0;
+      bottom: 0;
+      width: 76px;
+      min-height: 76px;
+      border-color: #72e6d0bb;
+      background: #2c918477;
+      font-size: 11px;
+    }
+
+    .touch-pause {
+      top: max(12px, calc(env(safe-area-inset-top) + 8px));
+      right: max(14px, calc(env(safe-area-inset-right) + 12px));
+      width: 42px;
+      min-height: 42px;
+      border-radius: 14px;
+      font-size: 18px;
+    }
+
+    .touch-range-shop {
+      position: absolute;
+      top: max(12px, calc(env(safe-area-inset-top) + 8px));
+      left: max(14px, calc(env(safe-area-inset-left) + 12px));
+      width: auto;
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid #e9fffb77;
+      color: #f3fffd;
+      background: #152a34aa;
+      backdrop-filter: blur(4px);
+      font-size: 10px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .touch-range-shop.mobile-hidden { display: none !important; }
+    .touch-action[hidden], .touch-range-shop[hidden] { display: none !important; }
+
+    .touch-rotate-message { display: none; }
+
+    @media (orientation: portrait) and (pointer: coarse) {
+      .touch-stick, .touch-actions, .touch-pause, .touch-range-shop { display: none; }
+      .touch-rotate-message {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        color: #eef5ff;
+        background: #050914bb;
+        font-size: clamp(16px, 5vw, 24px);
+        font-weight: 800;
+        text-align: center;
+        text-shadow: 0 2px 12px #000;
+      }
+    }
+
     .hidden { display: none; }
 
     @media (max-width: 500px) {
@@ -328,6 +486,24 @@
 </head>
 <body>
   <canvas id="game" aria-label="RETURN PROTOCOL ゲーム画面"></canvas>
+
+  <div class="mobile-touch" id="mobileTouch" aria-label="タッチ操作">
+    <div class="touch-rotate-message">横向きにするとタッチ操作を使えます</div>
+    <div class="touch-stick" id="touchStick" aria-label="移動スティック">
+      <div class="touch-stick-ring"></div>
+      <div class="touch-stick-knob" id="touchStickKnob"></div>
+      <span>MOVE</span>
+    </div>
+    <div class="touch-actions" aria-label="アクション">
+      <button class="touch-action touch-action-vault" type="button" data-touch-action="vault" aria-label="壁越え">VAULT</button>
+      <button class="touch-action touch-action-heal" type="button" data-touch-action="heal" aria-label="回復">HEAL<small id="touchHealCount">×0</small></button>
+      <button class="touch-action touch-action-parry" type="button" data-touch-action="parry" aria-label="パリィ">PARRY</button>
+      <button class="touch-action touch-action-skill" id="touchSkill" type="button" data-touch-action="skill" aria-label="スキル">SKILL</button>
+      <button class="touch-action touch-action-fire" type="button" data-touch-action="fire" aria-label="射撃">FIRE</button>
+    </div>
+    <button class="touch-range-shop" id="touchRangeShop" type="button">SHOP</button>
+    <button class="touch-pause" id="touchPause" type="button" aria-label="一時停止">Ⅱ</button>
+  </div>
 
   <section class="panel" id="menu">
     <div class="card">
@@ -457,6 +633,16 @@
 
       const canvas = document.querySelector("#game");
       const ctx = canvas.getContext("2d");
+      const mobileTouch = document.querySelector("#mobileTouch");
+      const touchStick = document.querySelector("#touchStick");
+      const touchStickKnob = document.querySelector("#touchStickKnob");
+      const touchSkillButton = document.querySelector("#touchSkill");
+      const touchHealCount = document.querySelector("#touchHealCount");
+      const touchHealButton = document.querySelector('[data-touch-action="heal"]');
+      const touchFireButton = document.querySelector('[data-touch-action="fire"]');
+      const touchParryButton = document.querySelector('[data-touch-action="parry"]');
+      const touchPauseButton = document.querySelector("#touchPause");
+      const touchRangeShopButton = document.querySelector("#touchRangeShop");
       const menu = document.querySelector("#menu");
       const playerCountSelect = document.querySelector("#playerCount");
       const control1Select = document.querySelector("#control1");
@@ -690,6 +876,11 @@
 
       const keys = new Set();
       const mouse = { x: 0, y: 0, down: false, rightDown: false };
+      const mobileTouchState = {
+        movePointerId: null, moveX: 0, moveY: 0, actions: new Set()
+      };
+      const touchDevice = navigator.maxTouchPoints > 0
+        || window.matchMedia?.("(pointer: coarse)").matches;
       const game = {
         state: "menu",
         mode: "campaign",
@@ -735,6 +926,111 @@
         canvas.height = Math.round(viewHeight * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
+
+      function mobileTouchInputActive() {
+        return touchDevice && game.state === "playing"
+          && window.matchMedia("(orientation: landscape)").matches;
+      }
+
+      function updateMobileTouchUI() {
+        const visible = touchDevice && game.state === "playing";
+        mobileTouch.classList.toggle("is-active", visible);
+        rangeShopOpenButton.classList.toggle("mobile-hidden", visible && game.mode === "range");
+        if (!visible) {
+          mobileTouchState.actions.clear();
+          resetTouchStick();
+        }
+        const player = game.players.find((candidate) => candidate.id === 1);
+        touchFireButton.hidden = !player || game.mode === "shield";
+        touchParryButton.hidden = !player || game.mode === "shield";
+        touchRangeShopButton.hidden = !player || game.mode !== "range";
+        touchHealButton.hidden = !player || player.healCharges <= 0;
+        touchSkillButton.hidden = !player || !player.activeSkill;
+        touchHealCount.textContent = player ? `×${player.healCharges}` : "×0";
+        const skillLabels = { autoParry: "AUTO", dodge: "DODGE", armor: "ARMOR" };
+        touchSkillButton.textContent = skillLabels[player?.activeSkill] || "SKILL";
+        touchFireButton.textContent = player?.upgrades.beam > 0 ? "BEAM" : "FIRE";
+        touchSkillButton.title = player?.activeSkill
+          ? ACTIVE_SKILLS[player.activeSkill].name : "スキル未装備";
+      }
+
+      function resetTouchStick() {
+        mobileTouchState.movePointerId = null;
+        mobileTouchState.moveX = 0;
+        mobileTouchState.moveY = 0;
+        touchStickKnob.style.setProperty("--stick-x", "0px");
+        touchStickKnob.style.setProperty("--stick-y", "0px");
+      }
+
+      function updateTouchStick(event) {
+        if (mobileTouchState.movePointerId !== event.pointerId) return;
+        const rect = touchStick.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const maxDistance = rect.width * 0.34;
+        const deltaX = event.clientX - centerX;
+        const deltaY = event.clientY - centerY;
+        const distance = Math.hypot(deltaX, deltaY);
+        const amount = Math.min(1, distance / maxDistance);
+        const scale = distance > maxDistance ? maxDistance / distance : 1;
+        const knobX = deltaX * scale;
+        const knobY = deltaY * scale;
+        mobileTouchState.moveX = amount < 0.12 ? 0 : knobX / maxDistance;
+        mobileTouchState.moveY = amount < 0.12 ? 0 : knobY / maxDistance;
+        touchStickKnob.style.setProperty("--stick-x", `${knobX}px`);
+        touchStickKnob.style.setProperty("--stick-y", `${knobY}px`);
+      }
+
+      touchStick.addEventListener("pointerdown", (event) => {
+        if (!mobileTouchInputActive() || mobileTouchState.movePointerId !== null) return;
+        event.preventDefault();
+        mobileTouchState.movePointerId = event.pointerId;
+        try { touchStick.setPointerCapture(event.pointerId); } catch {}
+        updateTouchStick(event);
+      });
+      touchStick.addEventListener("pointermove", updateTouchStick);
+      touchStick.addEventListener("pointerup", (event) => {
+        if (mobileTouchState.movePointerId === event.pointerId) resetTouchStick();
+      });
+      touchStick.addEventListener("pointercancel", resetTouchStick);
+
+      mobileTouch.querySelectorAll("[data-touch-action]").forEach((button) => {
+        const action = button.dataset.touchAction;
+        const release = () => {
+          mobileTouchState.actions.delete(action);
+          button.classList.remove("is-pressed");
+        };
+        button.addEventListener("pointerdown", (event) => {
+          if (!mobileTouchInputActive()) return;
+          event.preventDefault();
+          mobileTouchState.actions.add(action);
+          button.classList.add("is-pressed");
+          try { button.setPointerCapture(event.pointerId); } catch {}
+        });
+        button.addEventListener("pointerup", release);
+        button.addEventListener("pointercancel", release);
+        button.addEventListener("lostpointercapture", release);
+      });
+
+      touchPauseButton.addEventListener("pointerdown", (event) => {
+        if (!mobileTouchInputActive()) return;
+        event.preventDefault();
+        pauseGame();
+      });
+      touchRangeShopButton.addEventListener("pointerdown", (event) => {
+        if (!mobileTouchInputActive() || game.mode !== "range") return;
+        event.preventDefault();
+        openRangeShop();
+      });
+      window.addEventListener("pointermove", updateTouchStick);
+      window.addEventListener("pointerup", (event) => {
+        if (mobileTouchState.movePointerId === event.pointerId) resetTouchStick();
+      });
+      window.addEventListener("blur", () => {
+        resetTouchStick();
+        mobileTouchState.actions.clear();
+        mobileTouch.querySelectorAll(".is-pressed").forEach((button) => button.classList.remove("is-pressed"));
+      });
 
       window.addEventListener("resize", resize);
       resize();
@@ -3115,9 +3411,10 @@
       }
 
       function updatePlayerAim(player, pad) {
-        player.autoAimHeld = player.controlType === "gamepad"
-          ? !!(pad && pad.autoAim)
-          : player.id === 1 ? mouse.rightDown : keys.has("ControlRight");
+        player.autoAimHeld = (player.id === 1 && mobileTouchInputActive())
+          || (player.controlType === "gamepad"
+            ? !!(pad && pad.autoAim)
+            : player.id === 1 ? mouse.rightDown : keys.has("ControlRight"));
         player.autoAimTarget = null;
 
         if (player.autoAimHeld) {
@@ -3233,6 +3530,7 @@
         let moveX = 0, moveY = 0, fire = false;
         let padVaultDown = false;
         const pad = player.controlType === "gamepad" ? readGamepad(player.gamepadSlot) : null;
+        const touchInput = player.id === 1 && mobileTouchInputActive();
         let skillDown = false;
         if (pad) {
           moveX = pad.moveX;
@@ -3263,6 +3561,26 @@
             moveY = (keys.has("ArrowDown") ? 1 : 0) - (keys.has("ArrowUp") ? 1 : 0);
             fire = game.mode !== "shield" && keys.has("Enter");
           }
+        }
+
+        if (touchInput) {
+          moveX = mobileTouchState.moveX;
+          moveY = mobileTouchState.moveY;
+          fire = game.mode !== "shield" && mobileTouchState.actions.has("fire");
+          skillDown = mobileTouchState.actions.has("skill");
+          const healDown = mobileTouchState.actions.has("heal");
+          if (healDown && !player.touchHealDown) useHealing(player);
+          player.touchHealDown = healDown;
+          const parryDown = mobileTouchState.actions.has("parry");
+          if (parryDown && !player.touchParryDown) triggerParry(player);
+          player.touchParryDown = parryDown;
+          const vaultDown = mobileTouchState.actions.has("vault");
+          if (vaultDown && !player.touchVaultDown) attemptWallVault(player, normalize(moveX, moveY));
+          player.touchVaultDown = vaultDown;
+        } else {
+          player.touchHealDown = false;
+          player.touchParryDown = false;
+          player.touchVaultDown = false;
         }
 
         const direction = normalize(moveX, moveY);
@@ -4401,6 +4719,7 @@
         game.lastTime = time;
         updateControllerStatus(time);
         update(dt);
+        updateMobileTouchUI();
         draw();
         requestAnimationFrame(frame);
       }
