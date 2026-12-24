@@ -102,6 +102,36 @@
 
     select, input { padding: 0 10px; }
 
+    input[type="range"].volume-slider {
+      width: 100%;
+      min-height: 26px;
+      padding: 0;
+      border: 0;
+      accent-color: #72e6d0;
+      background: transparent;
+    }
+
+    .volume-value { color: #72e6d0; font-size: 12px; text-align: right; }
+
+    .preset-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .preset-actions button { min-height: 42px; }
+    .config-panel { margin-top: 12px; padding: 14px; border: 1px solid #2e435d; border-radius: 14px; background: #0b1320cc; }
+    .config-panel h2 { margin: 0 0 8px; font-size: 16px; }
+    .config-note { margin: 0 0 10px; color: #aebdd0; font-size: 12px; }
+    .key-config-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .key-config-player { min-width: 0; }
+    .key-config-player h3 { margin: 6px 0; font-size: 13px; }
+    .key-config-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 5px 0; color: #dce8f5; font-size: 12px; }
+    .key-config-row button { width: auto; min-width: 72px; min-height: 34px; padding: 5px 10px; }
+    .touch-preview-stage { position: relative; width: min(100%, 720px); aspect-ratio: 16 / 9; min-height: 210px; margin: 10px auto 0; overflow: hidden; border: 1px solid #52657e; border-radius: 12px; background: radial-gradient(ellipse at 52% 42%, #1a3444, #0b1724 72%); box-shadow: inset 0 0 40px #0008; touch-action: none; }
+    .touch-preview-stage::before { content: "GAME VIEW"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #b5cfdf44; font-size: clamp(12px, 3vw, 24px); font-weight: 900; letter-spacing: .16em; pointer-events: none; }
+    .touch-preview-object { position: absolute; z-index: 1; display: grid; place-items: center; width: 54px; height: 54px; padding: 3px; border: 1px solid #e9fffb88; border-radius: 50%; color: #f3fffd; background: #152a34cc; box-shadow: 0 3px 12px #0007; font-size: 9px; font-weight: 900; cursor: grab; touch-action: none; user-select: none; }
+    .touch-preview-object:active { cursor: grabbing; }
+    .touch-preview-object[data-layout-key="stick"] { width: 86px; height: 86px; border-color: #72e6d099; background: #10222caa; }
+    .touch-preview-object[data-layout-key="fire"] { width: 68px; height: 68px; border-color: #72e6d0cc; background: #2c918488; }
+    .touch-preview-object[data-layout-key="pause"], .touch-preview-object[data-layout-key="shop"] { width: 42px; height: 36px; border-radius: 10px; }
+    .ranking-filter-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
     button {
       width: 100%;
       border: 0;
@@ -386,8 +416,9 @@
 
     .touch-stick {
       position: absolute;
-      left: max(18px, calc(env(safe-area-inset-left) + 14px));
-      bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+      left: 0;
+      top: 0;
+      bottom: auto;
       display: grid;
       place-items: center;
       width: clamp(132px, 25vmin, 180px);
@@ -428,10 +459,9 @@
 
     .touch-actions {
       position: absolute;
-      right: max(48px, calc(env(safe-area-inset-right) + 40px));
-      bottom: max(36px, calc(env(safe-area-inset-bottom) + 32px));
-      width: clamp(250px, 40vw, 300px);
-      height: clamp(210px, 48vh, 250px);
+      inset: 0;
+      width: auto;
+      height: auto;
       pointer-events: none;
     }
 
@@ -468,13 +498,13 @@
       font-size: 8px;
     }
 
-    .touch-action-vault { left: 20%; top: 34%; }
-    .touch-action-heal { right: 68px; top: -28px; }
-    .touch-action-parry { right: 68px; top: 34%; }
-    .touch-action-skill { left: 0; bottom: 0; }
+    .touch-action-vault { left: 0; top: 0; }
+    .touch-action-heal { left: 0; top: 0; }
+    .touch-action-parry { left: 0; top: 0; }
+    .touch-action-skill { left: 0; top: 0; }
     .touch-action-fire {
-      right: 0;
-      bottom: 0;
+      left: 0;
+      top: 0;
       width: 90px;
       min-height: 90px;
       border-color: #72e6d0bb;
@@ -483,8 +513,9 @@
     }
 
     .touch-pause {
-      top: max(12px, calc(env(safe-area-inset-top) + 8px));
-      right: max(14px, calc(env(safe-area-inset-right) + 12px));
+      top: 0;
+      left: 0;
+      right: auto;
       width: 50px;
       min-height: 50px;
       border-radius: 14px;
@@ -493,8 +524,8 @@
 
     .touch-range-shop {
       position: absolute;
-      top: max(12px, calc(env(safe-area-inset-top) + 8px));
-      left: max(14px, calc(env(safe-area-inset-left) + 12px));
+      top: 0;
+      left: 0;
       width: auto;
       min-height: 48px;
       padding: 0 14px;
@@ -538,6 +569,7 @@
       .duel-reward-list { grid-template-columns: 1fr; }
       .shop-item { min-height: 0; }
       .enemy-codex-list { grid-template-columns: 1fr; }
+      .preset-actions, .key-config-players, .ranking-filter-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -546,20 +578,20 @@
 
   <div class="mobile-touch" id="mobileTouch" aria-label="タッチ操作">
     <div class="touch-rotate-message">横向きにするとタッチ操作を使えます</div>
-    <div class="touch-stick" id="touchStick" aria-label="移動スティック">
+    <div class="touch-stick" id="touchStick" data-touch-layout="stick" aria-label="移動スティック">
       <div class="touch-stick-ring"></div>
       <div class="touch-stick-knob" id="touchStickKnob"></div>
       <span>MOVE</span>
     </div>
     <div class="touch-actions" aria-label="アクション">
-      <button class="touch-action touch-action-vault" type="button" data-touch-action="vault" aria-label="壁越え">VAULT</button>
-      <button class="touch-action touch-action-heal" type="button" data-touch-action="heal" aria-label="回復">HEAL<small id="touchHealCount">×0</small></button>
-      <button class="touch-action touch-action-parry" type="button" data-touch-action="parry" aria-label="パリィ">PARRY</button>
-      <button class="touch-action touch-action-skill" id="touchSkill" type="button" data-touch-action="skill" aria-label="スキル">SKILL</button>
-      <button class="touch-action touch-action-fire" type="button" data-touch-action="fire" aria-label="射撃">FIRE</button>
+      <button class="touch-action touch-action-vault" type="button" data-touch-action="vault" data-touch-layout="vault" aria-label="壁越え">VAULT</button>
+      <button class="touch-action touch-action-heal" type="button" data-touch-action="heal" data-touch-layout="heal" aria-label="回復">HEAL<small id="touchHealCount">×0</small></button>
+      <button class="touch-action touch-action-parry" type="button" data-touch-action="parry" data-touch-layout="parry" aria-label="パリィ">PARRY</button>
+      <button class="touch-action touch-action-skill" id="touchSkill" type="button" data-touch-action="skill" data-touch-layout="skill" aria-label="スキル">SKILL</button>
+      <button class="touch-action touch-action-fire" type="button" data-touch-action="fire" data-touch-layout="fire" aria-label="射撃">FIRE</button>
     </div>
-    <button class="touch-range-shop" id="touchRangeShop" type="button">SHOP</button>
-    <button class="touch-pause" id="touchPause" type="button" aria-label="一時停止">Ⅱ</button>
+    <button class="touch-range-shop" id="touchRangeShop" data-touch-layout="shop" type="button">SHOP</button>
+    <button class="touch-pause" id="touchPause" data-touch-layout="pause" type="button" aria-label="一時停止">Ⅱ</button>
   </div>
 
   <section class="panel" id="menu">
@@ -570,6 +602,13 @@
       <div class="settings">
         <label>プレイヤー名
           <input id="playerName" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名">
+        </label>
+        <label>保存済みプレイヤー設定
+          <select id="playerPresetSelect"><option value="">名前を選択</option></select>
+        </label>
+        <label>効果音音量
+          <input class="volume-slider" id="sfxVolume" type="range" min="0" max="100" value="55">
+          <output class="volume-value" id="sfxVolumeValue">55%</output>
         </label>
         <label>プレイ人数
           <select id="playerCount">
@@ -610,6 +649,41 @@
           </select>
         </label>
       </div>
+      <div class="preset-actions">
+        <button class="secondary-button" id="savePlayerPresetButton" type="button">この名前で設定を保存</button>
+        <button class="secondary-button" id="keyConfigToggle" type="button" aria-expanded="false">キーコンフィグ</button>
+        <button class="secondary-button" id="gamepadConfigToggle" type="button" aria-expanded="false">コントローラー設定</button>
+        <button class="secondary-button" id="touchConfigToggle" type="button" aria-expanded="false">スマホボタン配置</button>
+      </div>
+      <p class="controller-status" id="playerPresetStatus" role="status">プレイヤー名を選ぶと保存済み設定を読み込みます。</p>
+      <section class="config-panel hidden" id="keyConfigPanel" aria-label="キーコンフィグ">
+        <h2>キーコンフィグ</h2>
+        <p class="config-note">変更したい項目を押してから、割り当てるキーを押してください。マウス照準とゲームパッドの割り当ては変わりません。</p>
+        <div class="key-config-players" id="keyConfigPlayers"></div>
+        <p class="controller-status" id="keyConfigStatus" role="status">設定は選択中のプレイヤープリセットに保存されます。</p>
+      </section>
+      <section class="config-panel hidden" id="gamepadConfigPanel" aria-label="コントローラー設定">
+        <h2>コントローラー設定</h2>
+        <p class="config-note">変更したい操作を押し、割り当てたいゲームパッドのボタンを押してください。スティックは左が移動、右が照準です。</p>
+        <div class="key-config-players" id="gamepadConfigPlayers"></div>
+        <p class="controller-status" id="gamepadConfigStatus" role="status">設定は選択中のプレイヤープリセットに保存されます。</p>
+        <button class="secondary-button" id="gamepadConfigCancel" type="button">割り当てをキャンセル</button>
+      </section>
+      <section class="config-panel hidden" id="touchConfigPanel" aria-label="スマホボタン配置">
+        <h2>スマホボタン配置</h2>
+        <p class="config-note">プレビューのボタンをドラッグして配置してください。ゲーム画面にもすぐ反映され、プレイヤープリセットに保存されます。</p>
+        <div class="touch-preview-stage" id="touchPreviewStage" aria-label="スマホ操作プレビュー">
+          <div class="touch-preview-object" data-layout-key="stick">MOVE</div>
+          <div class="touch-preview-object" data-layout-key="vault">VAULT</div>
+          <div class="touch-preview-object" data-layout-key="heal">HEAL</div>
+          <div class="touch-preview-object" data-layout-key="parry">PARRY</div>
+          <div class="touch-preview-object" data-layout-key="skill">SKILL</div>
+          <div class="touch-preview-object" data-layout-key="fire">FIRE</div>
+          <div class="touch-preview-object" data-layout-key="shop">SHOP</div>
+          <div class="touch-preview-object" data-layout-key="pause">Ⅱ</div>
+        </div>
+        <p class="controller-status" id="touchConfigStatus" role="status">位置をドラッグして調整できます。</p>
+      </section>
       <p class="controller-status" id="controllerStatus" role="status">ゲームパッドを確認中...</p>
       <p class="controller-status hidden" id="checkpointSaveStatus" role="status"></p>
       <button id="start">ゲーム開始</button>
@@ -619,9 +693,9 @@
       <button class="secondary-button" id="rankingButton" type="button">ランキング</button>
       <p class="controls">
         プレイヤーごとに操作方法を選択<br>
-        P1: WASD移動 / E壁越え / Q回復 / Spaceパリィ / Shiftスキル / マウス照準・左クリック射撃 / 右クリック中は照準補助<br>
-        P2: 矢印キー移動 / Numpad0壁越え / Numpad1回復 / Spaceパリィ / 右Shiftスキル / IJKL照準・Enter射撃 / 右Ctrl中は照準補助<br>
-        ゲームパッド: 左スティック移動 / RB壁越え / A回復・購入 / Yスキル / 右スティック照準 / RT射撃 / LT中は照準補助 / LBパリィ<br>
+        キーボードの各操作はキーコンフィグで変更できます。P1はマウス照準・左クリック射撃も使えます<br>
+        スマホ操作はボタン配置プレビューでドラッグして調整できます<br>
+        ゲームパッド: 左スティック移動 / RB壁越え / A回復・購入 / Yスキル / 右スティック照準 / RT射撃 / LT中は照準補助 / LBパリィ。各ボタンはコントローラー設定から変更できます<br>
         ショップ: P1は←→＋Enter / P2はJ・L＋NumpadEnter / ゲームパッドは十字キー＋A<br>
         ポーズ: Esc / ゲームパッドStart、タイトルへ戻る: ゲームパッドBack<br>
         キャンペーン/エンドレス: ボス撃破ごとに自動保存。次回は最初からか保存地点から再開可能<br>
@@ -646,6 +720,7 @@
     <div class="card ranking-card">
       <p class="eyebrow">LOCAL LEADERBOARD</p>
       <h1 id="rankingTitle">ランキング</h1>
+      <div class="ranking-filter-row">
       <label class="ranking-toolbar" for="rankingMode">モード
         <select id="rankingMode">
           <option value="campaign">キャンペーン</option>
@@ -655,6 +730,10 @@
           <option value="range">射撃場</option>
         </select>
       </label>
+      <label class="ranking-toolbar" for="rankingPlayer">プレイヤー
+        <select id="rankingPlayer"><option value="">すべてのプレイヤー</option></select>
+      </label>
+      </div>
       <p class="ranking-note" id="rankingStatus">このブラウザーに保存された記録です。記録をダブルクリックすると強化内容を表示します。</p>
       <div class="ranking-list" id="rankingList" aria-live="polite"></div>
       <button class="secondary-button" id="rankingClose" type="button">戻る</button>
@@ -746,6 +825,24 @@
       const gameOverMenuButton = document.querySelector("#gameOverMenuButton");
       const menu = document.querySelector("#menu");
       const playerNameInput = document.querySelector("#playerName");
+      const playerPresetSelect = document.querySelector("#playerPresetSelect");
+      const savePlayerPresetButton = document.querySelector("#savePlayerPresetButton");
+      const playerPresetStatus = document.querySelector("#playerPresetStatus");
+      const keyConfigToggle = document.querySelector("#keyConfigToggle");
+      const keyConfigPanel = document.querySelector("#keyConfigPanel");
+      const keyConfigPlayers = document.querySelector("#keyConfigPlayers");
+      const keyConfigStatus = document.querySelector("#keyConfigStatus");
+      const gamepadConfigToggle = document.querySelector("#gamepadConfigToggle");
+      const gamepadConfigPanel = document.querySelector("#gamepadConfigPanel");
+      const gamepadConfigPlayers = document.querySelector("#gamepadConfigPlayers");
+      const gamepadConfigStatus = document.querySelector("#gamepadConfigStatus");
+      const gamepadConfigCancelButton = document.querySelector("#gamepadConfigCancel");
+      const touchConfigToggle = document.querySelector("#touchConfigToggle");
+      const touchConfigPanel = document.querySelector("#touchConfigPanel");
+      const touchConfigStage = document.querySelector("#touchPreviewStage");
+      const touchConfigStatus = document.querySelector("#touchConfigStatus");
+      const sfxVolumeInput = document.querySelector("#sfxVolume");
+      const sfxVolumeValue = document.querySelector("#sfxVolumeValue");
       const playerCountSelect = document.querySelector("#playerCount");
       const control1Select = document.querySelector("#control1");
       const control2Select = document.querySelector("#control2");
@@ -768,6 +865,7 @@
       const rankingButton = document.querySelector("#rankingButton");
       const rankingPanel = document.querySelector("#rankingPanel");
       const rankingModeSelect = document.querySelector("#rankingMode");
+      const rankingPlayerSelect = document.querySelector("#rankingPlayer");
       const rankingStatus = document.querySelector("#rankingStatus");
       const rankingList = document.querySelector("#rankingList");
       const rankingCloseButton = document.querySelector("#rankingClose");
@@ -797,8 +895,41 @@
       const CAMPAIGN_SAVE_KEY = "return-protocol.campaign-checkpoint";
       const ENDLESS_SAVE_KEY = "return-protocol.endless-checkpoint";
       const PLAYER_NAME_STORAGE_KEY = "return-protocol.player-name";
+      const PLAYER_PRESETS_STORAGE_KEY = "return-protocol.player-presets.v1";
+      const SFX_VOLUME_STORAGE_KEY = "return-protocol.sfx-volume.v1";
       const RANKINGS_STORAGE_KEY = "return-protocol.local-rankings.v1";
       const RANKING_LIMIT_PER_MODE = 50;
+      const KEY_ACTIONS = [
+        { id: "up", label: "移動・上" }, { id: "down", label: "移動・下" },
+        { id: "left", label: "移動・左" }, { id: "right", label: "移動・右" },
+        { id: "fire", label: "射撃キー（追加）" }, { id: "vault", label: "壁越え" },
+        { id: "heal", label: "回復" }, { id: "parry", label: "パリィ" },
+        { id: "skill", label: "スキル" }, { id: "aim", label: "照準補助" }
+      ];
+      const GAMEPAD_ACTIONS = [
+        { id: "fire", label: "射撃" }, { id: "autoAim", label: "照準補助" },
+        { id: "parry", label: "パリィ" }, { id: "vault", label: "壁越え" },
+        { id: "heal", label: "回復" }, { id: "skill", label: "スキル" },
+        { id: "rangeShop", label: "射撃場ショップ" }, { id: "confirm", label: "決定・購入" },
+        { id: "sell", label: "射撃場で売却" }, { id: "pause", label: "ポーズ" },
+        { id: "back", label: "戻る" }, { id: "menuUp", label: "メニュー上" },
+        { id: "menuDown", label: "メニュー下" }, { id: "shopLeft", label: "選択・左" },
+        { id: "shopRight", label: "選択・右" }
+      ];
+      const DEFAULT_GAMEPAD_BINDINGS = {
+        p1: { fire: 7, autoAim: 6, parry: 4, vault: 5, heal: 0, skill: 3, rangeShop: 1, confirm: 0, sell: 2, pause: 9, back: 8, menuUp: 12, menuDown: 13, shopLeft: 14, shopRight: 15 },
+        p2: { fire: 7, autoAim: 6, parry: 4, vault: 5, heal: 0, skill: 3, rangeShop: 1, confirm: 0, sell: 2, pause: 9, back: 8, menuUp: 12, menuDown: 13, shopLeft: 14, shopRight: 15 }
+      };
+      const DEFAULT_KEY_BINDINGS = {
+        p1: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", fire: "KeyF", vault: "KeyE", heal: "KeyQ", parry: "Space", skill: "ShiftLeft", aim: "ControlRight" },
+        p2: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", fire: "Enter", vault: "Numpad0", heal: "Numpad1", parry: "Space", skill: "ShiftRight", aim: "ControlRight" }
+      };
+      const DEFAULT_TOUCH_LAYOUT = {
+        stick: { x: 0.035, y: 0.59 }, vault: { x: 0.64, y: 0.55 },
+        heal: { x: 0.83, y: 0.32 }, parry: { x: 0.83, y: 0.55 },
+        skill: { x: 0.64, y: 0.77 }, fire: { x: 0.82, y: 0.75 },
+        shop: { x: 0.02, y: 0.025 }, pause: { x: 0.91, y: 0.025 }
+      };
       const RANKING_MODE_LABELS = {
         campaign: "キャンペーン",
         endless: "エンドレス",
@@ -1031,6 +1162,14 @@
         camera: { x: WORLD.width / 2, y: WORLD.height / 2 },
         gamepads: new Map()
       };
+      let keyBindings = JSON.parse(JSON.stringify(DEFAULT_KEY_BINDINGS));
+      let gamepadBindings = JSON.parse(JSON.stringify(DEFAULT_GAMEPAD_BINDINGS));
+      let touchLayout = JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT));
+      let playerPresets = Object.create(null);
+      let activePresetName = "";
+      let keyCapture = null;
+      let gamepadCapture = null;
+      let touchLayoutDrag = null;
       let checkpointState = null;
       let checkpointSaveIssue = "";
 
@@ -1039,6 +1178,210 @@
       let scale = 1;
       let mouseWorld = { x: WORLD.width / 2, y: WORLD.height / 2 };
       let lastControllerStatusUpdate = 0;
+      const audioState = {
+        context: null,
+        bus: null,
+        noiseBuffer: null,
+        volume: 0.55,
+        lastShotAt: -Infinity,
+        lastHitAt: -Infinity,
+        lastEnemyShotAt: -Infinity,
+        lastKillAt: -Infinity
+      };
+
+      function applySfxVolume() {
+        const value = String(Math.round(audioState.volume * 100));
+        sfxVolumeInput.value = value;
+        sfxVolumeValue.value = `${value}%`;
+        if (audioState.bus && audioState.context) {
+          audioState.bus.gain.setTargetAtTime(audioState.volume, audioState.context.currentTime, 0.025);
+        }
+      }
+
+      function loadSfxVolume() {
+        try {
+          const saved = Number(localStorage.getItem(SFX_VOLUME_STORAGE_KEY));
+          if (Number.isFinite(saved)) audioState.volume = clamp(saved / 100, 0, 1);
+        } catch {}
+        applySfxVolume();
+      }
+
+      function saveSfxVolume() {
+        try { localStorage.setItem(SFX_VOLUME_STORAGE_KEY, String(Math.round(audioState.volume * 100))); } catch {}
+      }
+
+      function getAudioContext() {
+        if (!audioState.context) {
+          const AudioContextType = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextType) return null;
+          try {
+            const context = new AudioContextType();
+            const bus = context.createGain();
+            bus.gain.value = audioState.volume;
+            bus.connect(context.destination);
+            const noiseBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * 0.3), context.sampleRate);
+            const noise = noiseBuffer.getChannelData(0);
+            for (let index = 0; index < noise.length; index++) noise[index] = Math.random() * 2 - 1;
+            audioState.context = context;
+            audioState.bus = bus;
+            audioState.noiseBuffer = noiseBuffer;
+          } catch {
+            return null;
+          }
+        }
+        if (audioState.context.state === "suspended") audioState.context.resume().catch(() => {});
+        return audioState.context;
+      }
+
+      function playSfx(kind, playerId = 1) {
+        if (audioState.volume <= 0) return;
+        const context = getAudioContext();
+        if (!context || !audioState.bus) return;
+        const now = context.currentTime;
+        const cooldowns = { shot: 0.055, enemyShot: 0.09, hit: 0.045, kill: 0.04 };
+        const cooldownKey = kind === "shot" ? "lastShotAt"
+          : kind === "enemyShot" ? "lastEnemyShotAt"
+            : kind === "hit" ? "lastHitAt" : kind === "kill" ? "lastKillAt" : "";
+        if (cooldownKey && now - audioState[cooldownKey] < cooldowns[kind]) return;
+        if (cooldownKey) audioState[cooldownKey] = now;
+
+        const pitch = playerId === 2 ? 1.12 : 1;
+        const tone = (frequency, endFrequency, duration, wave, level, delay = 0) => {
+          const oscillator = context.createOscillator();
+          const envelope = context.createGain();
+          const start = now + delay;
+          const finish = start + duration;
+          oscillator.type = wave;
+          oscillator.frequency.setValueAtTime(Math.max(25, frequency), start);
+          if (endFrequency !== frequency) {
+            oscillator.frequency.exponentialRampToValueAtTime(Math.max(25, endFrequency), finish);
+          }
+          envelope.gain.setValueAtTime(0.0001, start);
+          envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), start + Math.min(0.015, duration * 0.3));
+          envelope.gain.exponentialRampToValueAtTime(0.0001, finish);
+          oscillator.connect(envelope);
+          envelope.connect(audioState.bus);
+          oscillator.start(start);
+          oscillator.stop(finish + 0.02);
+        };
+        const noise = (duration, level, lowpass, highpass = 80, delay = 0) => {
+          const source = context.createBufferSource();
+          const filter = context.createBiquadFilter();
+          const envelope = context.createGain();
+          const start = now + delay;
+          source.buffer = audioState.noiseBuffer;
+          filter.type = "bandpass";
+          filter.frequency.value = Math.max(highpass, lowpass * 0.58);
+          filter.Q.value = 0.65;
+          envelope.gain.setValueAtTime(level, start);
+          envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+          source.connect(filter);
+          filter.connect(envelope);
+          envelope.connect(audioState.bus);
+          source.start(start, Math.random() * 0.12, duration);
+          source.stop(start + duration + 0.02);
+        };
+
+        switch (kind) {
+          case "shot":
+            tone(360 * pitch, 105 * pitch, 0.075, "sawtooth", 0.12);
+            noise(0.045, 0.07, 3200, 700);
+            break;
+          case "beam":
+            tone(125 * pitch, 72 * pitch, 0.19, "sawtooth", 0.09);
+            noise(0.12, 0.035, 1500, 180);
+            break;
+          case "enemyShot":
+            tone(205, 95, 0.105, "square", 0.09);
+            noise(0.055, 0.045, 2100, 550);
+            break;
+          case "hit":
+            tone(220, 82, 0.065, "triangle", 0.11);
+            noise(0.035, 0.07, 2700, 900);
+            break;
+          case "kill":
+            noise(0.09, 0.12, 3400, 450);
+            tone(250, 720, 0.16, "triangle", 0.15);
+            tone(510, 980, 0.2, "sine", 0.09, 0.045);
+            break;
+          case "bossKill":
+            noise(0.24, 0.16, 2400, 180);
+            tone(78, 36, 0.4, "sawtooth", 0.16);
+            tone(262, 523, 0.32, "triangle", 0.12, 0.06);
+            tone(392, 784, 0.4, "sine", 0.11, 0.12);
+            break;
+          case "parry":
+            noise(0.16, 0.13, 7600, 2100);
+            tone(680 * pitch, 1450 * pitch, 0.13, "triangle", 0.17);
+            tone(1120 * pitch, 540 * pitch, 0.22, "sine", 0.1, 0.045);
+            tone(1850, 930, 0.12, "square", 0.035, 0.01);
+            break;
+          case "shield":
+            noise(0.12, 0.1, 5200, 1500);
+            tone(520, 1040, 0.2, "sine", 0.13);
+            break;
+          case "hurt":
+            noise(0.11, 0.12, 1900, 120);
+            tone(165, 52, 0.22, "sawtooth", 0.12);
+            break;
+          case "skill":
+            tone(240, 780, 0.22, "triangle", 0.11);
+            tone(510, 1320, 0.26, "sine", 0.09, 0.045);
+            noise(0.14, 0.045, 4200, 1300);
+            break;
+          case "vault":
+            noise(0.13, 0.09, 3600, 500);
+            tone(160, 430, 0.16, "triangle", 0.09);
+            break;
+          case "heal":
+            tone(392, 523, 0.15, "sine", 0.1);
+            tone(523, 784, 0.2, "sine", 0.1, 0.08);
+            noise(0.12, 0.035, 5200, 1800, 0.06);
+            break;
+          case "pickup":
+            tone(760, 1180, 0.12, "sine", 0.09);
+            noise(0.06, 0.035, 7000, 3000);
+            break;
+          case "buy":
+            tone(480, 720, 0.1, "triangle", 0.1);
+            tone(720, 1080, 0.13, "sine", 0.1, 0.075);
+            break;
+          case "sell":
+            tone(720, 390, 0.13, "triangle", 0.09);
+            break;
+          case "ui":
+            tone(560, 680, 0.045, "sine", 0.06);
+            break;
+          case "wave":
+            tone(330, 440, 0.16, "triangle", 0.08);
+            tone(440, 660, 0.2, "sine", 0.1, 0.08);
+            break;
+          case "boss":
+            tone(110, 48, 0.32, "sawtooth", 0.14);
+            noise(0.2, 0.09, 950, 80, 0.04);
+            tone(220, 110, 0.26, "triangle", 0.08, 0.08);
+            break;
+          case "pause": tone(420, 270, 0.13, "sine", 0.08); break;
+          case "resume": tone(300, 520, 0.14, "sine", 0.08); break;
+          case "win":
+            tone(523, 523, 0.2, "sine", 0.09);
+            tone(659, 659, 0.22, "sine", 0.09, 0.1);
+            tone(784, 784, 0.32, "sine", 0.1, 0.2);
+            break;
+          case "lose":
+            tone(247, 165, 0.24, "triangle", 0.11);
+            tone(165, 82, 0.34, "sine", 0.08, 0.14);
+            break;
+          default: break;
+        }
+      }
+
+      sfxVolumeInput.addEventListener("input", () => {
+        audioState.volume = clamp(Number(sfxVolumeInput.value) / 100, 0, 1);
+        applySfxVolume();
+        saveSfxVolume();
+      });
+      loadSfxVolume();
 
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1047,13 +1390,15 @@
         canvas.width = Math.round(viewWidth * dpr);
         canvas.height = Math.round(viewHeight * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        applyMobileTouchLayout();
+        renderTouchPreview();
       }
 
       function mobileTouchInputActive() {
         const player = game.players.find((candidate) => candidate.id === 1);
         const touchSelected = player?.controlType === "touch";
         const gamepadFallback = touchDevice && player?.controlType === "gamepad"
-          && !readGamepad(player.gamepadSlot);
+          && !readGamepad(player.gamepadSlot, player.id);
         return (touchSelected || gamepadFallback) && game.state === "playing"
           && (!touchDevice || window.matchMedia("(orientation: landscape)").matches);
       }
@@ -1062,7 +1407,7 @@
         const player = game.players.find((candidate) => candidate.id === 1);
         const touchSelected = player?.controlType === "touch";
         const gamepadFallback = touchDevice && player?.controlType === "gamepad"
-          && !readGamepad(player.gamepadSlot);
+          && !readGamepad(player.gamepadSlot, player.id);
         const visible = !!player && (touchSelected || gamepadFallback) && game.state === "playing";
         mobileTouch.classList.toggle("is-active", visible);
         rangeShopOpenButton.classList.toggle("mobile-hidden", visible && game.mode === "range");
@@ -1106,6 +1451,333 @@
         }
       }
 
+      function copyKeyBindings(source = keyBindings) {
+        return JSON.parse(JSON.stringify(source));
+      }
+
+      function cleanPlayerPreset(value) {
+        const cleaned = {
+          keyBindings: copyKeyBindings(DEFAULT_KEY_BINDINGS),
+          gamepadBindings: JSON.parse(JSON.stringify(DEFAULT_GAMEPAD_BINDINGS)),
+          touchLayout: JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT))
+        };
+        if (!value || typeof value !== "object") return cleaned;
+        for (const playerKey of ["p1", "p2"]) {
+          for (const action of KEY_ACTIONS) {
+            const code = value.keyBindings?.[playerKey]?.[action.id];
+            if (typeof code === "string" && code.length > 0 && code.length <= 40) {
+              cleaned.keyBindings[playerKey][action.id] = code;
+            }
+          }
+          for (const action of GAMEPAD_ACTIONS) {
+            const button = value.gamepadBindings?.[playerKey]?.[action.id];
+            if (Number.isSafeInteger(button) && button >= 0 && button <= 31) {
+              cleaned.gamepadBindings[playerKey][action.id] = button;
+            }
+          }
+        }
+        for (const [key, fallback] of Object.entries(DEFAULT_TOUCH_LAYOUT)) {
+          const position = value.touchLayout?.[key];
+          if (Number.isFinite(position?.x) && Number.isFinite(position?.y)) {
+            cleaned.touchLayout[key] = {
+              x: clamp(position.x, 0, 1),
+              y: clamp(position.y, 0, 1)
+            };
+          } else {
+            cleaned.touchLayout[key] = { ...fallback };
+          }
+        }
+        return cleaned;
+      }
+
+      function loadPlayerPresets() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(PLAYER_PRESETS_STORAGE_KEY) || "{}");
+          if (!saved || typeof saved !== "object" || Array.isArray(saved)) return Object.create(null);
+          return Object.assign(Object.create(null), Object.fromEntries(Object.entries(saved).slice(0, 100).map(([name, value]) => [
+            normalizePlayerName(name), cleanPlayerPreset(value)
+          ])));
+        } catch {
+          return Object.create(null);
+        }
+      }
+
+      function persistPlayerPresets() {
+        try {
+          localStorage.setItem(PLAYER_PRESETS_STORAGE_KEY, JSON.stringify(playerPresets));
+          return true;
+        } catch {
+          playerPresetStatus.textContent = "保存容量が足りず、プリセットを保存できませんでした。";
+          keyConfigStatus.textContent = "保存容量が足りず、プリセットを保存できませんでした。";
+          return false;
+        }
+      }
+
+      function refreshPlayerPresetOptions(selectedName = "") {
+        playerPresetSelect.replaceChildren();
+        const blank = document.createElement("option");
+        blank.value = "";
+        blank.textContent = "名前を選択";
+        playerPresetSelect.append(blank);
+        for (const name of Object.keys(playerPresets).sort((a, b) => a.localeCompare(b, "ja"))) {
+          const option = document.createElement("option");
+          option.value = name;
+          option.textContent = name;
+          playerPresetSelect.append(option);
+        }
+        playerPresetSelect.value = Object.hasOwn(playerPresets, selectedName) ? selectedName : "";
+      }
+
+      function getPlayerKeyBindings(playerId) {
+        return keyBindings[`p${playerId}`] || DEFAULT_KEY_BINDINGS[`p${playerId}`];
+      }
+
+      function getPlayerGamepadBindings(playerId) {
+        return gamepadBindings[`p${playerId}`] || DEFAULT_GAMEPAD_BINDINGS[`p${playerId}`];
+      }
+
+      function gamepadButtonLabel(index) {
+        return ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "L3", "R3", "十字上", "十字下", "十字左", "十字右"][index]
+          || `Button ${index + 1}`;
+      }
+
+      function formatKeyCode(code) {
+        const labels = {
+          Space: "Space", ShiftLeft: "左Shift", ShiftRight: "右Shift",
+          ControlLeft: "左Ctrl", ControlRight: "右Ctrl", AltLeft: "左Alt", AltRight: "右Alt",
+          ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
+          Enter: "Enter", NumpadEnter: "Num Enter", Escape: "Esc", Tab: "Tab"
+        };
+        if (labels[code]) return labels[code];
+        if (code.startsWith("Key")) return code.slice(3);
+        if (code.startsWith("Digit")) return code.slice(5);
+        if (code.startsWith("Numpad")) return `Num ${code.slice(6)}`;
+        return code;
+      }
+
+      function renderKeyConfig() {
+        keyConfigPlayers.replaceChildren();
+        for (const playerId of [1, 2]) {
+          const section = document.createElement("section");
+          section.className = "key-config-player";
+          const heading = document.createElement("h3");
+          heading.textContent = `プレイヤー${playerId}`;
+          section.append(heading);
+          for (const action of KEY_ACTIONS) {
+            const row = document.createElement("label");
+            row.className = "key-config-row";
+            const title = document.createElement("span");
+            title.textContent = action.label;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "secondary-button";
+            button.textContent = formatKeyCode(getPlayerKeyBindings(playerId)[action.id]);
+            button.addEventListener("click", () => beginKeyCapture(playerId, action.id, button));
+            row.append(title, button);
+            section.append(row);
+          }
+          keyConfigPlayers.append(section);
+        }
+      }
+
+      function renderGamepadConfig() {
+        gamepadConfigPlayers.replaceChildren();
+        for (const playerId of [1, 2]) {
+          const section = document.createElement("section");
+          section.className = "key-config-player";
+          const heading = document.createElement("h3");
+          heading.textContent = `プレイヤー${playerId}`;
+          section.append(heading);
+          for (const action of GAMEPAD_ACTIONS) {
+            const row = document.createElement("div");
+            row.className = "key-config-row";
+            const title = document.createElement("span");
+            title.textContent = action.label;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "secondary-button";
+            button.textContent = gamepadButtonLabel(getPlayerGamepadBindings(playerId)[action.id]);
+            button.addEventListener("click", () => beginGamepadCapture(playerId, action.id, button));
+            row.append(title, button);
+            section.append(row);
+          }
+          gamepadConfigPlayers.append(section);
+        }
+      }
+
+      function beginGamepadCapture(playerId, action, button) {
+        keyCapture = null;
+        gamepadCapture = { playerId, action, button, armed: false, previous: new Set() };
+        button.textContent = "入力待ち…";
+        gamepadConfigStatus.textContent = `P${playerId}用の${GAMEPAD_ACTIONS.find((item) => item.id === action)?.label}に割り当てるボタンを押してください。現在押しているボタンを離してから入力します。`;
+      }
+
+      function cancelGamepadCapture(message = "割り当てをキャンセルしました。") {
+        gamepadCapture = null;
+        gamepadConfigStatus.textContent = message;
+        renderGamepadConfig();
+      }
+
+      function pollGamepadCapture() {
+        if (!gamepadCapture) return false;
+        const pads = getConnectedGamepads();
+        if (!pads.length) {
+          gamepadConfigStatus.textContent = "コントローラーが見つかりません。接続してからボタンを押してください。";
+          return true;
+        }
+        const pressed = new Set();
+        pads.forEach((pad, padIndex) => {
+          (pad.buttons || []).forEach((button, buttonIndex) => {
+            if (button && (button.pressed || button.value > 0.5)) pressed.add(`${padIndex}:${buttonIndex}`);
+          });
+        });
+        if (!gamepadCapture.armed) {
+          gamepadCapture.previous = pressed;
+          if (pressed.size === 0) {
+            gamepadCapture.armed = true;
+            gamepadConfigStatus.textContent = "準備できました。割り当てるコントローラーボタンを押してください。";
+          }
+          return true;
+        }
+        for (const key of pressed) {
+          if (gamepadCapture.previous.has(key)) continue;
+          const button = Number(key.split(":")[1]);
+          const { playerId, action } = gamepadCapture;
+          getPlayerGamepadBindings(playerId)[action] = button;
+          gamepadCapture = null;
+          renderGamepadConfig();
+          gamepadConfigStatus.textContent = `P${playerId}の「${GAMEPAD_ACTIONS.find((item) => item.id === action)?.label}」を${gamepadButtonLabel(button)}に変更しました。`;
+          updateActivePlayerPreset();
+          return true;
+        }
+        gamepadCapture.previous = pressed;
+        return true;
+      }
+
+      function beginKeyCapture(playerId, action, button) {
+        gamepadCapture = null;
+        keyCapture = { playerId, action, button };
+        button.textContent = "キーを押してください";
+        keyConfigStatus.textContent = `P${playerId}の「${KEY_ACTIONS.find((item) => item.id === action)?.label}」に割り当てるキーを押してください。Escで取消。`;
+        button.focus();
+      }
+
+      function completeKeyCapture(event) {
+        if (!keyCapture) return false;
+        if (menu.classList.contains("hidden") || keyConfigPanel.classList.contains("hidden")) {
+          keyCapture = null;
+          return false;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.code === "Escape") {
+          keyCapture = null;
+          renderKeyConfig();
+          keyConfigStatus.textContent = "キー変更を取り消しました。";
+          return true;
+        }
+        if (!event.code || event.code === "Unidentified") return true;
+        const { playerId, action } = keyCapture;
+        const bindings = getPlayerKeyBindings(playerId);
+        const conflict = KEY_ACTIONS.find((item) => item.id !== action && bindings[item.id] === event.code);
+        if (conflict) {
+          keyConfigStatus.textContent = `そのキーは既に「${conflict.label}」に割り当てられています。別のキーを押してください。`;
+          return true;
+        }
+        bindings[action] = event.code;
+        keyCapture = null;
+        renderKeyConfig();
+        keyConfigStatus.textContent = `P${playerId}の設定を${formatKeyCode(event.code)}に変更しました。`;
+        updateActivePlayerPreset();
+        return true;
+      }
+
+      function applyMobileTouchLayout() {
+        for (const element of mobileTouch.querySelectorAll("[data-touch-layout]")) {
+          const key = element.dataset.touchLayout;
+          const position = touchLayout[key];
+          if (!position) continue;
+          let width = element.offsetWidth;
+          let height = element.offsetHeight;
+          if (!width || !height) {
+            const size = key === "stick" ? Math.max(132, Math.min(180, Math.min(viewWidth, viewHeight) * 0.25))
+              : key === "fire" ? 90 : key === "pause" ? 50 : key === "shop" ? 95 : 64;
+            width = key === "shop" ? size : size;
+            height = key === "shop" ? 48 : size;
+          }
+          const maxX = Math.max(0, viewWidth - width);
+          const maxY = Math.max(0, viewHeight - height);
+          position.x = clamp(position.x, 0, 1);
+          position.y = clamp(position.y, 0, 1);
+          element.style.left = `${position.x * maxX}px`;
+          element.style.top = `${position.y * maxY}px`;
+          element.style.right = "auto";
+          element.style.bottom = "auto";
+        }
+      }
+
+      function renderTouchPreview() {
+        const width = touchConfigStage.clientWidth;
+        const height = touchConfigStage.clientHeight;
+        if (!width || !height) return;
+        for (const element of touchConfigStage.querySelectorAll("[data-layout-key]")) {
+          const position = touchLayout[element.dataset.layoutKey];
+          if (!position) continue;
+          const maxX = Math.max(0, width - element.offsetWidth);
+          const maxY = Math.max(0, height - element.offsetHeight);
+          element.style.left = `${clamp(position.x, 0, 1) * maxX}px`;
+          element.style.top = `${clamp(position.y, 0, 1) * maxY}px`;
+        }
+      }
+
+      function updateActivePlayerPreset() {
+        if (!activePresetName || !Object.hasOwn(playerPresets, activePresetName)) return;
+        playerPresets[activePresetName] = {
+          keyBindings: copyKeyBindings(),
+          gamepadBindings: JSON.parse(JSON.stringify(gamepadBindings)),
+          touchLayout: JSON.parse(JSON.stringify(touchLayout))
+        };
+        persistPlayerPresets();
+      }
+
+      function saveCurrentPlayerPreset() {
+        const name = getPlayerDisplayName();
+        playerPresets[name] = {
+          keyBindings: copyKeyBindings(),
+          gamepadBindings: JSON.parse(JSON.stringify(gamepadBindings)),
+          touchLayout: JSON.parse(JSON.stringify(touchLayout))
+        };
+        activePresetName = name;
+        if (!persistPlayerPresets()) return;
+        refreshPlayerPresetOptions(name);
+        playerPresetStatus.textContent = `「${name}」のキー、コントローラー、スマホ配置を保存しました。`;
+        keyConfigStatus.textContent = `「${name}」のキーとスマホ配置を保存しました。`;
+        gamepadConfigStatus.textContent = `「${name}」のコントローラー設定を含むプリセットを保存しました。`;
+        touchConfigStatus.textContent = `「${name}」のキーとスマホ配置を保存しました。`;
+      }
+
+      function loadPlayerPreset(name) {
+        const preset = playerPresets[name];
+        if (!preset) return false;
+        const clean = cleanPlayerPreset(preset);
+        keyBindings = clean.keyBindings;
+        gamepadBindings = clean.gamepadBindings;
+        touchLayout = clean.touchLayout;
+        activePresetName = name;
+        playerNameInput.value = name;
+        try { localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name); } catch {}
+        refreshPlayerPresetOptions(name);
+        renderKeyConfig();
+        renderGamepadConfig();
+        renderTouchPreview();
+        applyMobileTouchLayout();
+        keyConfigStatus.textContent = `「${name}」のキーとスマホ配置を読み込みました。`;
+        gamepadConfigStatus.textContent = `「${name}」のコントローラー設定を読み込みました。`;
+        touchConfigStatus.textContent = `「${name}」のキーとスマホ配置を読み込みました。`;
+        playerPresetStatus.textContent = `「${name}」のキー、コントローラー、スマホ配置を呼び出しました。`;
+        return true;
+      }
+
       function rankEntryOrder(a, b) {
         return b.score - a.score
           || (b.wave ?? -1) - (a.wave ?? -1)
@@ -1133,6 +1805,15 @@
           if (!Array.isArray(saved)) return [];
           return saved.filter((entry) => isValidRankingEntry(entry) && entry.mode === mode)
             .sort(rankEntryOrder).slice(0, RANKING_LIMIT_PER_MODE);
+        } catch {
+          return [];
+        }
+      }
+
+      function loadAllRankingEntries() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(RANKINGS_STORAGE_KEY) || "[]");
+          return Array.isArray(saved) ? saved.filter(isValidRankingEntry) : [];
         } catch {
           return [];
         }
@@ -1262,8 +1943,25 @@
       function renderRankingPanel() {
         rankingList.replaceChildren();
         const mode = rankingModeSelect.value;
-        const entries = loadRankingEntries(mode);
-        rankingStatus.textContent = "このブラウザーに保存された上位50件です。記録をダブルクリックすると強化内容を表示します。";
+        const selectedName = rankingPlayerSelect.value;
+        const names = [...new Set(loadAllRankingEntries().map((entry) => entry.playerName || "プレイヤー"))]
+          .sort((a, b) => a.localeCompare(b, "ja"));
+        rankingPlayerSelect.replaceChildren();
+        const allPlayers = document.createElement("option");
+        allPlayers.value = "";
+        allPlayers.textContent = "すべてのプレイヤー";
+        rankingPlayerSelect.append(allPlayers);
+        for (const name of names) {
+          const option = document.createElement("option");
+          option.value = name;
+          option.textContent = name;
+          rankingPlayerSelect.append(option);
+        }
+        rankingPlayerSelect.value = names.includes(selectedName) ? selectedName : "";
+        const entries = loadRankingEntries(mode).filter((entry) =>
+          !rankingPlayerSelect.value || (entry.playerName || "プレイヤー") === rankingPlayerSelect.value
+        );
+        rankingStatus.textContent = "このブラウザーに保存された全プレイヤーの上位記録です。記録をダブルクリックすると強化内容を表示します。";
         if (!entries.length) {
           const empty = document.createElement("p");
           empty.className = "ranking-empty";
@@ -1280,6 +1978,7 @@
         gameOverPanel.classList.toggle("hidden", !visible);
         if (!visible) return;
         if (wasHidden) {
+          playSfx(game.state === "won" ? "win" : "lose");
           recordFinishedRun();
           gameOverContinueButton.focus();
         }
@@ -1555,11 +2254,81 @@
         rangeTargetPresetSelect.append(option);
       });
       initializePlayerDisplayName();
+      playerPresets = loadPlayerPresets();
+      refreshPlayerPresetOptions();
+      const initialPlayerName = normalizePlayerName(playerNameInput.value);
+      if (Object.hasOwn(playerPresets, initialPlayerName)) loadPlayerPreset(initialPlayerName);
+      renderKeyConfig();
+      renderGamepadConfig();
+      renderTouchPreview();
       updateModeOptions();
       renderEnemyCodex();
 
       gameModeSelect.addEventListener("change", updateModeOptions);
-      playerNameInput.addEventListener("change", getPlayerDisplayName);
+      playerNameInput.addEventListener("change", () => {
+        const name = getPlayerDisplayName();
+        if (Object.hasOwn(playerPresets, name)) loadPlayerPreset(name);
+        else {
+          activePresetName = "";
+          refreshPlayerPresetOptions();
+          playerPresetStatus.textContent = `「${name}」の保存設定はありません。現在の設定を保存できます。`;
+        }
+      });
+      playerPresetSelect.addEventListener("change", () => {
+        if (!playerPresetSelect.value) {
+          activePresetName = "";
+          playerPresetStatus.textContent = "新しい名前の設定を作る場合は、名前を入力して保存してください。";
+          return;
+        }
+        loadPlayerPreset(playerPresetSelect.value);
+      });
+      savePlayerPresetButton.addEventListener("click", saveCurrentPlayerPreset);
+      keyConfigToggle.addEventListener("click", () => {
+        const open = keyConfigPanel.classList.toggle("hidden");
+        keyConfigToggle.setAttribute("aria-expanded", String(!open));
+        if (!open) keyConfigPlayers.querySelector("button")?.focus();
+      });
+      gamepadConfigToggle.addEventListener("click", () => {
+        const open = gamepadConfigPanel.classList.toggle("hidden");
+        gamepadConfigToggle.setAttribute("aria-expanded", String(!open));
+        if (open) cancelGamepadCapture("割り当てをキャンセルしました。");
+        else gamepadConfigPlayers.querySelector("button")?.focus();
+      });
+      gamepadConfigCancelButton.addEventListener("click", () => cancelGamepadCapture());
+      touchConfigToggle.addEventListener("click", () => {
+        const open = touchConfigPanel.classList.toggle("hidden");
+        touchConfigToggle.setAttribute("aria-expanded", String(!open));
+        if (!open) renderTouchPreview();
+      });
+      touchConfigStage.addEventListener("pointerdown", (event) => {
+        const object = event.target.closest("[data-layout-key]");
+        if (!object) return;
+        event.preventDefault();
+        touchLayoutDrag = { key: object.dataset.layoutKey, pointerId: event.pointerId, object };
+        object.setPointerCapture(event.pointerId);
+      });
+      touchConfigStage.addEventListener("pointermove", (event) => {
+        if (!touchLayoutDrag || touchLayoutDrag.pointerId !== event.pointerId) return;
+        event.preventDefault();
+        const rect = touchConfigStage.getBoundingClientRect();
+        const object = touchLayoutDrag.object;
+        const maxX = Math.max(1, rect.width - object.offsetWidth);
+        const maxY = Math.max(1, rect.height - object.offsetHeight);
+        touchLayout[touchLayoutDrag.key] = {
+          x: clamp(event.clientX - rect.left - object.offsetWidth / 2, 0, maxX) / maxX,
+          y: clamp(event.clientY - rect.top - object.offsetHeight / 2, 0, maxY) / maxY
+        };
+        renderTouchPreview();
+        applyMobileTouchLayout();
+      });
+      const finishTouchLayoutDrag = (event) => {
+        if (!touchLayoutDrag || touchLayoutDrag.pointerId !== event.pointerId) return;
+        touchLayoutDrag = null;
+        updateActivePlayerPreset();
+        touchConfigStatus.textContent = "配置を更新しました。ゲーム画面にも反映されています。";
+      };
+      touchConfigStage.addEventListener("pointerup", finishTouchLayoutDrag);
+      touchConfigStage.addEventListener("pointercancel", finishTouchLayoutDrag);
       enemyCodexButton.addEventListener("click", () => {
         renderEnemyCodex();
         menu.classList.add("hidden");
@@ -1568,9 +2337,11 @@
       enemyCodexCloseButton.addEventListener("click", closeEnemyCodex);
       rankingButton.addEventListener("click", openRankingPanel);
       rankingModeSelect.addEventListener("change", renderRankingPanel);
+      rankingPlayerSelect.addEventListener("change", renderRankingPanel);
       rankingCloseButton.addEventListener("click", closeRankingPanel);
 
       function startGame() {
+        playSfx("ui");
         game.mode = gameModeSelect.value;
         if (["campaign", "endless"].includes(game.mode)) {
           if (checkpointStartModeSelect.value === "continue") {
@@ -1660,6 +2431,7 @@
       }
 
       function openRankingPanel() {
+        playSfx("ui");
         renderRankingPanel();
         menu.classList.add("hidden");
         rankingPanel.classList.remove("hidden");
@@ -1667,6 +2439,7 @@
       }
 
       function closeRankingPanel() {
+        playSfx("ui");
         rankingPanel.classList.add("hidden");
         menu.classList.remove("hidden");
         rankingButton.focus();
@@ -1680,6 +2453,7 @@
 
       function pauseGame() {
         if (game.state !== "playing") return;
+        playSfx("pause");
         game.state = "paused";
         pausePanel.classList.remove("hidden");
         updateRangeShopButton();
@@ -1687,12 +2461,14 @@
 
       function resumeGame() {
         if (game.state !== "paused") return;
+        playSfx("resume");
         game.state = "playing";
         pausePanel.classList.add("hidden");
         updateRangeShopButton();
       }
 
       function returnToMenu() {
+        playSfx("ui");
         game.state = "menu";
         gameOverPanel.classList.add("hidden");
         rankingPanel.classList.add("hidden");
@@ -1841,6 +2617,7 @@
 
       function useHealing(player) {
         if (player.dead || player.healCharges <= 0 || player.hp >= player.maxHp) return false;
+        playSfx("heal", player.id);
         player.healCharges--;
         player.hp = player.maxHp;
         burst(player.x, player.y, "#72e6d0", 12);
@@ -1990,6 +2767,7 @@
         const offer = game.shopOffers[index];
         const player = game.players.find((candidate) => candidate.id === playerId);
         if (!offer || !player || !playerCanBuyOffer(player, offer)) return;
+        playSfx("buy", playerId);
         const purchaseKey = offerPurchaseKey(offer);
         player.coins -= offerPrice(player, offer);
         player.shopPurchases[purchaseKey] = (player.shopPurchases[purchaseKey] || 0) + 1;
@@ -2014,6 +2792,7 @@
       }
 
       function openDuelReward(loser, winner) {
+        playSfx("wave");
         game.duelLoserId = loser.id;
         game.duelWinnerId = winner.id;
         game.duelRewardOffers = createShopOffers(loser);
@@ -2052,6 +2831,7 @@
         const offer = game.duelRewardOffers[index];
         const loser = game.players.find((player) => player.id === game.duelLoserId);
         if (!offer || !loser) return;
+        playSfx("buy", loser.id);
         applyShopOffer(loser, offer);
         const spawnPoints = { 1: [390, 420], 2: [1210, 420] };
         for (const player of game.players) {
@@ -2088,6 +2868,7 @@
 
       function continueFromShop() {
         if (game.state !== "shop") return;
+        playSfx("ui");
         if (game.wave % 3 === 0) saveCheckpoint();
         shopPanel.classList.add("hidden");
         if (game.mode !== "endless" && game.wave >= MAX_WAVE) {
@@ -2131,6 +2912,7 @@
       }
 
       function openShop() {
+        playSfx("boss");
         if (game.mode === "endless") game.endlessDeaths = 0;
         reviveDeadPlayersAtCheckpoint();
         game.shopOffers = createShopOffers();
@@ -2174,13 +2956,14 @@
         for (const player of game.players) setShopSelection(player.id, 0);
         for (const player of game.players) {
           if (player.controlType !== "gamepad") continue;
-          const pad = readGamepad(player.gamepadSlot);
+          const pad = readGamepad(player.gamepadSlot, player.id);
           if (pad) game.gamepads.set(`shop-confirm-${pad.index}`, pad.confirm);
         }
       }
 
       function openRangeShop() {
         if (game.mode !== "range" || !["playing", "paused"].includes(game.state)) return;
+        playSfx("ui");
         game.rangeShopReturnState = game.state;
         game.rangeShopOffers = [
           { type: "heal", key: "heal", price: 2, name: "回復アイテム", description: "所持数+1（最大2）。2個所持中に購入するとシールド+1（1回攻撃を防ぐ）。使用時HP全回復。" },
@@ -2204,6 +2987,7 @@
 
       function closeRangeShop() {
         if (game.state !== "rangeShop") return;
+        playSfx("ui");
         rangeShopPanel.classList.add("hidden");
         game.state = game.rangeShopReturnState;
         if (game.state === "paused") pausePanel.classList.remove("hidden");
@@ -2264,6 +3048,7 @@
         const offer = game.rangeShopOffers[index];
         const player = game.players.find((candidate) => candidate.id === playerId);
         if (!offer || !player || !rangeCanBuy(player, offer)) return;
+        playSfx("buy", playerId);
         if (offer.type === "heal") {
           addHealStock(player);
         } else if (offer.type === "upgrade") {
@@ -2283,6 +3068,7 @@
         const offer = game.rangeShopOffers[index];
         const player = game.players.find((candidate) => candidate.id === playerId);
         if (!offer || !player || !rangeCanSell(player, offer)) return;
+        playSfx("sell", playerId);
         if (offer.type === "heal") {
           if (player.shields > 0) player.shields--;
           else player.healCharges--;
@@ -2308,7 +3094,7 @@
       function updateRangeShopInput() {
         for (const player of game.players) {
           if (player.controlType !== "gamepad") continue;
-          const pad = readGamepad(player.gamepadSlot);
+          const pad = readGamepad(player.gamepadSlot, player.id);
           if (!pad) continue;
           const wasLeft = game.gamepads.get(`range-left-${pad.index}`) || false;
           const wasRight = game.gamepads.get(`range-right-${pad.index}`) || false;
@@ -2393,6 +3179,12 @@
       document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
       startButton.addEventListener("click", startGame);
       window.addEventListener("keydown", (event) => {
+        if (completeKeyCapture(event)) return;
+        if (gamepadCapture && event.code === "Escape") {
+          event.preventDefault();
+          cancelGamepadCapture();
+          return;
+        }
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
         if (!event.repeat) {
           if (event.code === "Escape" && !enemyCodexPanel.classList.contains("hidden")) {
@@ -2407,9 +3199,9 @@
             returnToMenu();
             return;
           }
-          if (event.code === "Space" && game.state === "playing") {
+          if (game.state === "playing") {
             for (const player of game.players) {
-              if (player.controlType === "keyboard") triggerParry(player);
+              if (player.controlType === "keyboard" && getPlayerKeyBindings(player.id).parry === event.code) triggerParry(player);
             }
           }
           if (event.code === "Escape" && game.state === "playing") pauseGame();
@@ -2512,6 +3304,7 @@
       function activateSkill(player, movement) {
         if (!player || player.dead || game.state !== "playing" || !player.activeSkill || player.activeCooldown > 0) return;
         if (game.mode === "shield" && player.activeSkill === "armor") return;
+        playSfx("skill", player.id);
         player.activeCooldown = 10;
         if (player.activeSkill === "autoParry") {
           player.activeParryTimer = 3;
@@ -2661,6 +3454,7 @@
           player.y = y;
           player.vaultCooldown = 0.9;
           player.vaultTimer = 0.2;
+          playSfx("vault", player.id);
           burst(startX, startY, "#72e6d0", 7);
           burst(x, y, "#72e6d0", 10);
           return true;
@@ -2865,6 +3659,7 @@
       function spawnWave() {
         game.wave++;
         setMapForWave(game.wave);
+        playSfx(game.wave % 3 === 0 ? "boss" : "wave");
         const waveInCycle = game.mode === "endless" ? endlessWaveInCycle(game.wave) : game.wave;
         const checkpointTier = Math.floor(Math.max(0, game.wave - 1) / 3);
         const amount = 5 + waveInCycle * 2;
@@ -2962,6 +3757,7 @@
         if (!target || player.fireCooldown > 0 || player.dead) return;
         const dir = normalize(target.x - player.x, target.y - player.y);
         if (!dir.x && !dir.y) return;
+        playSfx("shot", player.id);
         const baseAngle = Math.atan2(dir.y, dir.x);
         const { pelletCount, spacing: pelletSpacing } = spreadPattern(player.upgrades.spread);
         const homingLevel = player.upgrades.homing;
@@ -3004,6 +3800,7 @@
         const color = player.id === 1 ? "#72e6d0" : "#6eafff";
         const damagedTargets = new Set();
         const damageNow = player.beamDamageCooldown <= 0;
+        if (damageNow) playSfx("beam", player.id);
         player.facing = baseAngle;
         for (let i = 0; i < pelletCount; i++) {
           const offset = (i - (pelletCount - 1) / 2) * pelletSpacing;
@@ -3128,6 +3925,7 @@
       }
 
       function fireBossSplitShot(enemy, target) {
+        playSfx("enemyShot");
         const dir = normalize(target.x - enemy.x, target.y - enemy.y);
         const speed = 255 + waveForAttackSpeed() * 5;
         fireSplitterProjectile(enemy, dir.x, dir.y, speed);
@@ -3144,6 +3942,7 @@
       }
 
       function fireBossShotgunSplit(enemy, target) {
+        playSfx("enemyShot");
         const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
         const pelletCount = 7;
         const spread = 0.85;
@@ -3172,6 +3971,7 @@
       function damageEnemy(enemy, damage) {
         if (enemy.hp <= 0) return;
         if (enemy.type === "target") {
+          playSfx(enemy.hp <= damage ? "kill" : "hit");
           const dealt = Number.isFinite(enemy.hp) ? Math.min(damage, enemy.hp) : damage;
           const damageText = Number.isInteger(dealt) ? String(dealt) : dealt.toFixed(1);
           enemy.hp = Number.isFinite(enemy.hp) ? Math.max(0, enemy.hp - damage) : enemy.hp;
@@ -3186,7 +3986,11 @@
           return;
         }
         enemy.hp -= damage;
-        if (enemy.hp > 0) return;
+        if (enemy.hp > 0) {
+          playSfx("hit");
+          return;
+        }
+        playSfx(enemy.type === "boss" ? "bossKill" : "kill");
         game.score += enemy.type === "boss" ? 500 : enemy.reinforced ? 100 : enemy.type === "tracker" ? 80 : enemy.type === "shooter" ? 65 : 40;
         burst(enemy.x, enemy.y, enemy.color, 9);
         if (Math.random() < 0.08 && game.players.some((p) => !p.dead && p.hp < p.maxHp)) {
@@ -3195,6 +3999,7 @@
       }
 
       function fireEnemy(enemy, target) {
+        playSfx("enemyShot");
         const dir = normalize(target.x - enemy.x, target.y - enemy.y);
         const speed = 245 + waveForAttackSpeed() * 10;
         game.bullets.push({
@@ -3205,6 +4010,7 @@
       }
 
       function fireTrackingEnemy(enemy, target) {
+        playSfx("enemyShot");
         const dir = normalize(target.x - enemy.x, target.y - enemy.y);
         game.bullets.push({
           x: enemy.x + dir.x * (enemy.radius + 3), y: enemy.y + dir.y * (enemy.radius + 3),
@@ -3215,6 +4021,7 @@
       }
 
       function fireBossShotgun(enemy, target) {
+        playSfx("enemyShot");
         const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
         const pelletCount = 7;
         const spread = 0.85;
@@ -3234,6 +4041,7 @@
       }
 
       function fireAirstrikeBossShotgun(enemy, target) {
+        playSfx("enemyShot");
         const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
         const pelletCount = 3;
         const spacing = 0.13 * 1.2;
@@ -3253,6 +4061,7 @@
       }
 
       function fireAirstrikeBossArmorBarrage(enemy) {
+        playSfx("enemyShot");
         const pelletCount = 24;
         const speed = 420;
         for (let i = 0; i < pelletCount; i++) {
@@ -3271,6 +4080,7 @@
       }
 
       function fireMirrorBoss(enemy, target) {
+        playSfx("enemyShot");
         const upgrades = enemy.mirrorUpgrades;
         const dir = normalize(target.x - enemy.x, target.y - enemy.y);
         const baseAngle = Math.atan2(dir.y, dir.x);
@@ -3369,6 +4179,7 @@
       }
 
       function fireArmorSplitterBossBarrage(enemy) {
+        playSfx("enemyShot");
         for (const bullet of game.bullets) {
           if (bullet.owner === "player" && Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) <= 135) {
             bullet.life = 0;
@@ -3409,6 +4220,7 @@
         for (const strike of enemy.airstrikes) {
           strike.timeLeft -= dt;
           if (!strike.detonated && strike.timeLeft <= 0) {
+            playSfx("enemyShot");
             strike.detonated = true;
             strike.timeLeft = 0.25;
             detonations.push(strike);
@@ -3441,6 +4253,7 @@
       }
 
       function fireChaosBossAttack(enemy, target) {
+        playSfx("enemyShot");
         const attack = CHAOS_BOSS_ATTACKS[Math.floor(Math.random() * CHAOS_BOSS_ATTACKS.length)];
         enemy.lastChaosAttack = attack;
         if (attack === "shotgun") {
@@ -3603,6 +4416,7 @@
           enemy.beamHeat = Math.max(0, enemy.beamHeat - 0.35 * dt);
           if (enemy.fireCooldown > 0) return;
           enemy.beamFiring = true;
+          playSfx("beam");
         }
 
         enemy.beamHeat = Math.min(BEAM_HEAT_CAPACITY, enemy.beamHeat + dt);
@@ -3631,6 +4445,7 @@
         if (parryHit) {
           drawReflectedBeam(segments, parryHit, beamWidth);
           if (enemy.beamParryCooldown <= 0) {
+            playSfx("parry", parryHit.player.id);
             damageEnemy(enemy, 3 + (game.mode === "shield" ? parryHit.player.upgrades.beam * 0.5 : 0));
             burst(parryHit.player.x, parryHit.player.y, "#fff08a", 8);
             enemy.beamParryCooldown = 0.24;
@@ -3660,6 +4475,7 @@
           enemy.beamHeat = Math.max(0, enemy.beamHeat - 0.35 * dt);
           if (enemy.fireCooldown > 0) return;
           enemy.beamFiring = true;
+          playSfx("beam");
         }
 
         enemy.beamHeat = Math.min(BEAM_HEAT_CAPACITY, enemy.beamHeat + dt);
@@ -3704,6 +4520,7 @@
         if (parryHit) {
           drawReflectedBeam(parrySegments, parryHit, beamWidth);
           if (enemy.beamParryCooldown <= 0) {
+            playSfx("parry", parryHit.player.id);
             damageEnemy(enemy, 3 + (game.mode === "shield" ? parryHit.player.upgrades.beam * 0.5 : 0));
             enemy.beamParryCooldown = 0.24;
           }
@@ -3744,6 +4561,7 @@
       }
 
       function reflectBullet(bullet, player) {
+        playSfx("parry", player.id);
         const returnTarget = game.mode === "duel"
           ? game.players.find((candidate) => candidate.id !== player.id && !candidate.dead)
           : bullet.source && bullet.source.hp > 0
@@ -3846,10 +4664,11 @@
       }
 
       function updatePlayerAim(player, pad) {
+        const bindings = getPlayerKeyBindings(player.id);
         player.autoAimHeld = (player.id === 1 && mobileTouchInputActive())
           || (player.controlType === "gamepad"
             ? !!(pad && pad.autoAim)
-            : player.id === 1 ? mouse.rightDown : keys.has("ControlRight"));
+            : (player.id === 1 && mouse.rightDown) || keys.has(bindings.aim));
         player.autoAimTarget = null;
 
         if (player.autoAimHeld) {
@@ -3904,32 +4723,37 @@
             : "ゲームパッド未検出 — 接続してからボタンを押し、ブラウザーに認識させてください";
       }
 
-      function readGamepad(playerIndex) {
+      function readGamepad(playerIndex, playerId = 1) {
         const connectedPads = getConnectedGamepads();
         const pad = connectedPads[playerIndex];
         if (!pad) return null;
+        const bindings = getPlayerGamepadBindings(playerId);
         const axis = (value) => Math.abs(value) < 0.16 ? 0 : value;
+        const pressed = (action, analog = false) => {
+          const button = pad.buttons[bindings[action]];
+          return !!button && (button.pressed || analog && button.value > 0.2);
+        };
         return {
           index: pad.index,
           moveX: axis(pad.axes[0] || 0),
           moveY: axis(pad.axes[1] || 0),
           aimX: axis(pad.axes[2] || 0),
           aimY: axis(pad.axes[3] || 0),
-          heal: !!(pad.buttons[0] && pad.buttons[0].pressed),
-          confirm: !!(pad.buttons[0] && pad.buttons[0].pressed),
-          sell: !!(pad.buttons[2] && pad.buttons[2].pressed),
-          skill: !!(pad.buttons[3] && pad.buttons[3].pressed),
-          rangeShop: !!(pad.buttons[1] && pad.buttons[1].pressed),
-          pause: !!(pad.buttons[9] && pad.buttons[9].pressed),
-          back: !!(pad.buttons[8] && pad.buttons[8].pressed),
-          fire: !!(pad.buttons[7] && (pad.buttons[7].pressed || pad.buttons[7].value > 0.2)),
-          autoAim: !!(pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.2)),
-          parry: !!(pad.buttons[4] && pad.buttons[4].pressed),
-          vault: !!(pad.buttons[5] && pad.buttons[5].pressed),
-          menuUp: !!(pad.buttons[12] && pad.buttons[12].pressed) || (pad.axes[1] || 0) < -0.6,
-          menuDown: !!(pad.buttons[13] && pad.buttons[13].pressed) || (pad.axes[1] || 0) > 0.6,
-          shopLeft: !!(pad.buttons[14] && pad.buttons[14].pressed) || (pad.axes[0] || 0) < -0.6,
-          shopRight: !!(pad.buttons[15] && pad.buttons[15].pressed) || (pad.axes[0] || 0) > 0.6,
+          heal: pressed("heal"),
+          confirm: pressed("confirm"),
+          sell: pressed("sell"),
+          skill: pressed("skill"),
+          rangeShop: pressed("rangeShop"),
+          pause: pressed("pause"),
+          back: pressed("back"),
+          fire: pressed("fire", true),
+          autoAim: pressed("autoAim", true),
+          parry: pressed("parry"),
+          vault: pressed("vault"),
+          menuUp: pressed("menuUp") || (pad.axes[1] || 0) < -0.6,
+          menuDown: pressed("menuDown") || (pad.axes[1] || 0) > 0.6,
+          shopLeft: pressed("shopLeft") || (pad.axes[0] || 0) < -0.6,
+          shopRight: pressed("shopRight") || (pad.axes[0] || 0) > 0.6,
         };
       }
 
@@ -3982,11 +4806,19 @@
       }
 
       function updateGamepadMenuInput() {
+        if (gamepadCapture) {
+          if (menu.classList.contains("hidden") || gamepadConfigPanel.classList.contains("hidden")) {
+            cancelGamepadCapture("割り当てを中断しました。");
+          } else {
+            pollGamepadCapture();
+            return;
+          }
+        }
         const menuPadActive = game.state === "menu" || game.state === "paused"
           || game.state === "won" || game.state === "lost"
           || !enemyCodexPanel.classList.contains("hidden");
         if (menuPadActive) {
-          const pad = readGamepad(0);
+          const pad = readGamepad(0, 1);
           if (pad) {
             const wasUp = game.gamepads.get(`menu-up-${pad.index}`) || false;
             const wasDown = game.gamepads.get(`menu-down-${pad.index}`) || false;
@@ -4021,7 +4853,7 @@
 
         for (const player of game.players) {
           if (player.controlType !== "gamepad") continue;
-          const pad = readGamepad(player.gamepadSlot);
+          const pad = readGamepad(player.gamepadSlot, player.id);
           if (!pad) continue;
           const wasPaused = game.gamepads.get(`pause-${pad.index}`) || false;
           const wasRangeShop = game.gamepads.get(`range-shop-${pad.index}`) || false;
@@ -4051,7 +4883,7 @@
         if (player.dead) return;
         let moveX = 0, moveY = 0, fire = false;
         let padVaultDown = false;
-        const pad = player.controlType === "gamepad" ? readGamepad(player.gamepadSlot) : null;
+        const pad = player.controlType === "gamepad" ? readGamepad(player.gamepadSlot, player.id) : null;
         const touchInput = player.id === 1 && mobileTouchInputActive();
         let skillDown = false;
         if (pad) {
@@ -4069,20 +4901,15 @@
         }
 
         if (player.controlType === "keyboard") {
-          const healKey = player.id === 1 ? "KeyQ" : "Numpad1";
-          const healDown = keys.has(healKey);
+          const bindings = getPlayerKeyBindings(player.id);
+          const healDown = keys.has(bindings.heal);
           if (healDown && !player.healKeyDown) useHealing(player);
           player.healKeyDown = healDown;
-          skillDown = keys.has(player.id === 1 ? "ShiftLeft" : "ShiftRight");
-          if (player.id === 1) {
-            moveX = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
-            moveY = (keys.has("KeyS") ? 1 : 0) - (keys.has("KeyW") ? 1 : 0);
-            fire = game.mode !== "shield" && mouse.down;
-          } else {
-            moveX = (keys.has("ArrowRight") ? 1 : 0) - (keys.has("ArrowLeft") ? 1 : 0);
-            moveY = (keys.has("ArrowDown") ? 1 : 0) - (keys.has("ArrowUp") ? 1 : 0);
-            fire = game.mode !== "shield" && keys.has("Enter");
-          }
+          skillDown = keys.has(bindings.skill);
+          moveX = (keys.has(bindings.right) ? 1 : 0) - (keys.has(bindings.left) ? 1 : 0);
+          moveY = (keys.has(bindings.down) ? 1 : 0) - (keys.has(bindings.up) ? 1 : 0);
+          fire = game.mode !== "shield"
+            && ((player.id === 1 && mouse.down) || keys.has(bindings.fire));
         }
 
         if (touchInput) {
@@ -4108,7 +4935,7 @@
         const direction = normalize(moveX, moveY);
         if (skillDown && !player.skillKeyDown) activateSkill(player, direction);
         player.skillKeyDown = skillDown;
-        const vaultKey = player.id === 1 ? "KeyE" : "Numpad0";
+        const vaultKey = getPlayerKeyBindings(player.id).vault;
         const keyVaultDown = player.controlType === "keyboard" && keys.has(vaultKey);
         if (keyVaultDown && !player.vaultKeyDown) attemptWallVault(player, direction);
         player.vaultKeyDown = keyVaultDown;
@@ -4168,7 +4995,7 @@
       function updateShopInput() {
         for (const player of game.players) {
           if (player.controlType !== "gamepad") continue;
-          const pad = readGamepad(player.gamepadSlot);
+          const pad = readGamepad(player.gamepadSlot, player.id);
           if (!pad) continue;
           const wasLeft = game.gamepads.get(`shop-left-${pad.index}`) || false;
           const wasRight = game.gamepads.get(`shop-right-${pad.index}`) || false;
@@ -4185,7 +5012,7 @@
       function updateDuelRewardInput() {
         const player = game.players.find((candidate) => candidate.id === game.duelLoserId);
         if (!player || player.controlType !== "gamepad") return;
-        const pad = readGamepad(player.gamepadSlot);
+        const pad = readGamepad(player.gamepadSlot, player.id);
         if (!pad) return;
         const wasLeft = game.gamepads.get(`duel-left-${pad.index}`) || false;
         const wasRight = game.gamepads.get(`duel-right-${pad.index}`) || false;
@@ -4303,10 +5130,12 @@
         if (player.invulnerable > 0 || player.dead) return;
         player.invulnerable = 0.9;
         if (player.shields > 0) {
+          playSfx("shield", player.id);
           player.shields--;
           burst(player.x, player.y, "#8fe9ff", 14);
           return;
         }
+        playSfx("hurt", player.id);
         player.hp -= damage;
         burst(player.x, player.y, "#ff6076", 12);
         if (player.hp <= 0) {
@@ -4530,6 +5359,7 @@
             particle.life -= dt;
             for (const player of game.players) {
               if (!player.dead && player.hp < player.maxHp && Math.hypot(particle.x - player.x, particle.y - player.y) < 27) {
+                playSfx("pickup", player.id);
                 player.hp++;
                 particle.life = 0;
                 burst(particle.x, particle.y, "#72e6d0", 8);
