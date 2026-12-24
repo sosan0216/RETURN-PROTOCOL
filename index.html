@@ -398,6 +398,11 @@
     }
 
     .enemy-codex-icon.boss { outline: 2px solid var(--enemy-color); outline-offset: 3px; }
+    .enemy-codex-icon.splitter, .enemy-codex-icon.enhancedSplitter { border-radius: 36% 64% 42% 58%; transform: rotate(45deg); }
+    .enemy-codex-icon.charger { border-radius: 45% 45% 60% 60%; clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%); }
+    .enemy-codex-icon.shielder { border-radius: 50% 50% 12% 12%; }
+    .enemy-codex-icon.healer { border-radius: 8px; }
+    .enemy-codex-icon.counter { box-shadow: 0 0 6px var(--enemy-color), inset 0 0 8px #fff; }
     .enemy-codex-entry strong { color: var(--enemy-color); }
     .enemy-codex-entry p { margin: 5px 0 0; color: #b6c4d6; font-size: 13px; line-height: 1.5; }
 
@@ -944,6 +949,15 @@
       const AIRSTRIKE_WARNING_DURATION = 1;
       const MIRROR_ABILITY_SCALE = 0.5;
       const ENDLESS_BOSS_CYCLE_PROGRESS = 0.5;
+      const BOSS_MOVE = {
+        shotgun: { pauseAfterShot: 0.38, retreatDistance: 148, retreatFactor: 0.55 },
+        splitter: { orbitDistance: 315, innerDistance: 235, outerDistance: 410, innerMargin: 55, retreatFactor: 0.62, orbitSpeed: 0.72, directionHold: 3.4 },
+        beam: { windupStop: 0.48, holdDistance: 350, moveDistance: 325, moveDistanceRange: 95, moveEvery: 1.8, moveEveryRange: 0.8 },
+        mirror: { orbitDistance: 330, repositionEvery: 3.2, followSmoothing: 0.16, followSpeedThreshold: 34, retreatDistance: 210, retreatRange: 260, retreatFactor: 0.58, angleOffset: 0.6, angleOffsetRange: 0.45 },
+        armorSplitter: { armoredSpeed: 0.62, agileSpeed: 1.18, armoredDistance: 330, agileDistance: 245, innerMargin: 55, retreatFactor: 0.35 },
+        airstrike: { keepDistance: 460, repositionEvery: 2.8, edgeMargin: 145, directionStep: 0.65, directionStepRange: 0.7, closeDistance: 320, retreatRange: 390, retreatFactor: 0.5 },
+        chaos: { patternMinDuration: 2.6, patternMaxDuration: 4.1, orbitDistance: 300, orbitSpeed: 0.58, retreatDistance: 440, retreatFactor: 0.72, retreatRecoverySpeed: 0.8, holdDistance: 350 }
+      };
       const CHAOS_BOSS_ATTACKS = [
         "shotgun", "splitter", "beam", "mirror", "armor", "splitShotgun", "airstrike", "airstrikeBarrage"
       ];
@@ -961,6 +975,7 @@
       const BEAM_OVERHEAT_DURATION = 5;
       const PLAYER_BEAM_HEAT_CAPACITY = 8;
       const PLAYER_BEAM_OVERHEAT_DURATION = 3;
+      const PLAYER_SHOT_HIT_DAMAGE_MULTIPLIERS = [1, 0.5, 0.25];
       const MAX_UPGRADE_LEVELS = {
         damage: Infinity,
         fireRate: 9,
@@ -973,7 +988,7 @@
       const UPGRADE_ITEMS = {
         damage: { name: "ダメージアップ", price: 2, description: "弾ダメージ+50%。" },
         fireRate: { name: "連射速度アップ", price: 1, description: "発射間隔を15%短縮。" },
-        spread: { name: "散弾化", price: 2, description: "同時発射数+2。Lv3以降は範囲を保ったまま弾が増加。連射間隔は変化しない。" },
+        spread: { name: "散弾化", price: 2, description: "同時発射数+2。Lv3以降は範囲を保ったまま弾が増加。連射間隔は変化しない。同一射撃で同じ敵に複数命中すると、2発目50%、3発目以降25%に減衰。" },
         homing: { name: "ホーミング", price: 2, description: "狙った敵を追尾。5段階で最大性能。" },
         beam: { name: "ビーム化", price: 3, description: "射撃中ビームを照射。強化ごとにダメージ間隔を短縮。" },
         ricochet: { name: "跳弾", price: 2, description: "弾が壁で跳ね返る回数+1。" },
@@ -1018,6 +1033,51 @@
           behavior: "ホーミング敵の強化型。HPが多く、追尾弾を撃つ。",
           hpDescription: "7"
         },
+        splitter: {
+          name: "分裂型", type: "splitter", hp: 6, speed: 39, radius: 24, color: "#f04452", fire: 0,
+          behavior: "近接し、撃破されると中型・小型へ最大2回分裂する。",
+          hpDescription: "大型6 / 中型3 / 小型1"
+        },
+        charger: {
+          name: "突進型", type: "charger", hp: 5, speed: 63, radius: 17, color: "#ff754f", fire: 0,
+          behavior: "予備動作後、進行方向を保って突進する。",
+          hpDescription: "5"
+        },
+        spreader: {
+          name: "拡散射撃型", type: "spreader", hp: 4, speed: 48, radius: 17, color: "#ffc857", fire: 3.4,
+          behavior: "中距離を保ち、扇状に5発を発射する。",
+          hpDescription: "4"
+        },
+        shielder: {
+          name: "シールド型", type: "shielder", hp: 7, speed: 43, radius: 19, color: "#61d9ff", fire: 3.1,
+          behavior: "正面射撃を防ぐ。攻撃後2.5秒はシールド方向が固定される。",
+          hpDescription: "7"
+        },
+        healer: {
+          name: "回復支援型", type: "healer", hp: 4, speed: 45, radius: 16, color: "#7ff0b0", fire: 0,
+          behavior: "味方の近くに移動し、範囲内の雑魚敵を継続回復する。",
+          hpDescription: "4"
+        },
+        counter: {
+          name: "反撃型", type: "counter", hp: 6, speed: 58, radius: 17, color: "#ff5fbd", fire: 2.4,
+          behavior: "一定ダメージを受けると点滅し、全方向へ反撃弾を放つ。",
+          hpDescription: "6"
+        },
+        delayed: {
+          name: "時間差射撃型", type: "delayed", hp: 4, speed: 46, radius: 16, color: "#91a7ff", fire: 2.8,
+          behavior: "静止した予告弾が1秒後、発射時の方向へ進む。",
+          hpDescription: "4"
+        },
+        enhancedSplitter: {
+          name: "強化分裂型", type: "enhancedSplitter", hp: 8, speed: 51, radius: 25, color: "#c91f3a", fire: 0,
+          behavior: "機敏な分裂型。大型から分裂する確率が高い。",
+          hpDescription: "大型8 / 中型4 / 小型1"
+        },
+        comboShooter: {
+          name: "複合射撃型", type: "comboShooter", hp: 6, speed: 44, radius: 18, color: "#f28cff", fire: 2.6,
+          behavior: "通常・拡散・ホーミング射撃を交互に切り替える。",
+          hpDescription: "6"
+        },
         shotgunBoss: {
           name: "ショットガンボス", type: "boss", hp: 48, speed: 38, radius: 36, color: "#f04f78", fire: 2.5,
           behavior: "広がる複数の弾をまとめて発射する。",
@@ -1060,6 +1120,41 @@
           hpDescription: "1000 (ソロ初回700 / 以降500)"
         }
       };
+      const ENEMY_CONFIG = {
+        split: { maxChildren: 2, largeChance: 0.25, enhancedLargeChance: 0.7,
+          maxAlive: 12, childRewardRatio: 0.5,
+          stages: [
+            { remaining: 2, hp: 6, speed: 39, radius: 24 },
+            { remaining: 1, hp: 3, speed: 58, radius: 18 },
+            { remaining: 0, hp: 1, speed: 88, radius: 12 }
+          ] },
+        charger: { triggerDistance: 270, windup: 0.62, speed: 340, duration: 0.52, recovery: 0.72, cooldown: 2.9 },
+        spreader: { pellets: 5, spreadAngle: 0.7, speed: 245, distance: 305, interval: 3.4 },
+        shield: { arc: 1.42, lockTime: 2.5, attackInterval: 3.15, durability: 7 },
+        healer: { range: 250, healPerSecond: 0.03, tick: 0.5, maxAlive: 2, supportDistance: 170 },
+        counter: { damageFraction: 0.25, windup: 0.5, pellets: 8, speed: 255, cooldown: 2.4 },
+        delayed: { stationaryTime: 1, interval: 2.8, speed: 270 },
+        combo: { interval: 2.6, spreadPellets: 5, spreadAngle: 0.62, speed: 250 },
+        encounters: [
+          { established: ["runner", "shooter"], newcomers: [], maxByType: {} },
+          { established: ["runner", "shooter"], newcomers: ["tracker"], maxByType: {} },
+          { established: ["shooter", "tracker"], newcomers: ["splitter"], maxByType: { splitter: 3 } },
+          { established: ["splitter"], newcomers: ["charger", "spreader"], maxByType: { splitter: 3, charger: 5, spreader: 5 } },
+          { established: ["charger", "reinforcedTracker"], newcomers: ["shielder", "healer"],
+            maxByType: { charger: 5, shielder: 5, healer: 2 } },
+          { established: ["shielder", "healer"], newcomers: ["counter", "delayed"],
+            maxByType: { shielder: 5, healer: 2, counter: 5, delayed: 6 } },
+          { established: ["counter", "delayed"], newcomers: ["enhancedSplitter", "comboShooter"],
+            maxByType: { counter: 5, delayed: 6, enhancedSplitter: 3, comboShooter: 5 } }
+        ],
+        newcomerRateStart: 0.12,
+        newcomerRateEnd: 0.48
+      };
+      const ENEMY_REWARD = {
+        runner: 40, splitter: 40, enhancedSplitter: 50, shooter: 65, tracker: 80,
+        reinforcedTracker: 100, spreader: 70, charger: 65, shielder: 75, healer: 75,
+        counter: 75, delayed: 65, comboShooter: 85
+      };
       const TARGET_HP_PRESETS = [
         { id: "infinite", name: "的", label: "HP無限", hp: Infinity },
         { id: "runner", name: "ランナー", label: "ランナー (2 HP)", hp: ENEMY_ARCHETYPES.runner.hp },
@@ -1071,6 +1166,7 @@
       const NAV_CELL = 32;
       const NAV_COLS = Math.ceil(WORLD.width / NAV_CELL);
       const NAV_ROWS = Math.ceil(WORLD.height / NAV_CELL);
+      const ENEMY_SEPARATION_CELL = 192;
       const MAPS = [
         {
           name: "NEON DEPOT",
@@ -1124,6 +1220,7 @@
       ];
       let obstacles = MAPS[0].obstacles;
       const walkabilityCache = new Map();
+      const enemySeparationBuckets = new Map();
 
       const keys = new Set();
       const mouse = { x: 0, y: 0, down: false, rightDown: false };
@@ -1162,6 +1259,7 @@
         camera: { x: WORLD.width / 2, y: WORLD.height / 2 },
         gamepads: new Map()
       };
+      let nextPlayerShotId = 1;
       let keyBindings = JSON.parse(JSON.stringify(DEFAULT_KEY_BINDINGS));
       let gamepadBindings = JSON.parse(JSON.stringify(DEFAULT_GAMEPAD_BINDINGS));
       let touchLayout = JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT));
@@ -1320,6 +1418,12 @@
             noise(0.12, 0.1, 5200, 1500);
             tone(520, 1040, 0.2, "sine", 0.13);
             break;
+          case "shieldBreak":
+            noise(0.2, 0.15, 3600, 260);
+            tone(620, 210, 0.24, "triangle", 0.15);
+            tone(310, 92, 0.31, "sawtooth", 0.11, 0.035);
+            tone(1040, 390, 0.18, "square", 0.045, 0.02);
+            break;
           case "hurt":
             noise(0.11, 0.12, 1900, 120);
             tone(165, 52, 0.22, "sawtooth", 0.12);
@@ -1459,9 +1563,16 @@
         const cleaned = {
           keyBindings: copyKeyBindings(DEFAULT_KEY_BINDINGS),
           gamepadBindings: JSON.parse(JSON.stringify(DEFAULT_GAMEPAD_BINDINGS)),
+          controlTypes: { p1: "keyboard", p2: "keyboard" },
           touchLayout: JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT))
         };
         if (!value || typeof value !== "object") return cleaned;
+        if (["keyboard", "gamepad", "touch"].includes(value.controlTypes?.p1)) {
+          cleaned.controlTypes.p1 = value.controlTypes.p1;
+        }
+        if (["keyboard", "gamepad"].includes(value.controlTypes?.p2)) {
+          cleaned.controlTypes.p2 = value.controlTypes.p2;
+        }
         for (const playerKey of ["p1", "p2"]) {
           for (const action of KEY_ACTIONS) {
             const code = value.keyBindings?.[playerKey]?.[action.id];
@@ -1735,6 +1846,7 @@
         playerPresets[activePresetName] = {
           keyBindings: copyKeyBindings(),
           gamepadBindings: JSON.parse(JSON.stringify(gamepadBindings)),
+          controlTypes: { p1: control1Select.value, p2: control2Select.value },
           touchLayout: JSON.parse(JSON.stringify(touchLayout))
         };
         persistPlayerPresets();
@@ -1745,12 +1857,13 @@
         playerPresets[name] = {
           keyBindings: copyKeyBindings(),
           gamepadBindings: JSON.parse(JSON.stringify(gamepadBindings)),
+          controlTypes: { p1: control1Select.value, p2: control2Select.value },
           touchLayout: JSON.parse(JSON.stringify(touchLayout))
         };
         activePresetName = name;
         if (!persistPlayerPresets()) return;
         refreshPlayerPresetOptions(name);
-        playerPresetStatus.textContent = `「${name}」のキー、コントローラー、スマホ配置を保存しました。`;
+        playerPresetStatus.textContent = `「${name}」の操作方法、キー、コントローラー、スマホ配置を保存しました。`;
         keyConfigStatus.textContent = `「${name}」のキーとスマホ配置を保存しました。`;
         gamepadConfigStatus.textContent = `「${name}」のコントローラー設定を含むプリセットを保存しました。`;
         touchConfigStatus.textContent = `「${name}」のキーとスマホ配置を保存しました。`;
@@ -1763,6 +1876,9 @@
         keyBindings = clean.keyBindings;
         gamepadBindings = clean.gamepadBindings;
         touchLayout = clean.touchLayout;
+        control1Select.value = clean.controlTypes.p1;
+        control2Select.value = clean.controlTypes.p2;
+        updateModeOptions();
         activePresetName = name;
         playerNameInput.value = name;
         try { localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name); } catch {}
@@ -1774,7 +1890,7 @@
         keyConfigStatus.textContent = `「${name}」のキーとスマホ配置を読み込みました。`;
         gamepadConfigStatus.textContent = `「${name}」のコントローラー設定を読み込みました。`;
         touchConfigStatus.textContent = `「${name}」のキーとスマホ配置を読み込みました。`;
-        playerPresetStatus.textContent = `「${name}」のキー、コントローラー、スマホ配置を呼び出しました。`;
+        playerPresetStatus.textContent = `「${name}」の操作方法、キー、コントローラー、スマホ配置を呼び出しました。`;
         return true;
       }
 
@@ -2090,6 +2206,8 @@
       playerCountSelect.addEventListener("change", () => {
         control2Label.classList.toggle("hidden", playerCountSelect.value !== "2");
       });
+      control1Select.addEventListener("change", updateActivePlayerPreset);
+      control2Select.addEventListener("change", updateActivePlayerPreset);
 
       function endlessWaveInCycle(wave) {
         return ((wave - 1) % MAX_WAVE) + 1;
@@ -2235,12 +2353,13 @@
 
       function renderEnemyCodex() {
         enemyCodexList.innerHTML = Object.values(ENEMY_ARCHETYPES).map((enemy) => {
-          const iconClass = enemy.type === "boss" ? "enemy-codex-icon boss" : "enemy-codex-icon";
+          const iconClass = `enemy-codex-icon ${enemy.type}${enemy.type === "boss" ? " boss" : ""}`;
           return `<article class="enemy-codex-entry" style="--enemy-color: ${enemy.color}">
             <span class="${iconClass}" aria-hidden="true"></span>
             <div>
               <strong>${enemy.name}</strong>
               <p>HP: ${enemy.hpDescription} / 移動速度: ${enemy.speed}</p>
+              ${enemy.type === "shielder" ? `<p>シールド耐久: ${ENEMY_CONFIG.shield.durability}ダメージ</p>` : ""}
               <p>${enemy.behavior}</p>
             </div>
           </article>`;
@@ -3294,6 +3413,24 @@
         game.gamepads.delete(event.gamepad.index);
       });
 
+      const CONTACT_PARRY_DAMAGE = 2;
+      const CONTACT_PARRY_KNOCKBACK = 22;
+
+      function parryEnemyContact(player, enemy) {
+        if (!player || player.dead || player.parryTimer <= 0 && player.activeParryTimer <= 0) return false;
+        damageEnemy(enemy, CONTACT_PARRY_DAMAGE);
+        playSfx("parry", player.id);
+        burst(player.x, player.y, "#72e6d0", 8);
+        if (enemy.hp > 0) {
+          const direction = normalize(enemy.x - player.x, enemy.y - player.y);
+          moveEntity(enemy, direction.x * CONTACT_PARRY_KNOCKBACK, direction.y * CONTACT_PARRY_KNOCKBACK, enemy.radius);
+          enemy.pathTimer = 0;
+          enemy.pathGoalX = NaN;
+          enemy.stuckTimer = 0;
+        }
+        return true;
+      }
+
       function triggerParry(player) {
         if (!player || player.dead || player.parryLock > 0 || game.state !== "playing" || game.mode === "shield") return;
         player.parryTimer = 0.22;
@@ -3384,6 +3521,28 @@
       function blocked(x, y, radius) {
         if (x - radius < 34 || y - radius < 34 || x + radius > WORLD.width - 34 || y + radius > WORLD.height - 34) return true;
         return obstacles.some((rect) => circleRect(x, y, radius, rect));
+      }
+
+      function canMoveDirect(x1, y1, x2, y2, radius) {
+        if (blocked(x2, y2, radius)) return false;
+        const deltaX = x2 - x1;
+        const deltaY = y2 - y1;
+        const distance = Math.hypot(deltaX, deltaY);
+        if (distance < 1) return true;
+        const dirX = deltaX / distance;
+        const dirY = deltaY / distance;
+        const step = Math.max(4, Math.min(10, radius * 0.45));
+        for (const rect of obstacles) {
+          const broadHit = rayRectDistance(x1, y1, dirX, dirY, rect, radius + 1);
+          if (!broadHit || broadHit.entry > distance) continue;
+          const start = Math.max(0, broadHit.entry - 2);
+          const end = Math.min(distance, broadHit.exit + 2);
+          for (let along = start; along <= end; along += step) {
+            if (circleRect(x1 + dirX * along, y1 + dirY * along, radius, rect)) return false;
+          }
+          if (circleRect(x2, y2, radius, rect)) return false;
+        }
+        return true;
       }
 
       function moveEntity(entity, dx, dy, radius) {
@@ -3555,24 +3714,94 @@
         walkabilityCache.clear();
       }
 
+      function simplifyEnemyPath(path, startX, startY, radius) {
+        if (path.length < 2) return path;
+        const simplified = [];
+        let anchorX = startX;
+        let anchorY = startY;
+        let startIndex = 0;
+        while (startIndex < path.length) {
+          let farthest = startIndex;
+          for (let candidate = path.length - 1; candidate > startIndex; candidate--) {
+            if (canMoveDirect(anchorX, anchorY, path[candidate].x, path[candidate].y, radius)) {
+              farthest = candidate;
+              break;
+            }
+          }
+          const waypoint = path[farthest];
+          simplified.push(waypoint);
+          anchorX = waypoint.x;
+          anchorY = waypoint.y;
+          startIndex = farthest + 1;
+        }
+        return simplified;
+      }
+
+      function enemyPathCost(path, startX, startY, goal) {
+        let cost = 0;
+        let x = startX;
+        let y = startY;
+        for (const waypoint of path) {
+          cost += Math.hypot(waypoint.x - x, waypoint.y - y);
+          x = waypoint.x;
+          y = waypoint.y;
+        }
+        return cost + Math.hypot(goal.x - x, goal.y - y);
+      }
+
       function enemyWaypoint(enemy, goal, dt) {
-        enemy.pathTimer -= dt;
-        const goalCol = clamp(Math.floor(goal.x / NAV_CELL), 0, NAV_COLS - 1);
-        const goalRow = clamp(Math.floor(goal.y / NAV_CELL), 0, NAV_ROWS - 1);
-        const goalIndex = goalRow * NAV_COLS + goalCol;
-        if (enemy.pathTimer <= 0 || enemy.pathGoalIndex !== goalIndex) {
-          enemy.path = findPath(enemy.x, enemy.y, enemy.radius, goal);
+        if (enemy.recoveryTimer > 0) {
+          enemy.recoveryTimer = Math.max(0, enemy.recoveryTimer - dt);
+          if (enemy.recoveryTimer > 0 && enemy.recoveryGoal) goal = enemy.recoveryGoal;
+          else enemy.recoveryGoal = null;
+        }
+
+        if (canMoveDirect(enemy.x, enemy.y, goal.x, goal.y, enemy.radius)) {
+          enemy.path = [];
           enemy.pathIndex = 0;
-          enemy.pathGoalIndex = goalIndex;
-          enemy.pathTimer = 0.4;
+          enemy.pathGoalX = goal.x;
+          enemy.pathGoalY = goal.y;
+          return goal;
+        }
+
+        enemy.pathTimer -= dt;
+        while (enemy.pathIndex < enemy.path.length) {
+          const current = enemy.path[enemy.pathIndex];
+          if (Math.hypot(current.x - enemy.x, current.y - enemy.y) > NAV_CELL * 0.42) break;
+          enemy.pathIndex++;
+        }
+        const hasRoute = enemy.pathIndex < enemy.path.length;
+        const nextWaypoint = hasRoute ? enemy.path[enemy.pathIndex] : null;
+        const routeBlocked = !!nextWaypoint
+          && !canMoveDirect(enemy.x, enemy.y, nextWaypoint.x, nextWaypoint.y, enemy.radius);
+        const targetShifted = !Number.isFinite(enemy.pathGoalX) || !Number.isFinite(enemy.pathGoalY)
+          || Math.hypot(goal.x - enemy.pathGoalX, goal.y - enemy.pathGoalY) > NAV_CELL * 2.25;
+        const shouldRepath = routeBlocked || enemy.pathTimer <= 0 && (!hasRoute || targetShifted);
+
+        if (shouldRepath) {
+          const candidate = simplifyEnemyPath(
+            findPath(enemy.x, enemy.y, enemy.radius, goal), enemy.x, enemy.y, enemy.radius
+          );
+          const currentRoute = hasRoute ? enemy.path.slice(enemy.pathIndex) : [];
+          const currentCost = hasRoute ? enemyPathCost(currentRoute, enemy.x, enemy.y, goal) : Infinity;
+          const candidateCost = candidate.length ? enemyPathCost(candidate, enemy.x, enemy.y, goal) : Infinity;
+          const clearlyBetter = candidate.length > 0 && candidateCost + NAV_CELL * 1.5 < currentCost;
+          if (routeBlocked || !hasRoute || clearlyBetter) {
+            enemy.path = candidate;
+            enemy.pathIndex = 0;
+          }
+          enemy.pathGoalX = goal.x;
+          enemy.pathGoalY = goal.y;
+          enemy.pathGoalIndex = Math.floor(goal.y / NAV_CELL) * NAV_COLS + Math.floor(goal.x / NAV_CELL);
+          enemy.pathTimer = enemy.pathInterval || 0.8;
         }
 
         while (enemy.pathIndex < enemy.path.length) {
           const waypoint = enemy.path[enemy.pathIndex];
-          if (Math.hypot(waypoint.x - enemy.x, waypoint.y - enemy.y) > NAV_CELL * 0.4) return waypoint;
+          if (Math.hypot(waypoint.x - enemy.x, waypoint.y - enemy.y) > NAV_CELL * 0.42) return waypoint;
           enemy.pathIndex++;
         }
-        return Math.hypot(goal.x - enemy.x, goal.y - enemy.y) < NAV_CELL * 1.5 ? goal : null;
+        return canMoveDirect(enemy.x, enemy.y, goal.x, goal.y, enemy.radius) ? goal : null;
       }
 
       function nearestEnemy(x, y) {
@@ -3644,6 +3873,398 @@
         return best;
       }
 
+      function enemyTarget(enemy, dt) {
+        const livingTarget = game.players.find((player) => player.id === enemy.targetPlayerId && !player.dead);
+        const nearest = nearestPlayer(enemy.x, enemy.y);
+        if (!nearest) return null;
+        let livingPlayers = 0;
+        for (const player of game.players) if (!player.dead) livingPlayers++;
+        if (livingPlayers < 2) {
+          enemy.targetPlayerId = nearest.id;
+          enemy.targetLockTimer = 0.8;
+          return nearest;
+        }
+        if (!livingTarget) {
+          const wasAssigned = Number.isSafeInteger(enemy.targetPlayerId);
+          enemy.targetPlayerId = nearest.id;
+          enemy.targetLockTimer = 1.15 + Math.random() * 0.3;
+          if (wasAssigned) {
+            enemy.pathTimer = 0;
+            enemy.pathGoalX = NaN;
+          }
+          return nearest;
+        }
+        enemy.targetLockTimer = Math.max(0, enemy.targetLockTimer - dt);
+        if (enemy.targetLockTimer <= 0) {
+          if (nearest.id !== livingTarget.id) {
+            const currentDistance = Math.hypot(livingTarget.x - enemy.x, livingTarget.y - enemy.y);
+            const nearestDistance = Math.hypot(nearest.x - enemy.x, nearest.y - enemy.y);
+            const clearlyCloser = nearestDistance + 110 < currentDistance
+              && nearestDistance < currentDistance * 0.8;
+            if (clearlyCloser) {
+              enemy.targetPlayerId = nearest.id;
+              enemy.pathTimer = 0;
+              enemy.pathGoalX = NaN;
+            }
+          }
+          enemy.targetLockTimer = 0.9 + Math.random() * 0.35;
+        }
+        return game.players.find((player) => player.id === enemy.targetPlayerId && !player.dead) || nearest;
+      }
+
+      function bossMovementGoal(enemy, target, distance, dt) {
+        const variant = enemy.variant || "shotgun";
+        const direct = { x: target.x, y: target.y };
+        const away = normalize(enemy.x - target.x, enemy.y - target.y);
+        const radialGoal = (range, direction = away) => ({
+          x: clamp(target.x + direction.x * range, 55, WORLD.width - 55),
+          y: clamp(target.y + direction.y * range, 55, WORLD.height - 55)
+        });
+        const orbitGoal = (range, angle) => ({
+          x: clamp(target.x + Math.cos(angle) * range, 55, WORLD.width - 55),
+          y: clamp(target.y + Math.sin(angle) * range, 55, WORLD.height - 55)
+        });
+        const getOrbit = (key, holdDuration, speed) => {
+          enemy[key] = (enemy[key] || Math.random() * holdDuration) - dt;
+          if (!Number.isFinite(enemy.orbitAngle)) enemy.orbitAngle = Math.atan2(enemy.y - target.y, enemy.x - target.x);
+          if (!Number.isFinite(enemy.orbitDirection)) enemy.orbitDirection = Math.random() < 0.5 ? -1 : 1;
+          if (enemy[key] <= 0) {
+            enemy.orbitDirection *= -1;
+            enemy[key] = holdDuration;
+          }
+          enemy.orbitAngle += enemy.orbitDirection * speed * dt;
+          return orbitGoal(BOSS_MOVE.splitter.orbitDistance, enemy.orbitAngle);
+        };
+
+        if (variant === "shotgun") {
+          const settings = BOSS_MOVE.shotgun;
+          enemy.bossPauseTimer = Math.max(0, (enemy.bossPauseTimer || 0) - dt);
+          if (distance < settings.retreatDistance) {
+            return { goal: radialGoal(settings.retreatDistance, away), factor: -settings.retreatFactor };
+          }
+          return { goal: direct, factor: enemy.bossPauseTimer > 0 ? 0 : 1 };
+        }
+        if (variant === "splitter") {
+          const settings = BOSS_MOVE.splitter;
+          if (distance > settings.outerDistance) return { goal: direct, factor: 1 };
+          if (distance < settings.innerDistance) return { goal: radialGoal(settings.innerDistance), factor: -settings.retreatFactor };
+          const goal = getOrbit("orbitDirectionTimer", settings.directionHold, settings.orbitSpeed);
+          return { goal, factor: 1, fallback: direct };
+        }
+        if (variant === "beam") {
+          const attacking = enemy.beamFiring
+            || enemy.beamOverheat <= 0 && enemy.fireCooldown <= BOSS_MOVE.beam.windupStop;
+          enemy.beamMoveGoal = enemy.beamMoveGoal || radialGoal(BOSS_MOVE.beam.holdDistance);
+          if (!attacking && (enemy.beamMoveTimer || 0) <= 0) {
+            enemy.beamMoveGoal = radialGoal(BOSS_MOVE.beam.moveDistance + Math.random() * BOSS_MOVE.beam.moveDistanceRange);
+            enemy.beamMoveTimer = BOSS_MOVE.beam.moveEvery + Math.random() * BOSS_MOVE.beam.moveEveryRange;
+          }
+          enemy.beamMoveTimer = Math.max(0, (enemy.beamMoveTimer || 0) - dt);
+          return { goal: enemy.beamMoveGoal, factor: attacking ? 0 : 1, fallback: direct };
+        }
+        if (variant === "mirror") {
+          if (enemy.mirrorUpgrades?.beam > 0 && (enemy.beamFiring
+            || enemy.beamOverheat <= 0 && enemy.fireCooldown <= BOSS_MOVE.beam.windupStop)) {
+            return { goal: radialGoal(BOSS_MOVE.beam.holdDistance), factor: 0 };
+          }
+          const previous = enemy.mirrorFollowSample || { x: target.x, y: target.y };
+          const rawVX = (target.x - previous.x) / Math.max(dt, 0.001);
+          const rawVY = (target.y - previous.y) / Math.max(dt, 0.001);
+          enemy.mirrorFollowVX = (enemy.mirrorFollowVX || 0) * (1 - BOSS_MOVE.mirror.followSmoothing)
+            + rawVX * BOSS_MOVE.mirror.followSmoothing;
+          enemy.mirrorFollowVY = (enemy.mirrorFollowVY || 0) * (1 - BOSS_MOVE.mirror.followSmoothing)
+            + rawVY * BOSS_MOVE.mirror.followSmoothing;
+          enemy.mirrorFollowSample = { x: target.x, y: target.y };
+          enemy.mirrorRepositionTimer = (enemy.mirrorRepositionTimer ?? 0) - dt;
+          if (!Number.isFinite(enemy.mirrorMoveAngle)) {
+            enemy.mirrorMoveAngle = Math.atan2(enemy.y - target.y, enemy.x - target.x);
+          }
+          if (enemy.mirrorRepositionTimer <= 0) {
+            const followAngle = Math.hypot(enemy.mirrorFollowVX, enemy.mirrorFollowVY) > BOSS_MOVE.mirror.followSpeedThreshold
+              ? Math.atan2(enemy.mirrorFollowVY, enemy.mirrorFollowVX) + Math.PI
+              : enemy.mirrorMoveAngle + Math.PI * 0.5;
+            enemy.mirrorMoveAngle = followAngle + (enemy.mirrorMoveAngle > followAngle ? -1 : 1)
+              * (BOSS_MOVE.mirror.angleOffset + Math.random() * BOSS_MOVE.mirror.angleOffsetRange);
+            enemy.mirrorRepositionTimer = BOSS_MOVE.mirror.repositionEvery;
+          }
+          if (distance < BOSS_MOVE.mirror.retreatDistance) {
+            return { goal: radialGoal(BOSS_MOVE.mirror.retreatRange), factor: -BOSS_MOVE.mirror.retreatFactor };
+          }
+          return { goal: orbitGoal(BOSS_MOVE.mirror.orbitDistance, enemy.mirrorMoveAngle), factor: 1, fallback: direct };
+        }
+        if (variant === "armorSplitter") {
+          const armored = enemy.armorPulse > 0;
+          const range = armored ? BOSS_MOVE.armorSplitter.armoredDistance : BOSS_MOVE.armorSplitter.agileDistance;
+          if (distance < range - BOSS_MOVE.armorSplitter.innerMargin) {
+            return { goal: radialGoal(range), factor: -BOSS_MOVE.armorSplitter.retreatFactor };
+          }
+          return { goal: direct, factor: armored ? BOSS_MOVE.armorSplitter.armoredSpeed : BOSS_MOVE.armorSplitter.agileSpeed };
+        }
+        if (variant === "airstrikeArmor") {
+          const settings = BOSS_MOVE.airstrike;
+          enemy.airstrikeMoveTimer = (enemy.airstrikeMoveTimer ?? 0) - dt;
+          if (!Number.isFinite(enemy.airstrikeMoveAngle)) enemy.airstrikeMoveAngle = Math.atan2(enemy.y - target.y, enemy.x - target.x);
+          if (enemy.airstrikeMoveTimer <= 0) {
+            enemy.airstrikeMoveAngle += Math.PI
+              * (settings.directionStep + Math.random() * settings.directionStepRange);
+            enemy.airstrikeMoveAngle = Math.atan2(Math.sin(enemy.airstrikeMoveAngle), Math.cos(enemy.airstrikeMoveAngle));
+            enemy.airstrikeMoveTimer = settings.repositionEvery;
+          }
+          const safeGoal = {
+            x: clamp(target.x + Math.cos(enemy.airstrikeMoveAngle) * settings.keepDistance,
+              settings.edgeMargin, WORLD.width - settings.edgeMargin),
+            y: clamp(target.y + Math.sin(enemy.airstrikeMoveAngle) * settings.keepDistance,
+              settings.edgeMargin, WORLD.height - settings.edgeMargin)
+          };
+          const inAttack = enemy.airstrikes.some((strike) => !strike.detonated);
+          if (distance < settings.closeDistance) {
+            return { goal: radialGoal(settings.retreatRange), factor: -settings.retreatFactor };
+          }
+          return { goal: safeGoal, factor: inAttack ? 0 : 1, fallback: direct };
+        }
+        if (variant === "chaos") {
+          const settings = BOSS_MOVE.chaos;
+          if (enemy.chaosAttack === "beam" || enemy.chaosAttack === "mirrorBeam") {
+            enemy.chaosMovePattern = "hold";
+            enemy.chaosMoveTimer = Math.max(enemy.chaosMoveTimer || 0, 0.6);
+            return { goal: radialGoal(settings.holdDistance), factor: 0 };
+          }
+          enemy.chaosMoveTimer = (enemy.chaosMoveTimer ?? 0) - dt;
+          const attackChanged = enemy.chaosMoveLastAttack !== enemy.lastChaosAttack;
+          if (!enemy.chaosMovePattern || enemy.chaosMoveTimer <= 0 || attackChanged) {
+            const patterns = ["approach", "orbit", "retreat", "hold"];
+            const attackPattern = enemy.lastChaosAttack === "beam"
+              ? "hold" : enemy.lastChaosAttack === "mirror" || enemy.lastChaosAttack === "splitter" || enemy.lastChaosAttack === "splitShotgun"
+                ? "orbit" : enemy.lastChaosAttack === "airstrike" || enemy.lastChaosAttack === "airstrikeBarrage"
+                  ? "retreat" : null;
+            enemy.chaosMovePattern = attackPattern || (attackChanged
+              ? "approach" : patterns[Math.floor(Math.random() * patterns.length)]);
+            enemy.chaosMoveLastAttack = enemy.lastChaosAttack;
+            enemy.chaosMoveTimer = settings.patternMinDuration
+              + Math.random() * (settings.patternMaxDuration - settings.patternMinDuration);
+            enemy.chaosOrbitDirection = enemy.chaosOrbitDirection || (Math.random() < 0.5 ? -1 : 1);
+            enemy.chaosOrbitAngle = Number.isFinite(enemy.chaosOrbitAngle)
+              ? enemy.chaosOrbitAngle : Math.atan2(enemy.y - target.y, enemy.x - target.x);
+          }
+          if (enemy.chaosMovePattern === "orbit") {
+            enemy.chaosOrbitAngle += enemy.chaosOrbitDirection * settings.orbitSpeed * dt;
+            return { goal: orbitGoal(settings.orbitDistance, enemy.chaosOrbitAngle), factor: 1, fallback: direct };
+          }
+          if (enemy.chaosMovePattern === "retreat") {
+            return { goal: radialGoal(settings.retreatDistance),
+              factor: distance < settings.retreatDistance ? -settings.retreatFactor : settings.retreatRecoverySpeed };
+          }
+          if (enemy.chaosMovePattern === "hold") return { goal: radialGoal(settings.holdDistance), factor: 0 };
+          return { goal: direct, factor: 1 };
+        }
+        return { goal: direct, factor: 1 };
+      }
+
+      function updateEnemyMoveState(enemy, distance, clearShot, dt) {
+        let state = enemy.moveState || "approach";
+        if (enemy.type === "boss") {
+          if (state === "retreat") {
+            if (distance > 265) state = "approach";
+          } else if (distance < 188) state = "retreat";
+          else state = "approach";
+        } else if (["shooter", "tracker", "spreader", "shielder", "delayed", "comboShooter"].includes(enemy.type)) {
+          const retreatDistance = enemy.type === "tracker" ? 150
+            : enemy.type === "spreader" ? 220 : enemy.type === "shielder" ? 178
+              : enemy.type === "delayed" ? 170 : enemy.type === "comboShooter" ? 185 : 125;
+          if (state === "retreat") {
+            if (distance > retreatDistance + 60) state = "approach";
+          } else if (distance < retreatDistance - 12) state = "retreat";
+          else state = "approach";
+        } else {
+          state = "approach";
+        }
+
+        if (enemy.type !== "tracker") {
+          enemy.blockedShotTimer = clearShot ? 0 : Math.min(0.18, (enemy.blockedShotTimer || 0) + dt);
+          if (enemy.blockedShotTimer >= 0.12) state = "approach";
+        }
+        enemy.moveState = state;
+        return state;
+      }
+
+      function healerMovementGoal(enemy, playerTarget, dt) {
+        enemy.supportRefreshTimer = (enemy.supportRefreshTimer || 0) - dt;
+        if (enemy.supportRefreshTimer <= 0 || !enemy.supportTarget || enemy.supportTarget.hp <= 0
+          || enemy.supportTarget.type === "boss") {
+          let best = null;
+          let bestScore = Infinity;
+          for (const ally of game.enemies) {
+            if (ally === enemy || ally.hp <= 0 || ally.type === "boss" || ally.type === "target") continue;
+            const distance = Math.hypot(ally.x - enemy.x, ally.y - enemy.y);
+            const missingRatio = (ally.maxHp - ally.hp) / Math.max(1, ally.maxHp);
+            const score = distance / (0.35 + missingRatio);
+            if (score < bestScore) { best = ally; bestScore = score; }
+          }
+          enemy.supportTarget = best;
+          enemy.supportRefreshTimer = 0.55;
+        }
+        if (!enemy.supportTarget) {
+          const away = normalize(enemy.x - playerTarget.x, enemy.y - playerTarget.y);
+          return {
+            x: clamp(playerTarget.x + away.x * 390, 60, WORLD.width - 60),
+            y: clamp(playerTarget.y + away.y * 390, 60, WORLD.height - 60)
+          };
+        }
+        const ally = enemy.supportTarget;
+        const away = normalize(enemy.x - ally.x, enemy.y - ally.y);
+        const distance = Math.hypot(enemy.x - ally.x, enemy.y - ally.y);
+        if (distance <= ENEMY_CONFIG.healer.supportDistance) return { x: enemy.x, y: enemy.y };
+        return {
+          x: clamp(ally.x + away.x * ENEMY_CONFIG.healer.supportDistance, 55, WORLD.width - 55),
+          y: clamp(ally.y + away.y * ENEMY_CONFIG.healer.supportDistance, 55, WORLD.height - 55)
+        };
+      }
+
+      function updateEnemyHealing(dt) {
+        for (const enemy of game.enemies) {
+          enemy.healLockTimer = Math.max(0, (enemy.healLockTimer || 0) - dt);
+        }
+        for (const enemy of game.enemies) {
+          if (enemy.type !== "healer" || enemy.hp <= 0) continue;
+          enemy.healerTimer -= dt;
+          if (enemy.healerTimer > 0) continue;
+          enemy.healerTimer += ENEMY_CONFIG.healer.tick;
+          for (const ally of game.enemies) {
+            if (ally === enemy || ally.hp <= 0 || ally.type === "boss" || ally.type === "target"
+              || ally.hp >= ally.maxHp || ally.healLockTimer > 0) continue;
+            if (Math.hypot(ally.x - enemy.x, ally.y - enemy.y) > ENEMY_CONFIG.healer.range) continue;
+            const amount = ally.maxHp * ENEMY_CONFIG.healer.healPerSecond * ENEMY_CONFIG.healer.tick;
+            ally.hp = Math.min(ally.maxHp, ally.hp + amount);
+            ally.healLockTimer = Math.max(0, ENEMY_CONFIG.healer.tick - dt);
+          }
+        }
+      }
+
+      function updateChargerMovement(enemy, target, distance, dt) {
+        enemy.chargeCooldown = Math.max(0, enemy.chargeCooldown - dt);
+        if (enemy.chargeState === "windup") {
+          enemy.chargeTimer -= dt;
+          if (enemy.chargeTimer <= 0) {
+            enemy.chargeState = "dashing";
+            enemy.chargeTimer = ENEMY_CONFIG.charger.duration;
+          }
+          return true;
+        }
+        if (enemy.chargeState === "dashing") {
+          const moveX = enemy.chargeDirX * ENEMY_CONFIG.charger.speed * dt;
+          const moveY = enemy.chargeDirY * ENEMY_CONFIG.charger.speed * dt;
+          const beforeX = enemy.x;
+          const beforeY = enemy.y;
+          moveEntity(enemy, moveX, moveY, enemy.radius);
+          const moved = Math.hypot(enemy.x - beforeX, enemy.y - beforeY);
+          enemy.chargeTimer -= dt;
+          if (moved < Math.hypot(moveX, moveY) * 0.55 || enemy.chargeTimer <= 0) {
+            enemy.chargeState = "recovery";
+            enemy.chargeRecovery = ENEMY_CONFIG.charger.recovery;
+            enemy.chargeCooldown = ENEMY_CONFIG.charger.cooldown;
+          }
+          return true;
+        }
+        if (enemy.chargeState === "recovery") {
+          enemy.chargeRecovery -= dt;
+          if (enemy.chargeRecovery <= 0) enemy.chargeState = "approach";
+          return true;
+        }
+        if (enemy.chargeCooldown <= 0 && distance <= ENEMY_CONFIG.charger.triggerDistance) {
+          const direction = normalize(target.x - enemy.x, target.y - enemy.y);
+          enemy.chargeDirX = direction.x;
+          enemy.chargeDirY = direction.y;
+          enemy.chargeTimer = ENEMY_CONFIG.charger.windup;
+          enemy.chargeState = "windup";
+          return true;
+        }
+        return false;
+      }
+
+      function buildEnemySeparationBuckets() {
+        enemySeparationBuckets.clear();
+        for (const enemy of game.enemies) {
+          if (enemy.hp <= 0 || enemy.type === "target") continue;
+          const col = Math.floor(enemy.x / ENEMY_SEPARATION_CELL);
+          const row = Math.floor(enemy.y / ENEMY_SEPARATION_CELL);
+          const key = row * Math.ceil(WORLD.width / ENEMY_SEPARATION_CELL) + col;
+          if (!enemySeparationBuckets.has(key)) enemySeparationBuckets.set(key, []);
+          enemySeparationBuckets.get(key).push(enemy);
+        }
+      }
+
+      function enemySeparation(enemy) {
+        let separationX = 0;
+        let separationY = 0;
+        let nearby = 0;
+        const columns = Math.ceil(WORLD.width / ENEMY_SEPARATION_CELL);
+        const centerCol = Math.floor(enemy.x / ENEMY_SEPARATION_CELL);
+        const centerRow = Math.floor(enemy.y / ENEMY_SEPARATION_CELL);
+        for (let rowOffset = -1; rowOffset <= 1; rowOffset++) {
+          for (let colOffset = -1; colOffset <= 1; colOffset++) {
+            const key = (centerRow + rowOffset) * columns + centerCol + colOffset;
+            const candidates = enemySeparationBuckets.get(key);
+            if (!candidates) continue;
+            for (const other of candidates) {
+              if (other === enemy || other.hp <= 0) continue;
+              const deltaX = enemy.x - other.x;
+              const deltaY = enemy.y - other.y;
+              const minimum = enemy.radius + other.radius + 28;
+              const distanceSquared = deltaX * deltaX + deltaY * deltaY;
+              if (distanceSquared >= minimum * minimum) continue;
+              let directionX = deltaX;
+              let directionY = deltaY;
+              let distance = Math.sqrt(distanceSquared);
+              if (distance < 0.01) {
+                const index = Math.max(1, game.enemies.indexOf(enemy) + 1);
+                const angle = index * 2.399963;
+                directionX = Math.cos(angle);
+                directionY = Math.sin(angle);
+                distance = 1;
+              } else {
+                directionX /= distance;
+                directionY /= distance;
+              }
+              const weight = (minimum - distance) / minimum;
+              separationX += directionX * weight;
+              separationY += directionY * weight;
+              if (++nearby >= 5) return { x: separationX, y: separationY };
+            }
+          }
+        }
+        return { x: separationX, y: separationY };
+      }
+
+      function startEnemyRecovery(enemy, target) {
+        if (enemy.recoveryTimer > 0) return;
+        const away = normalize(enemy.x - target.x, enemy.y - target.y);
+        const baseAngle = away.x || away.y
+          ? Math.atan2(away.y, away.x)
+          : ((game.enemies.indexOf(enemy) + 1) * 2.399963);
+        const offsets = [Math.PI / 2, -Math.PI / 2, Math.PI, Math.PI / 4, -Math.PI / 4, 0];
+        for (const distance of [90, 135, 180]) {
+          for (const offset of offsets) {
+            const angle = baseAngle + offset;
+            const x = clamp(enemy.x + Math.cos(angle) * distance, 34 + enemy.radius, WORLD.width - 34 - enemy.radius);
+            const y = clamp(enemy.y + Math.sin(angle) * distance, 34 + enemy.radius, WORLD.height - 34 - enemy.radius);
+            if (blocked(x, y, enemy.radius)) continue;
+            enemy.recoveryGoal = { x, y };
+            enemy.recoveryTimer = 0.72;
+            enemy.path = [];
+            enemy.pathIndex = 0;
+            enemy.pathTimer = 0;
+            enemy.pathGoalX = NaN;
+            enemy.moveDirX = Math.cos(angle);
+            enemy.moveDirY = Math.sin(angle);
+            enemy.stuckTimer = 0;
+            return;
+          }
+        }
+        enemy.pathTimer = 0;
+        enemy.pathGoalX = NaN;
+        enemy.stuckTimer = 0;
+      }
+
       function findBossSpawn(radius, preferred) {
         const candidates = [preferred];
         for (let y = 100; y <= WORLD.height - 100; y += 100) {
@@ -3656,48 +4277,203 @@
         return spawn;
       }
 
+      function campaignCheckpointForWave(wave) {
+        const cycleWave = game.mode === "endless" ? endlessWaveInCycle(wave) : wave;
+        return clamp(Math.floor((cycleWave - 1) / 3) + 1, 1, ENEMY_CONFIG.encounters.length);
+      }
+
+      function campaignWaveProgress(wave) {
+        const cycleWave = game.mode === "endless" ? endlessWaveInCycle(wave) : wave;
+        return ((cycleWave - 1) % 3) / 2;
+      }
+
+      function chooseCampaignEnemyTypes(wave, amount) {
+        const encounter = ENEMY_CONFIG.encounters[campaignCheckpointForWave(wave) - 1];
+        const progress = campaignWaveProgress(wave);
+        const selected = [...encounter.established, ...encounter.newcomers].slice(0, amount);
+        const allTypes = [...encounter.established, ...encounter.newcomers];
+        const newcomerWeight = ENEMY_CONFIG.newcomerRateStart
+          + (ENEMY_CONFIG.newcomerRateEnd - ENEMY_CONFIG.newcomerRateStart) * progress;
+        const counts = new Map();
+        for (const type of selected) counts.set(type, (counts.get(type) || 0) + 1);
+        while (selected.length < amount) {
+          let candidates = Math.random() < newcomerWeight && encounter.newcomers.length
+            ? encounter.newcomers : encounter.established;
+          if (!candidates.length) candidates = allTypes;
+          const available = candidates.filter((type) => (counts.get(type) || 0) < (encounter.maxByType[type] || Infinity));
+          const fallback = allTypes.filter((type) => (counts.get(type) || 0) < (encounter.maxByType[type] || Infinity));
+          candidates = available.length ? available : fallback.length ? fallback : allTypes;
+          const type = candidates[Math.floor(Math.random() * candidates.length)];
+          selected.push(type);
+          counts.set(type, (counts.get(type) || 0) + 1);
+        }
+        return selected;
+      }
+
+      function chooseShieldSurvivalEnemyTypes(amount) {
+        const existing = ["runner", "shooter", "tracker", "reinforcedTracker"];
+        const firingSpecials = ["spreader", "shielder", "counter", "delayed", "comboShooter"];
+        const progress = clamp((game.wave - 1) / 20, 0, 1);
+        const specialWeight = 0.08 + progress * 0.26;
+        const selected = [];
+        const counts = new Map();
+        const caps = { shielder: 4, counter: 4, delayed: 5, comboShooter: 4, spreader: 4 };
+        for (let index = 0; index < amount; index++) {
+          const pool = Math.random() < specialWeight ? firingSpecials : existing;
+          const available = pool.filter((type) => (counts.get(type) || 0) < (caps[type] || Infinity));
+          const fallback = [...existing, ...firingSpecials].filter((type) =>
+            (counts.get(type) || 0) < (caps[type] || Infinity)
+          );
+          const candidates = available.length ? available : fallback;
+          const type = candidates[Math.floor(Math.random() * candidates.length)];
+          selected.push(type);
+          counts.set(type, (counts.get(type) || 0) + 1);
+        }
+        return selected;
+      }
+
+      function createWaveEnemy(type, x, y, checkpointTier, wave) {
+        const archetype = ENEMY_ARCHETYPES[type];
+        const runtimeType = type === "reinforcedTracker" ? "tracker" : type;
+        const isSplit = type === "splitter" || type === "enhancedSplitter";
+        let hp = archetype.hp;
+        let speed = archetype.speed;
+        let radius = archetype.radius;
+        let splitRemaining;
+        let splitRewardValue;
+        let splitGroupId;
+        if (isSplit) {
+          const largeChance = type === "enhancedSplitter"
+            ? ENEMY_CONFIG.split.enhancedLargeChance : ENEMY_CONFIG.split.largeChance;
+          const large = Math.random() < largeChance;
+          splitRemaining = large ? 2 : 1;
+          const base = ENEMY_CONFIG.split.stages.find((stage) => stage.remaining === (large ? 2 : 1));
+          const enhanced = type === "enhancedSplitter" ? 1.25 : 1;
+          hp = Math.round(base.hp * enhanced + checkpointTier * 0.25);
+          speed = base.speed * enhanced * (1 + checkpointTier * 0.025);
+          radius = base.radius + (type === "enhancedSplitter" ? 1 : 0);
+          splitRewardValue = ENEMY_REWARD[type];
+          splitGroupId = `${wave}-${Math.random().toString(36).slice(2)}`;
+        } else {
+          hp = (type === "runner" && wave >= 4 ? archetype.lateHp : archetype.hp) + checkpointTier * 0.5;
+          speed = archetype.speed * (1 + checkpointTier * 0.03);
+          radius = archetype.radius;
+        }
+        const fire = (archetype.fire || 0) / (1 + checkpointTier * 0.04);
+        const fireCooldown = type === "healer" ? 0
+          : type === "shielder" ? ENEMY_CONFIG.shield.attackInterval
+            : type === "spreader" ? ENEMY_CONFIG.spreader.interval
+              : type === "counter" ? ENEMY_CONFIG.counter.cooldown
+                : type === "delayed" ? ENEMY_CONFIG.delayed.interval
+                  : type === "comboShooter" ? ENEMY_CONFIG.combo.interval
+                    : type === "tracker" || type === "reinforcedTracker"
+                      ? 1.8 + Math.random() * 1.2 : fire > 0 ? 0.8 + Math.random() * 1.5 : 0;
+        return {
+          x, y, type: runtimeType, hp, maxHp: hp, speed, radius, color: archetype.color, fire,
+          reinforced: type === "reinforcedTracker",
+          ...(isSplit ? { splitRemaining, splitRewardValue, splitGroupId, splitDropEligible: true } : {}),
+          fireCooldown: fireCooldown / (1 + checkpointTier * 0.04),
+          touchCooldown: 0, phase: Math.random() * Math.PI * 2,
+          path: [], pathIndex: 0, pathTimer: Math.random() * 0.35,
+          pathInterval: 0.68 + Math.random() * 0.42, pathGoalIndex: -1,
+          pathGoalX: NaN, pathGoalY: NaN,
+          targetPlayerId: null, targetLockTimer: Math.random() * 0.35,
+          moveState: "approach", moveDirX: 0, moveDirY: 0,
+          blockedShotTimer: 0, stuckTimer: 0, recoveryTimer: 0, recoveryGoal: null,
+          shieldAngle: Math.random() * Math.PI * 2, shieldLockTimer: 0,
+          shieldHp: type === "shielder" ? ENEMY_CONFIG.shield.durability : 0,
+          counterDamage: 0, counterWindup: 0, counterCooldown: 0,
+          chargeState: "approach", chargeCooldown: 0, chargeTimer: 0, chargeRecovery: 0,
+          healerTimer: Math.random() * ENEMY_CONFIG.healer.tick, healLockTimer: 0,
+          comboLastPattern: null, comboCurrentPattern: null
+        };
+      }
+
+      function findSplitChildPosition(parent, radius, seed, spawned = []) {
+        const minimumDistance = parent.radius + radius + 8;
+        for (let ring = 0; ring < 7; ring++) {
+          const distance = minimumDistance + ring * 12;
+          for (let index = 0; index < 16; index++) {
+            const angle = index / 16 * Math.PI * 2 + seed * Math.PI / 8;
+            const x = parent.x + Math.cos(angle) * distance;
+            const y = parent.y + Math.sin(angle) * distance;
+            if (blocked(x, y, radius)) continue;
+            const overlapsEnemy = game.enemies.some((enemy) => enemy !== parent && enemy.hp > 0
+              && Math.hypot(enemy.x - x, enemy.y - y) < enemy.radius + radius + 4);
+            const overlapsChild = spawned.some((enemy) =>
+              Math.hypot(enemy.x - x, enemy.y - y) < enemy.radius + radius + 4
+            );
+            if (!overlapsEnemy && !overlapsChild) return { x, y };
+          }
+        }
+        return null;
+      }
+
+      function spawnSplitterChildren(parent) {
+        const aliveSplitters = game.enemies.filter((enemy) => enemy.hp > 0
+          && (enemy.type === "splitter" || enemy.type === "enhancedSplitter")).length;
+        if (aliveSplitters >= ENEMY_CONFIG.split.maxAlive || parent.splitRemaining <= 0) return 0;
+        const childRemaining = parent.splitRemaining - 1;
+        const childStats = ENEMY_CONFIG.split.stages.find((stage) => stage.remaining === childRemaining);
+        const children = [];
+        const childLimit = Math.min(2, ENEMY_CONFIG.split.maxAlive - aliveSplitters);
+        for (let index = 0; index < childLimit; index++) {
+          const position = findSplitChildPosition(parent, childStats.radius, index, children);
+          if (!position) break;
+          const enhanced = parent.type === "enhancedSplitter";
+          const hp = Math.max(1, Math.round(childStats.hp * (enhanced ? 1.25 : 1)));
+          children.push({
+            ...parent, ...position,
+            hp, maxHp: hp,
+            speed: childStats.speed * (enhanced ? 1.25 : 1),
+            radius: childStats.radius + (enhanced ? 1 : 0),
+            splitRemaining: childRemaining,
+            splitRewardValue: parent.splitRewardValue * ENEMY_CONFIG.split.childRewardRatio,
+            splitDropEligible: index === 0 && parent.splitDropEligible,
+            fireCooldown: 0, touchCooldown: 0,
+            path: [], pathIndex: 0, pathTimer: Math.random() * 0.25,
+            pathInterval: 0.68 + Math.random() * 0.42,
+            targetPlayerId: null, targetLockTimer: Math.random() * 0.3,
+            moveState: "approach", moveDirX: 0, moveDirY: 0, stuckTimer: 0,
+            recoveryTimer: 0, recoveryGoal: null
+          });
+        }
+        if (children.length === 1) children[0].splitRewardValue = parent.splitRewardValue;
+        game.enemies.push(...children);
+        return children.length;
+      }
+
+      function waveEnemyCount(mode, wave, waveInCycle, playerCount) {
+        let amount = 5 + waveInCycle * 2;
+        const firstDifficultyCycle = mode === "campaign"
+          || mode === "endless" && endlessLoopForWave(wave) === 1;
+        if (firstDifficultyCycle) {
+          if (playerCount === 1) amount = Math.floor(amount * 0.7);
+          if (waveInCycle % 3 === 0) amount = Math.floor(amount * 0.75);
+        }
+        return Math.max(1, amount);
+      }
+
       function spawnWave() {
         game.wave++;
         setMapForWave(game.wave);
         playSfx(game.wave % 3 === 0 ? "boss" : "wave");
         const waveInCycle = game.mode === "endless" ? endlessWaveInCycle(game.wave) : game.wave;
         const checkpointTier = Math.floor(Math.max(0, game.wave - 1) / 3);
-        const amount = 5 + waveInCycle * 2;
+        const amount = waveEnemyCount(game.mode, game.wave, waveInCycle, game.players.length);
+        const selectedTypes = game.mode === "shield"
+          ? chooseShieldSurvivalEnemyTypes(amount) : chooseCampaignEnemyTypes(game.wave, amount);
         for (let i = 0; i < amount; i++) {
+          const type = selectedTypes[i];
+          const spawnRadius = ENEMY_ARCHETYPES[type].radius;
           const edge = Math.floor(Math.random() * 4);
           let x, y;
           if (edge === 0) { x = 70 + Math.random() * 1460; y = 70; }
           else if (edge === 1) { x = 70 + Math.random() * 1460; y = 930; }
           else if (edge === 2) { x = 70; y = 70 + Math.random() * 860; }
           else { x = 1530; y = 70 + Math.random() * 860; }
-          if (blocked(x, y, 20)) { x = 800 + Math.random() * 100 - 50; y = edge < 2 ? 80 : 920; }
-          let type = i < 2 ? "shooter" : "runner";
-          let reinforcedTracker = false;
-          const roll = Math.random();
-          if (i === 2 && waveInCycle >= 2) type = "tracker";
-          else if (i >= 2 && waveInCycle >= 2 && roll < 0.35) type = "shooter";
-          if (type !== "tracker" && i >= 2 && waveInCycle >= 3 && roll > 0.78) {
-            type = "tracker";
-            reinforcedTracker = true;
-          }
-          const archetype = type === "tracker"
-            ? ENEMY_ARCHETYPES[reinforcedTracker ? "reinforcedTracker" : "tracker"]
-            : ENEMY_ARCHETYPES[type];
-          const stats = {
-            hp: (type === "runner" && waveInCycle >= 4 ? archetype.lateHp : archetype.hp)
-              + checkpointTier * 0.5,
-            speed: archetype.speed * (1 + checkpointTier * 0.03),
-            radius: archetype.radius,
-            color: archetype.color,
-            fire: archetype.fire / (1 + checkpointTier * 0.04)
-          };
-          game.enemies.push({
-            x, y, type, ...stats, maxHp: stats.hp, reinforced: reinforcedTracker,
-            fireCooldown: (type === "tracker" ? 1.8 + Math.random() * 1.2 : 0.8 + Math.random() * 1.5)
-              / (1 + checkpointTier * 0.04),
-            touchCooldown: 0, phase: Math.random() * Math.PI * 2,
-            path: [], pathIndex: 0, pathTimer: 0, pathGoalIndex: -1
-          });
+          if (blocked(x, y, spawnRadius)) { x = 800 + Math.random() * 100 - 50; y = edge < 2 ? 80 : 920; }
+          game.enemies.push(createWaveEnemy(type, x, y, checkpointTier, waveInCycle));
         }
         if (waveInCycle % 3 === 0) {
           const bossArchetype = waveInCycle === 21 ? "chaosBoss"
@@ -3746,7 +4522,12 @@
             chaosAttack: null, lastChaosAttack: null,
             chaosAttackCooldown: archetype.variant === "chaos" ? 1.4 : 0,
             touchCooldown: 0, phase: 0,
-            path: [], pathIndex: 0, pathTimer: 0, pathGoalIndex: -1
+            path: [], pathIndex: 0, pathTimer: Math.random() * 0.35,
+            pathInterval: 0.68 + Math.random() * 0.42, pathGoalIndex: -1,
+            pathGoalX: NaN, pathGoalY: NaN,
+            targetPlayerId: null, targetLockTimer: Math.random() * 0.35,
+            moveState: "approach", moveDirX: 0, moveDirY: 0,
+            blockedShotTimer: 0, stuckTimer: 0, recoveryTimer: 0, recoveryGoal: null
           };
           game.enemies.push(boss);
         }
@@ -3769,6 +4550,9 @@
         });
         player.facing = baseAngle;
         const speed = 500;
+        const shotId = nextPlayerShotId;
+        nextPlayerShotId = nextPlayerShotId >= Number.MAX_SAFE_INTEGER ? 1 : nextPlayerShotId + 1;
+        const shotDamageState = { shotId, targetHits: new Map() };
         for (let i = 0; i < pelletCount; i++) {
           const offset = (i - (pelletCount - 1) / 2) * pelletSpacing;
           const angle = baseAngle + offset;
@@ -3777,6 +4561,7 @@
             vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
             speed, turnRate: homingLevel * 0.8,
             radius: 4, owner: "player", ownerPlayerId: player.id, damage,
+            shotId, shotDamageState,
             life: game.mode === "duel" ? 3 : homingLevel > 0 ? 1.6 + homingLevel * 0.12 : 1.4,
             homingTarget: pelletHomingTargets[i] || homingTarget,
             piercesRemaining: player.upgrades.piercing,
@@ -3786,6 +4571,18 @@
           });
         }
         player.fireCooldown = Math.max(0.07, 0.28 * Math.pow(0.85, player.upgrades.fireRate));
+      }
+
+      function playerShotDamage(bullet, enemy) {
+        if (bullet.owner !== "player" || !bullet.shotDamageState
+          || bullet.shotId !== bullet.shotDamageState.shotId) return bullet.damage;
+        const state = bullet.shotDamageState;
+        const hitCount = state.targetHits.get(enemy) || 0;
+        state.targetHits.set(enemy, hitCount + 1);
+        const multiplier = PLAYER_SHOT_HIT_DAMAGE_MULTIPLIERS[
+          Math.min(hitCount, PLAYER_SHOT_HIT_DAMAGE_MULTIPLIERS.length - 1)
+        ];
+        return bullet.damage * multiplier;
       }
 
       function fireBeam(player, target) {
@@ -3968,34 +4765,87 @@
         burst(bullet.x, bullet.y, "#e6a2ff", 12);
       }
 
-      function damageEnemy(enemy, damage) {
+      function formatDamageAmount(amount) {
+        return Number.isInteger(amount) ? String(amount) : amount.toFixed(2).replace(/\.?0+$/, "");
+      }
+
+      function recordDamageNumber(enemy, damage, shotId = null) {
+        if (!(damage > 0)) return;
+        const recent = game.damageNumbers.find((entry) => entry.target === enemy
+          && (shotId === null
+            ? entry.shotId === null && entry.maxLife - entry.life <= 0.12
+            : entry.shotId === shotId));
+        if (recent) {
+          recent.totalDamage += damage;
+          recent.text = `-${formatDamageAmount(recent.totalDamage)}`;
+          recent.x = enemy.x;
+          recent.y = enemy.y - enemy.radius - 8;
+          return;
+        }
+        game.damageNumbers.push({
+          target: enemy,
+          shotId,
+          totalDamage: damage,
+          x: enemy.x + (Math.random() - 0.5) * 12,
+          y: enemy.y - enemy.radius - 8,
+          text: `-${formatDamageAmount(damage)}`,
+          life: 0.85,
+          maxLife: 0.85
+        });
+      }
+
+      function damageEnemy(enemy, damage, shotId = null) {
         if (enemy.hp <= 0) return;
         if (enemy.type === "target") {
           playSfx(enemy.hp <= damage ? "kill" : "hit");
           const dealt = Number.isFinite(enemy.hp) ? Math.min(damage, enemy.hp) : damage;
-          const damageText = Number.isInteger(dealt) ? String(dealt) : dealt.toFixed(1);
           enemy.hp = Number.isFinite(enemy.hp) ? Math.max(0, enemy.hp - damage) : enemy.hp;
-          game.damageNumbers.push({
-            x: enemy.x, y: enemy.y - enemy.radius - 8,
-            text: `-${damageText}`, life: 0.85, maxLife: 0.85
-          });
+          recordDamageNumber(enemy, dealt, shotId);
           if (enemy.hp <= 0) {
             enemy.respawnTimer = 0.8;
             burst(enemy.x, enemy.y, enemy.color, 9);
           }
           return;
         }
+        const actualDamage = Math.min(enemy.hp, damage);
         enemy.hp -= damage;
+        recordDamageNumber(enemy, actualDamage, shotId);
         if (enemy.hp > 0) {
+          if (enemy.type === "counter" && enemy.counterWindup <= 0) {
+            enemy.counterDamage += actualDamage;
+            if (enemy.counterCooldown <= 0
+              && enemy.counterDamage >= enemy.maxHp * ENEMY_CONFIG.counter.damageFraction) {
+              enemy.counterDamage = 0;
+              enemy.counterWindup = ENEMY_CONFIG.counter.windup;
+            }
+          }
           playSfx("hit");
           return;
         }
         playSfx(enemy.type === "boss" ? "bossKill" : "kill");
-        game.score += enemy.type === "boss" ? 500 : enemy.reinforced ? 100 : enemy.type === "tracker" ? 80 : enemy.type === "shooter" ? 65 : 40;
+        const childrenSpawned = enemy.splitRemaining > 0 ? spawnSplitterChildren(enemy) : 0;
+        const rewardType = enemy.reinforced && enemy.type === "tracker" ? "reinforcedTracker" : enemy.type;
+        const baseReward = enemy.type === "boss" ? 500
+          : ENEMY_REWARD[rewardType] ?? (enemy.reinforced ? 100 : enemy.type === "tracker" ? 80 : enemy.type === "shooter" ? 65 : 40);
+        if (childrenSpawned === 0) {
+          game.score += enemy.splitRewardValue ?? baseReward;
+        }
         burst(enemy.x, enemy.y, enemy.color, 9);
-        if (Math.random() < 0.08 && game.players.some((p) => !p.dead && p.hp < p.maxHp)) {
+        const dropEligible = childrenSpawned === 0
+          && (enemy.splitRemaining === undefined || enemy.splitDropEligible);
+        if (dropEligible && Math.random() < 0.08 && game.players.some((p) => !p.dead && p.hp < p.maxHp)) {
           game.particles.push({ x: enemy.x, y: enemy.y, life: 10, maxLife: 10, pickup: true });
         }
+      }
+
+      function enemyShieldBlocks(enemy, bullet) {
+        if (enemy.shieldHp <= 0) return false;
+        const speed = Math.hypot(bullet.vx, bullet.vy) || 1;
+        const incomingX = -bullet.vx / speed;
+        const incomingY = -bullet.vy / speed;
+        const facingX = Math.cos(enemy.shieldAngle);
+        const facingY = Math.sin(enemy.shieldAngle);
+        return incomingX * facingX + incomingY * facingY >= Math.cos(ENEMY_CONFIG.shield.arc / 2);
       }
 
       function fireEnemy(enemy, target) {
@@ -4017,6 +4867,76 @@
           vx: dir.x * 230, vy: dir.y * 230, speed: 230, turnRate: 2.35,
           radius: 7, owner: "enemy", damage: 1, life: 6,
           source: enemy, homingTarget: target, color: "#c19aff"
+        });
+      }
+
+      function fireSpreaderEnemy(enemy, target, pellets = ENEMY_CONFIG.spreader.pellets, spread = ENEMY_CONFIG.spreader.spreadAngle) {
+        playSfx("enemyShot");
+        const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        const speed = ENEMY_CONFIG.spreader.speed;
+        for (let index = 0; index < pellets; index++) {
+          const offset = pellets <= 1 ? 0 : (index / (pellets - 1) - 0.5) * spread;
+          const angle = baseAngle + offset;
+          game.bullets.push({
+            x: enemy.x + Math.cos(angle) * (enemy.radius + 3),
+            y: enemy.y + Math.sin(angle) * (enemy.radius + 3),
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            radius: 5, owner: "enemy", damage: 1, life: 3,
+            source: enemy, color: "#ffd36e"
+          });
+        }
+      }
+
+      function fireCounterBurst(enemy) {
+        playSfx("enemyShot");
+        for (let index = 0; index < ENEMY_CONFIG.counter.pellets; index++) {
+          const angle = index / ENEMY_CONFIG.counter.pellets * Math.PI * 2;
+          game.bullets.push({
+            x: enemy.x + Math.cos(angle) * (enemy.radius + 3),
+            y: enemy.y + Math.sin(angle) * (enemy.radius + 3),
+            vx: Math.cos(angle) * ENEMY_CONFIG.counter.speed,
+            vy: Math.sin(angle) * ENEMY_CONFIG.counter.speed,
+            radius: 5, owner: "enemy", damage: 1, life: 2.3,
+            source: enemy, color: "#ff5fbd", parryable: true
+          });
+        }
+      }
+
+      function fireDelayedEnemy(enemy, target) {
+        playSfx("enemyShot");
+        const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        game.bullets.push({
+          x: enemy.x + Math.cos(angle) * (enemy.radius + 4),
+          y: enemy.y + Math.sin(angle) * (enemy.radius + 4),
+          vx: Math.cos(angle) * ENEMY_CONFIG.delayed.speed,
+          vy: Math.sin(angle) * ENEMY_CONFIG.delayed.speed,
+          radius: 7, owner: "enemy", damage: 1, life: 4,
+          source: enemy, color: "#91a7ff", launchDelay: ENEMY_CONFIG.delayed.stationaryTime,
+          parryable: true
+        });
+      }
+
+      function fireComboEnemy(enemy, target) {
+        const patterns = ["normal", "spread", "homing"].filter((pattern) => pattern !== enemy.comboLastPattern);
+        const pattern = patterns[Math.floor(Math.random() * patterns.length)];
+        enemy.comboLastPattern = pattern;
+        enemy.comboCurrentPattern = pattern;
+        enemy.color = pattern === "normal" ? "#f28cff" : pattern === "spread" ? "#ffc857" : "#91a7ff";
+        if (pattern === "spread") {
+          fireSpreaderEnemy(enemy, target, ENEMY_CONFIG.combo.spreadPellets, ENEMY_CONFIG.combo.spreadAngle);
+          return;
+        }
+        playSfx("enemyShot");
+        const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        const speed = ENEMY_CONFIG.combo.speed;
+        game.bullets.push({
+          x: enemy.x + Math.cos(angle) * (enemy.radius + 3),
+          y: enemy.y + Math.sin(angle) * (enemy.radius + 3),
+          vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          speed, turnRate: pattern === "homing" ? 2.1 : 0,
+          radius: 6, owner: "enemy", damage: 1, life: 4,
+          source: enemy, homingTarget: pattern === "homing" ? target : null,
+          color: pattern === "homing" ? "#91a7ff" : "#f28cff", parryable: true
         });
       }
 
@@ -4540,6 +5460,8 @@
       }
 
       function reflectMirrorBullet(bullet, boss) {
+        delete bullet.shotId;
+        delete bullet.shotDamageState;
         const target = nearestPlayer(boss.x, boss.y);
         const dir = target
           ? normalize(target.x - boss.x, target.y - boss.y)
@@ -4561,6 +5483,8 @@
       }
 
       function reflectBullet(bullet, player) {
+        delete bullet.shotId;
+        delete bullet.shotDamageState;
         playSfx("parry", player.id);
         const returnTarget = game.mode === "duel"
           ? game.players.find((candidate) => candidate.id !== player.id && !candidate.dead)
@@ -5026,6 +5950,8 @@
       }
 
       function updateEnemies(dt) {
+        buildEnemySeparationBuckets();
+        updateEnemyHealing(dt);
         for (const enemy of game.enemies) {
           if (enemy.type === "target") {
             if (enemy.hp <= 0) {
@@ -5048,8 +5974,29 @@
           } else if (enemy.variant === "airstrikeArmor") {
             enemy.armorPulse = Math.max(0, enemy.armorPulse - dt);
           }
-          const target = nearestPlayer(enemy.x, enemy.y);
+          const target = enemyTarget(enemy, dt);
           if (!target) continue;
+          if (enemy.type === "shielder") {
+            enemy.shieldLockTimer = Math.max(0, enemy.shieldLockTimer - dt);
+            if (enemy.shieldLockTimer <= 0) {
+              enemy.shieldAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+            }
+          }
+          if (enemy.type === "counter") {
+            enemy.counterCooldown = Math.max(0, enemy.counterCooldown - dt);
+            if (enemy.counterCooldown <= 0 && enemy.counterWindup <= 0
+              && enemy.counterDamage >= enemy.maxHp * ENEMY_CONFIG.counter.damageFraction) {
+              enemy.counterDamage = 0;
+              enemy.counterWindup = ENEMY_CONFIG.counter.windup;
+            }
+            if (enemy.counterWindup > 0) {
+              enemy.counterWindup = Math.max(0, enemy.counterWindup - dt);
+              if (enemy.counterWindup <= 0 && enemy.hp > 0) {
+                fireCounterBurst(enemy);
+                enemy.counterCooldown = ENEMY_CONFIG.counter.cooldown;
+              }
+            }
+          }
           if (game.mode === "shield" && enemy.type === "runner" && enemy.fireCooldown <= 0) {
             fireEnemy(enemy, target);
             enemy.fireCooldown = 2.6 + Math.random() * 0.8;
@@ -5060,10 +6007,8 @@
           const dx = target.x - enemy.x;
           const dy = target.y - enemy.y;
           const distance = Math.hypot(dx, dy) || 1;
-          let moveFactor = 1;
+          let bossDidAttack = false;
           if (enemy.type === "boss") {
-            if (distance < 220) moveFactor = -0.6;
-            else if (distance < 340) moveFactor = 0;
             if (enemy.variant === "beam") {
               updateBeamBoss(enemy, target, dt);
               if (enemy.hp <= 0) continue;
@@ -5077,49 +6022,113 @@
               if (enemy.variant === "splitter") {
                 fireBossSplitShot(enemy, target);
                 enemy.fireCooldown = enemy.fire * (0.9 + Math.random() * 0.2);
+                bossDidAttack = true;
               } else if (enemy.variant === "armorSplitter") {
                 fireBossShotgunSplit(enemy, target);
                 enemy.fireCooldown = enemy.fire * (0.9 + Math.random() * 0.2);
+                bossDidAttack = true;
               } else if (enemy.variant === "airstrikeArmor") {
                 fireAirstrikeBossShotgun(enemy, target);
                 enemy.fireCooldown = enemy.fire * (0.9 + Math.random() * 0.2);
+                bossDidAttack = true;
               } else if (enemy.variant === "mirror") {
                 fireMirrorBoss(enemy, target);
                 enemy.fireCooldown = Math.max(0.22, enemy.fire * Math.pow(0.9, enemy.mirrorUpgrades.fireRate));
+                bossDidAttack = true;
               } else {
                 fireBossShotgun(enemy, target);
                 enemy.fireCooldown = enemy.fire * (0.9 + Math.random() * 0.2);
+                bossDidAttack = true;
               }
             }
           } else if (enemy.type === "shooter" || enemy.type === "tracker") {
-            if (distance < 150) moveFactor = -0.75;
-            else if (distance < (enemy.type === "tracker" ? 290 : 250)) moveFactor = 0;
             const fireRange = enemy.type === "tracker" ? 650 : 520;
             if (enemy.fireCooldown <= 0 && distance < fireRange) {
               if (enemy.type === "tracker") fireTrackingEnemy(enemy, target);
               else fireEnemy(enemy, target);
               enemy.fireCooldown = enemy.fire * (0.85 + Math.random() * 0.35);
             }
+          } else if (["spreader", "shielder", "delayed", "comboShooter"].includes(enemy.type)) {
+            const fireRange = enemy.type === "spreader" ? 690 : enemy.type === "shielder" ? 610 : 650;
+            if (enemy.fireCooldown <= 0 && distance < fireRange) {
+              if (enemy.type === "spreader") {
+                fireSpreaderEnemy(enemy, target);
+                enemy.fireCooldown = ENEMY_CONFIG.spreader.interval;
+              } else if (enemy.type === "shielder") {
+                fireEnemy(enemy, target);
+                enemy.shieldAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+                enemy.shieldLockTimer = ENEMY_CONFIG.shield.lockTime;
+                enemy.fireCooldown = ENEMY_CONFIG.shield.attackInterval;
+              } else if (enemy.type === "delayed") {
+                fireDelayedEnemy(enemy, target);
+                enemy.fireCooldown = ENEMY_CONFIG.delayed.interval;
+              } else {
+                fireComboEnemy(enemy, target);
+                enemy.fireCooldown = ENEMY_CONFIG.combo.interval;
+              }
+            }
           }
-          if (enemy.type !== "tracker" && !hasClearShot(enemy, target)) moveFactor = 1;
+          if (bossDidAttack && (enemy.variant || "shotgun") === "shotgun") {
+            enemy.bossPauseTimer = BOSS_MOVE.shotgun.pauseAfterShot;
+          }
+          const clearShot = enemy.type === "tracker" || hasClearShot(enemy, target);
+          const bossMovement = enemy.type === "boss"
+            ? bossMovementGoal(enemy, target, distance, dt) : null;
+          const moveState = enemy.type === "boss" ? "approach" : updateEnemyMoveState(enemy, distance, clearShot, dt);
+          const chargerHandled = enemy.type === "charger" && updateChargerMovement(enemy, target, distance, dt);
+          const moveFactor = chargerHandled || enemy.counterWindup > 0 ? 0
+            : bossMovement ? bossMovement.factor : moveState === "retreat" ? -0.75 : 1;
           if (moveFactor !== 0) {
-            let goal = target;
+            let goal = bossMovement ? bossMovement.goal
+              : enemy.type === "healer" ? healerMovementGoal(enemy, target, dt) : target;
             if (moveFactor < 0) {
-              const away = normalize(enemy.x - target.x, enemy.y - target.y);
-              goal = {
-                x: clamp(enemy.x + away.x * 240, 50, WORLD.width - 50),
-                y: clamp(enemy.y + away.y * 240, 50, WORLD.height - 50)
-              };
+              if (!bossMovement) {
+                const away = normalize(enemy.x - target.x, enemy.y - target.y);
+                goal = {
+                  x: clamp(enemy.x + away.x * 240, 50, WORLD.width - 50),
+                  y: clamp(enemy.y + away.y * 240, 50, WORLD.height - 50)
+                };
+              }
             }
-            const waypoint = enemyWaypoint(enemy, goal, dt);
+            let waypoint = enemyWaypoint(enemy, goal, dt);
+            if (!waypoint && bossMovement?.fallback) waypoint = enemyWaypoint(enemy, bossMovement.fallback, dt);
             if (waypoint) {
-              const direction = normalize(waypoint.x - enemy.x, waypoint.y - enemy.y);
+              const desired = normalize(waypoint.x - enemy.x, waypoint.y - enemy.y);
+              const separation = enemySeparation(enemy);
+              const direction = normalize(desired.x + separation.x * 1.15, desired.y + separation.y * 1.15);
               const speed = enemy.speed * Math.abs(moveFactor);
-              moveEntity(enemy, direction.x * speed * dt, direction.y * speed * dt, enemy.radius);
+              const blend = 1 - Math.exp(-dt * 10);
+              const smoothed = normalize(
+                enemy.moveDirX * (1 - blend) + direction.x * blend,
+                enemy.moveDirY * (1 - blend) + direction.y * blend
+              );
+              const smoothDx = smoothed.x * speed * dt;
+              const smoothDy = smoothed.y * speed * dt;
+              const directDx = direction.x * speed * dt;
+              const directDy = direction.y * speed * dt;
+              const smoothingBlocked = blocked(enemy.x + smoothDx, enemy.y + smoothDy, enemy.radius);
+              const desiredBlocked = blocked(enemy.x + directDx, enemy.y + directDy, enemy.radius);
+              const finalDirection = smoothingBlocked && !desiredBlocked ? direction : smoothed;
+              const beforeX = enemy.x;
+              const beforeY = enemy.y;
+              moveEntity(enemy, finalDirection.x * speed * dt, finalDirection.y * speed * dt, enemy.radius);
+              enemy.moveDirX = finalDirection.x;
+              enemy.moveDirY = finalDirection.y;
+              const moved = Math.hypot(enemy.x - beforeX, enemy.y - beforeY);
+              enemy.stuckTimer = moved < speed * dt * 0.18
+                ? enemy.stuckTimer + dt : Math.max(0, enemy.stuckTimer - dt * 2);
+              if (enemy.stuckTimer >= 1.05) startEnemyRecovery(enemy, target);
+            } else {
+              enemy.stuckTimer += dt;
+              if (enemy.stuckTimer >= 1.05) startEnemyRecovery(enemy, target);
             }
+          } else {
+            enemy.stuckTimer = 0;
+            enemy.moveDirX *= 0.5;
+            enemy.moveDirY *= 0.5;
           }
           if (distance < enemy.radius + target.radius + 2 && enemy.touchCooldown <= 0) {
-            hurtPlayer(target);
+            if (!parryEnemyContact(target, enemy)) hurtPlayer(target);
             enemy.touchCooldown = 0.85;
           }
         }
@@ -5217,6 +6226,13 @@
           const previousY = bullet.y;
           bullet.life -= dt;
           if (bullet.life <= 0) continue;
+          if (bullet.launchDelay > 0) {
+            bullet.launchDelay = Math.max(0, bullet.launchDelay - dt);
+            if (bullet.launchDelay > 0) {
+              game.bullets.push(bullet);
+              continue;
+            }
+          }
           if (bullet.owner === "player" && bullet.homingTarget && !bullet.returnTarget) {
             if (bullet.homingTarget.hp <= 0) {
               bullet.homingTarget = game.mode === "duel"
@@ -5316,7 +6332,19 @@
                   bullet.life = 0;
                   break;
                 }
-                damageEnemy(enemy, bullet.damage);
+              if (enemy.type === "shielder" && enemyShieldBlocks(enemy, bullet)) {
+                enemy.shieldHp = Math.max(0, enemy.shieldHp - Math.max(0, bullet.damage || 0));
+                if (enemy.shieldHp <= 0) {
+                  burst(bullet.x, bullet.y, "#fff0a3", 12);
+                  playSfx("shieldBreak");
+                } else {
+                  burst(bullet.x, bullet.y, "#61d9ff", 3);
+                }
+                bullet.life = 0;
+                break;
+              }
+                damageEnemy(enemy, playerShotDamage(bullet, enemy),
+                  bullet.shotDamageState ? bullet.shotId : null);
                 if (bullet.hitEnemies) bullet.hitEnemies.push(enemy);
                 if (bullet.piercesRemaining > 0) {
                   bullet.piercesRemaining--;
@@ -5507,10 +6535,9 @@
           let y = clamp(centerY + dy * edgeT, margin, viewHeight - margin);
           if (x < 435 && y < 235) y = 250;
 
-          const color = enemy.type === "boss" ? enemy.variant === "chaos" ? "#d875ff" : enemy.variant === "airstrikeArmor" ? "#ff5968" : enemy.variant === "armorSplitter" ? "#ffad62" : enemy.variant === "mirror" ? "#ffe078" : enemy.variant === "beam" ? "#5ae6ff" : enemy.variant === "splitter" ? "#c08cff" : "#ff496f"
-            : enemy.type === "target" ? "#ffd36e"
-            : enemy.type === "tracker" ? "#c19aff"
-              : enemy.type === "shooter" ? "#ffb36b" : "#ff7189";
+          const color = enemy.type === "boss"
+            ? enemy.variant === "chaos" ? "#d875ff" : enemy.variant === "airstrikeArmor" ? "#ff5968" : enemy.variant === "armorSplitter" ? "#ffad62" : enemy.variant === "mirror" ? "#ffe078" : enemy.variant === "beam" ? "#5ae6ff" : enemy.variant === "splitter" ? "#c08cff" : "#ff496f"
+            : enemy.type === "target" ? "#ffd36e" : enemy.color || "#ff7189";
           const angle = Math.atan2(dy, dx);
           const size = enemy.type === "boss" ? 14 : 10;
           ctx.save();
@@ -5701,6 +6728,19 @@
             ctx.restore();
             continue;
           }
+          if (enemy.type === "healer") {
+            ctx.save();
+            ctx.globalAlpha = 0.11;
+            ctx.fillStyle = enemy.color;
+            ctx.beginPath(); ctx.arc(enemy.x, enemy.y, ENEMY_CONFIG.healer.range, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 0.42;
+            ctx.strokeStyle = enemy.color;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 8]);
+            ctx.beginPath(); ctx.arc(enemy.x, enemy.y, ENEMY_CONFIG.healer.range, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          }
           if (enemy.type === "boss") {
             const splitter = enemy.variant === "splitter";
             const beamBoss = enemy.variant === "beam";
@@ -5733,6 +6773,41 @@
             );
             ctx.restore();
           }
+          if (enemy.type === "charger" && enemy.chargeState === "windup") {
+            ctx.save();
+            const pulse = 0.45 + (Math.sin(performance.now() / 55) + 1) * 0.22;
+            ctx.globalAlpha = pulse;
+            ctx.strokeStyle = "#fff1bd";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius + 11, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = enemy.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(enemy.x, enemy.y);
+            ctx.lineTo(enemy.x + enemy.chargeDirX * 68, enemy.y + enemy.chargeDirY * 68);
+            ctx.stroke();
+            ctx.restore();
+          } else if (enemy.type === "charger" && enemy.chargeState === "dashing") {
+            ctx.save();
+            ctx.strokeStyle = `${enemy.color}bb`;
+            ctx.lineWidth = 8;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(enemy.x - enemy.chargeDirX * 40, enemy.y - enemy.chargeDirY * 40);
+            ctx.lineTo(enemy.x, enemy.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (enemy.type === "counter" && enemy.counterWindup > 0
+            && Math.floor(performance.now() / 70) % 2 === 0) {
+            ctx.save();
+            ctx.globalAlpha = 0.35;
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
           if ((enemy.variant === "armorSplitter" || enemy.variant === "airstrikeArmor" || enemy.variant === "chaos")
             && enemy.armorPulse > 0) {
             ctx.beginPath();
@@ -5763,6 +6838,72 @@
           ctx.beginPath(); ctx.ellipse(enemy.x, enemy.y + 5, enemy.radius + 5, enemy.radius * 0.72, 0, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = enemy.color;
           ctx.beginPath(); ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2); ctx.fill();
+          if (enemy.type === "counter" && enemy.counterWindup > 0) {
+            ctx.save();
+            ctx.globalAlpha = Math.floor(performance.now() / 70) % 2 === 0 ? 1 : 0.3;
+            ctx.strokeStyle = "#fff0fa";
+            ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(enemy.x, enemy.y, enemy.radius + 9, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+          if (enemy.type === "shielder" && enemy.shieldHp > 0) {
+            ctx.save();
+            ctx.strokeStyle = enemy.shieldLockTimer > 0 ? "#fff0a3" : "#a9f0ff";
+            ctx.lineWidth = enemy.shieldLockTimer > 0 ? 9 : 7;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius + 5,
+              enemy.shieldAngle - ENEMY_CONFIG.shield.arc / 2,
+              enemy.shieldAngle + ENEMY_CONFIG.shield.arc / 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (enemy.type === "splitter" || enemy.type === "enhancedSplitter") {
+            for (let mark = 0; mark < enemy.splitRemaining; mark++) {
+              ctx.fillStyle = enemy.type === "enhancedSplitter" ? "#fff0b6" : "#f7d9ff";
+              ctx.beginPath();
+              ctx.arc(enemy.x - (enemy.splitRemaining - 1) * 4 + mark * 8,
+                enemy.y - enemy.radius - 8, 2.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          if (enemy.type === "healer") {
+            ctx.fillStyle = "#eafff1";
+            ctx.fillRect(enemy.x - 2, enemy.y - 8, 4, 16);
+            ctx.fillRect(enemy.x - 8, enemy.y - 2, 16, 4);
+          } else if (enemy.type === "charger") {
+            ctx.save();
+            ctx.translate(enemy.x, enemy.y);
+            ctx.rotate(Math.atan2(enemy.chargeDirY || 0, enemy.chargeDirX || 1));
+            ctx.fillStyle = "#fff0df";
+            ctx.beginPath(); ctx.moveTo(enemy.radius * 0.72, 0);
+            ctx.lineTo(-enemy.radius * 0.45, -6); ctx.lineTo(-enemy.radius * 0.45, 6);
+            ctx.closePath(); ctx.fill();
+            ctx.restore();
+          } else if (enemy.type === "spreader") {
+            ctx.strokeStyle = "#fff0ba";
+            ctx.lineWidth = 2;
+            for (const offset of [-6, 0, 6]) {
+              ctx.beginPath(); ctx.moveTo(enemy.x + offset, enemy.y - 5);
+              ctx.lineTo(enemy.x + offset * 1.5, enemy.y + 5); ctx.stroke();
+            }
+          } else if (enemy.type === "counter" && enemy.counterCooldown <= 0) {
+            ctx.strokeStyle = "#ffd3f0";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(enemy.x, enemy.y, enemy.radius + 3, 0, Math.PI * 2); ctx.stroke();
+          } else if (enemy.type === "delayed") {
+            ctx.strokeStyle = "#edf0ff";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(enemy.x, enemy.y, 5, 0, Math.PI * 2); ctx.stroke();
+          } else if (enemy.type === "comboShooter" && enemy.comboCurrentPattern) {
+            ctx.save();
+            ctx.fillStyle = "#fff";
+            ctx.font = "700 9px Segoe UI, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(enemy.comboCurrentPattern === "spread" ? "S" : enemy.comboCurrentPattern === "homing" ? "H" : "N",
+              enemy.x, enemy.y + 3);
+            ctx.restore();
+          }
           ctx.fillStyle = "#17202a";
           ctx.beginPath(); ctx.arc(enemy.x + 4, enemy.y - 3, 4, 0, Math.PI * 2); ctx.fill();
           if (enemy.hp < enemy.maxHp || enemy.maxHp > 1) {
@@ -5850,11 +6991,18 @@
 
       function drawBullets() {
         for (const bullet of game.bullets) {
+          if (bullet.launchDelay > 0) {
+            ctx.globalAlpha = Math.floor(performance.now() / 90) % 2 === 0 ? 0.95 : 0.28;
+            ctx.strokeStyle = "#e9edff";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(bullet.x, bullet.y, bullet.radius + 3, 0, Math.PI * 2); ctx.stroke();
+          }
           ctx.shadowBlur = bullet.owner === "player" ? 12 : 7;
           ctx.shadowColor = bullet.color;
           ctx.fillStyle = bullet.color;
           ctx.beginPath(); ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2); ctx.fill();
           ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
         }
       }
 
@@ -6005,6 +7153,25 @@
             ctx.fillText("-", gaugeX + gaugeWidth + 8, y + 99);
           }
         });
+        const livingBoss = game.enemies.find((enemy) => enemy.type === "boss" && enemy.hp > 0);
+        if (livingBoss) {
+          const barWidth = Math.max(1, Math.min(460, viewWidth - 40));
+          const barX = (viewWidth - barWidth) / 2;
+          const barY = viewHeight - 32;
+          const ratio = clamp(livingBoss.hp / livingBoss.maxHp, 0, 1);
+          ctx.textAlign = "center";
+          ctx.font = "800 12px Segoe UI, sans-serif";
+          ctx.fillStyle = "#fff0df";
+          ctx.fillText(`BOSS HP  ${formatDamageAmount(Math.max(0, livingBoss.hp))} / ${formatDamageAmount(livingBoss.maxHp)}`,
+            viewWidth / 2, barY - 7);
+          ctx.fillStyle = "#17212b";
+          ctx.fillRect(barX, barY, barWidth, 10);
+          ctx.fillStyle = ratio > 0.55 ? "#ff6575" : ratio > 0.25 ? "#ff9b62" : "#ffd166";
+          ctx.fillRect(barX + 1, barY + 1, Math.max(0, (barWidth - 2) * ratio), 8);
+          ctx.strokeStyle = "#ffe6d0aa";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(barX, barY, barWidth, 10);
+        }
         if (game.state === "playing") {
           ctx.fillStyle = "#eaf2fccc";
           ctx.font = "12px Segoe UI, sans-serif";
