@@ -1082,6 +1082,7 @@
       const canvas = document.querySelector("#game");
       const ctx = canvas.getContext("2d");
       const mobileTouch = document.querySelector("#mobileTouch");
+      const touchLayoutElements = [...mobileTouch.querySelectorAll("[data-touch-layout]")];
       const touchStick = document.querySelector("#touchStick");
       const touchStickKnob = document.querySelector("#touchStickKnob");
       const touchSkillButton = document.querySelector("#touchSkill");
@@ -2295,6 +2296,7 @@
       let viewWidth = window.innerWidth;
       let viewHeight = window.innerHeight;
       let scale = 1;
+      const touchBossBias = {x:0,y:0};
       let mouseWorld = { x: WORLD.width / 2, y: WORLD.height / 2 };
       let lastControllerStatusUpdate = 0;
       const audioState = {
@@ -3348,7 +3350,7 @@
       function applyMobileTouchLayout() {
         const expedition = game.mode === "expedition";
         const positions = expedition ? expBindings.touch["p" + (touchPlayer()?.id || 1)] : touchLayout;
-        for (const element of mobileTouch.querySelectorAll("[data-touch-layout]")) {
+        for (const element of touchLayoutElements) {
           const key = element.dataset.touchLayout;
           const position = positions[key];
           if (!position) continue;
@@ -3731,16 +3733,18 @@
         const rect = touchStick.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
-        const maxDistance = rect.width * 0.34;
+        const maxDistance = Math.max(1, rect.width * 0.34);
         const deltaX = event.clientX - centerX;
         const deltaY = event.clientY - centerY;
         const distance = Math.hypot(deltaX, deltaY);
-        const amount = Math.min(1, distance / maxDistance);
-        const scale = distance > maxDistance ? maxDistance / distance : 1;
-        const knobX = deltaX * scale;
-        const knobY = deltaY * scale;
-        mobileTouchState.moveX = amount < 0.12 ? 0 : knobX / maxDistance;
-        mobileTouchState.moveY = amount < 0.12 ? 0 : knobY / maxDistance;
+        const deadZone = .12;
+        const amount = clamp((distance / maxDistance - deadZone) / (1 - deadZone), 0, 1);
+        const direction = normalize(deltaX,deltaY);
+        const knobDistance = Math.min(distance,maxDistance);
+        const knobX = direction.x * knobDistance;
+        const knobY = direction.y * knobDistance;
+        mobileTouchState.moveX = direction.x * amount;
+        mobileTouchState.moveY = direction.y * amount;
         touchStickKnob.style.setProperty("--stick-x", `${knobX}px`);
         touchStickKnob.style.setProperty("--stick-y", `${knobY}px`);
       }
@@ -5773,7 +5777,7 @@
       }
       function raceTime(r){return r.finish??Math.floor(performance.now()-r.start)}
       const LEGACY_RACE_RULE_VERSION = 1;
-      const RACE_RULE_VERSION = 5;
+      const RACE_RULE_VERSION = 6;
       function bestKey(count,version=RACE_RULE_VERSION){
         const prefix = EXP_SAVE_KEY+".best";
         return prefix+(version===LEGACY_RACE_RULE_VERSION?"":".v"+version)+"."+count;
@@ -5811,7 +5815,7 @@
         }));
         s.wallet = wallet;
         s.weaponUpgrades = weaponUpgrades;
-        s.grenadesUnlocked = old.grenadesUnlocked ?? legacyGrenadeUnlock(record);
+        s.grenadesUnlocked = old.grenadesUnlocked || savedGrenadeStock(record);
         s.ownedWeapons = old.ownedWeapons.filter(id => id !== "sword");
         for (const { loadout } of players) {
           const { activeSlot, slots } = loadout;
@@ -6375,7 +6379,7 @@
         checkpointSaveStatus.classList.remove("hidden");
       }
 
-      function legacyGrenadeUnlock(saved) {
+      function savedGrenadeStock(saved) {
         return saved.players.some(p => p.loadout.grenades > 0)
           || !!saved.shared.combatSupplies?.some(stock => stock.grenades > 0);
       }
@@ -6385,7 +6389,7 @@
         const s = game.expedition;
         if (saved) {
           for (const k of expSharedFields) s[k] = saved.shared[k];
-          s.grenadesUnlocked ??= legacyGrenadeUnlock(saved);
+          s.grenadesUnlocked = !!s.grenadesUnlocked || savedGrenadeStock(saved);
           if (game.players.length === 1) s.absentPartner = saved.players[1];
         } else {
           s.initialCount = game.players.length;
@@ -6941,7 +6945,7 @@
           const recipients = game.players.filter(p=>count(p)<limit);
           const unlock = !heal && !game.expedition.grenadesUnlocked;
           return { key, price, name: heal ? expText("回復アイテム","Medkit") : t("action.grenade"),
-            note: (unlock ? expText("初回購入で解放　","First purchase unlocks use · ") : "") +
+            note: (unlock ? expText("購入すると全員に解放　","Buy to unlock for the party · ") : "") +
               game.players.map(p=>"P"+p.id+" "+count(p)+"/"+limit).join("　"),
             blocked: unlock || recipients.length ? "" : "MAX",
             apply: () => {
@@ -8657,6 +8661,7 @@
         }
         p.healCharges += r.heal || 0;
         l.grenades += r.grenade || 0;
+        if (r.grenade) s.grenadesUnlocked = true;
         s.notice = expText("取得 · ","Received · ") + [r.key && keyLabel(r.key), r.weapon && t(EXPEDITION_WEAPONS[r.weapon].nameKey),
           r.coins && r.coins + " C", r.level && "+1 Lv", r.xp && r.xp + " EXP",
           r.heal && "+" + r.heal + " HEAL", r.grenade && "+" + r.grenade + " GRENADE"].filter(Boolean).join(" / ");
@@ -11630,7 +11635,8 @@
         } else if (pad) {
           game.gamepads.set(`vault-${pad.index}`, false);
         }
-        moveEntity(player, direction.x * player.speed * dt, direction.y * player.speed * dt, player.radius);
+        const move = touchInput ? {x:moveX,y:moveY} : direction;
+        moveEntity(player, move.x * player.speed * dt, move.y * player.speed * dt, player.radius);
 
         player.fireCooldown = Math.max(0, player.fireCooldown - dt);
         player.beamDamageCooldown = Math.max(0, player.beamDamageCooldown - dt);
@@ -12438,7 +12444,69 @@
         }
       }
 
-      function cameraTransform() {
+      function cameraTransform(dt=1/60) {
+        const touch = mobileTouchInputActive() ? touchPlayer() : null;
+        const boss = touch && !touch.dead && game.enemies.find(e => e.type === "boss" && e.hp > 0 && !e.leader);
+        if (boss) frameTouchBoss(boss,touch,dt);
+        else {
+          touchBossBias.x = touchBossBias.y = 0;
+          framePlayers();
+        }
+        mouseWorld = {
+          x: (mouse.x - viewWidth / 2) / scale + game.camera.x,
+          y: (mouse.y - viewHeight / 2) / scale + game.camera.y
+        };
+      }
+
+      function touchBossHudTop(boss) {
+        return Math.min(boss.regional ? 108 : game.mode==="expedition" ? 78 : 160,viewHeight*.45);
+      }
+
+      function touchHudSafePoint(x,y,padding,hudTop) {
+        const left = padding, right = viewWidth-padding;
+        const top = hudTop+padding, bottom = viewHeight-padding;
+        x = clamp(x,left,right);
+        y = clamp(y,top,bottom);
+        // Layout already assigns pixel bounds, including touch controls resized in a preset.
+        const blockers = touchLayoutElements.filter(el=>!el.hidden && !el.classList.contains("mobile-hidden") && el.style.width)
+          .map(({style})=>{
+            const x = parseFloat(style.left), y = parseFloat(style.top);
+            return {left:x-padding,right:x+parseFloat(style.width)+padding,
+              top:y-padding,bottom:y+parseFloat(style.height)+padding};
+          });
+        const free = (x,y) => !blockers.some(r=>x>r.left && x<r.right && y>r.top && y<r.bottom);
+        if (free(x,y)) return {x,y};
+        const xs = [x], ys = [y];
+        for (const r of blockers) {
+          xs.push(clamp(r.left,left,right),clamp(r.right,left,right));
+          ys.push(clamp(r.top,top,bottom),clamp(r.bottom,top,bottom));
+        }
+        let point = {x,y}, best = Infinity;
+        for (const cx of xs) for (const cy of ys) {
+          const distance = (cx-x)**2+(cy-y)**2;
+          if (distance < best && free(cx,cy)) {
+            point = {x:cx,y:cy};
+            best = distance;
+          }
+        }
+        return point;
+      }
+
+      function frameTouchBoss(boss,player,dt) {
+        scale = Math.min(viewWidth/920,viewHeight/620,1.15);
+        const shiftX = clamp((boss.x-player.x)*scale*.2,-viewWidth*.09,viewWidth*.09);
+        const shiftY = clamp((boss.y-player.y)*scale*.2,-viewHeight*.08,viewHeight*.08);
+        const follow = 1-Math.exp(-8*dt);
+        touchBossBias.x += (shiftX-touchBossBias.x)*follow;
+        touchBossBias.y += (shiftY-touchBossBias.y)*follow;
+        const halfW = viewWidth/2, halfH = viewHeight/2;
+        const point = touchHudSafePoint(halfW-touchBossBias.x,halfH-touchBossBias.y,
+          player.radius*scale+8,touchBossHudTop(boss));
+        game.camera.x = player.x+(halfW-point.x)/scale;
+        game.camera.y = player.y+(halfH-point.y)/scale;
+      }
+
+      function framePlayers() {
         const active = game.players.filter((p) => !p.dead);
         const focusX = active.length ? active.reduce((sum, p) => sum + p.x, 0) / active.length : WORLD.width / 2;
         const focusY = active.length ? active.reduce((sum, p) => sum + p.y, 0) / active.length : WORLD.height / 2;
@@ -12474,10 +12542,6 @@
           }
         }
         game.camera.y -= inset/(2*scale);
-        mouseWorld = {
-          x: (mouse.x - viewWidth / 2) / scale + game.camera.x,
-          y: (mouse.y - viewHeight / 2) / scale + game.camera.y
-        };
       }
 
       // Screen-space storefront backdrop. Shopping never changes the current room.
@@ -12542,10 +12606,10 @@
         ctx.restore();
       }
 
-      function draw() {
+      function draw(dt) {
         ctx.clearRect(0, 0, viewWidth, viewHeight);
         if (game.state==="expeditionLoadout" && expMenu.store) return drawStoreInterior(expMenu.store);
-        cameraTransform();
+        cameraTransform(dt);
         ctx.save();
         ctx.translate(viewWidth / 2, viewHeight / 2);
         ctx.scale(scale, scale);
@@ -12571,6 +12635,7 @@
 
       function drawOffscreenEnemyIndicators() {
         if (game.state === "menu") return;
+        const touch = mobileTouchInputActive();
         const centerX = viewWidth / 2;
         const centerY = viewHeight / 2;
         const margin = 52;
@@ -12578,7 +12643,9 @@
           const screenX = centerX + (enemy.x - game.camera.x) * scale;
           const screenY = centerY + (enemy.y - game.camera.y) * scale;
           const insideViewport = screenX >= 0 && screenX <= viewWidth && screenY >= 0 && screenY <= viewHeight;
-          const hiddenByHud = game.mode === "expedition" ? screenY < 70 : screenY >= 16 && screenY <= 180;
+          const touchBoss = touch && enemy.type === "boss" && !enemy.leader && enemy.hp > 0;
+          const hiddenByHud = touchBoss ? screenY < touchBossHudTop(enemy)
+            : game.mode === "expedition" ? screenY < 70 : screenY >= 16 && screenY <= 180;
           if (insideViewport && !hiddenByHud) continue;
 
           const dx = screenX - centerX;
@@ -12588,7 +12655,8 @@
           const edgeT = Math.min(tx, ty);
           let x = clamp(centerX + dx * edgeT, margin, viewWidth - margin);
           let y = clamp(centerY + dy * edgeT, margin, viewHeight - margin);
-          if (x < 435 && y < 235) y = 250;
+          if (touchBoss) ({x,y} = touchHudSafePoint(x,y,24,touchBossHudTop(enemy)));
+          else if (x < 435 && y < 235) y = 250;
 
           const color = enemy.type === "boss"
             ? enemy.variant === "chaos" ? "#d875ff" : enemy.variant === "airstrikeArmor" ? "#ff5968" : enemy.variant === "armorSplitter" ? "#ffad62" : enemy.variant === "mirror" ? "#ffe078" : enemy.variant === "beam" ? "#5ae6ff" : enemy.variant === "splitter" ? "#c08cff" : "#ff496f"
@@ -13069,7 +13137,7 @@
           return key("fire")+tr("  黄色の的を撃つ","  Shoot the yellow target");
         }
         if (id==="fork") return s.story.gate?tr("← 西の隔壁が開いた","← West door unlocked"):tr("↑ 北の訓練通路へ","↑ Go north to the training passage");
-        if (id==="throw") return tr("↑ パリィ訓練へ。グレネードは道具屋で解放","↑ Parry training. Buy grenades later to unlock them");
+        if (id==="throw") return tr("↑ パリィ訓練へ。グレネードは購入・取得で解放","↑ Parry training. Buy or collect a grenade to unlock it");
         if (drillCandidate()) return drillCandidate()===p ? tr("水色の円に入る","Stand inside the cyan ring"):tr("順番を待つ","Wait your turn");
         if (id==="evade" && !s.story.gate) return p.id===1 ? key("map")+tr("  マップで分岐地点へ移動","  Travel to Junction on the map"):tr("P1がマップで移動","P1 initiates travel");
         if (id==="ready") return !expeditionWeaponId(p) ? (p.expeditionLoadout.slots.some(Boolean) ? key(p.expeditionLoadout.activeSlot===0?"weaponNext":"weaponPrev")+tr("  装備した武器に切替","  Switch to equipped weapon") : key("pause")+tr("  武器を装備","  Equip a weapon")):
@@ -14103,7 +14171,7 @@
         syncFieldMusic();
         updateMobileTouchUI();
         updateGameOverPanel();
-        draw();
+        draw(dt);
         requestAnimationFrame(frame);
       }
 
