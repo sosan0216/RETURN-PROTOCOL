@@ -260,6 +260,9 @@
     .exp-window .exp-close { width: auto; min-width: 44px; min-height: 44px; padding: 4px 7px; font-size: 1.35em; }
     .exp-window .exp-close.is-pad { font-size: .83em; line-height: 1.25; max-width: 130px; }
     .exp-window .exp-close[hidden] { display: none; }
+    .exp-window .exp-fullscreen { width: auto; min-height: 44px; padding: 4px 8px; font-size: .82em; line-height: 1.25; }
+    .exp-window .exp-fullscreen[hidden], #expFullscreenStatus[hidden] { display: none; }
+    #expFullscreenStatus { margin: 3px 0; color: #ffcf79; font-size: .85em; }
     @media (max-width: 460px) {
       .exp-head-end { flex-wrap: wrap; max-width: 34%; }
     }
@@ -1044,8 +1047,11 @@
         <div class="exp-head-end">
           <button class="exp-nav" data-step="1">RB　›</button>
           <button class="exp-close" id="expMenuClose" type="button" hidden>×</button>
+          <button class="exp-fullscreen" id="expFullscreenEnter" type="button" data-i18n="button.fullscreen">全画面表示</button>
+          <button class="exp-fullscreen" id="expFullscreenExit" type="button" data-i18n="button.fullscreenExit" hidden disabled>全画面を終了</button>
         </div>
       </header>
+      <p id="expFullscreenStatus" role="status" hidden></p>
       <div id="expeditionLoadoutPlayers"></div>
       <footer class="exp-foot"></footer>
     </div>
@@ -1141,6 +1147,9 @@
       const startButton = document.querySelector("#start");
       const fullscreenButton = document.querySelector("#fullscreenButton");
       const fullscreenStatus = document.querySelector("#fullscreenStatus");
+      const expFullscreenEnter = document.querySelector("#expFullscreenEnter");
+      const expFullscreenExit = document.querySelector("#expFullscreenExit");
+      const expFullscreenStatus = document.querySelector("#expFullscreenStatus");
       const enemyCodexButton = document.querySelector("#enemyCodexButton");
       const enemyCodexPanel = document.querySelector("#enemyCodexPanel");
       const enemyCodexList = document.querySelector("#enemyCodexList");
@@ -1227,7 +1236,7 @@
           "preset.empty": "名前を選択", "preset.initialStatus": "プレイヤー名を選ぶと保存済み設定を読み込みます。",
           "button.savePreset": "この名前で設定を保存", "button.keyConfig": "キーコンフィグ",
           "button.gamepadConfig": "コントローラー設定", "button.touchConfig": "スマホボタン配置",
-          "button.start": "ゲーム開始", "button.start.expedition": "EXPEDITION開始", "button.fullscreen": "全画面表示",
+          "button.start": "ゲーム開始", "button.start.expedition": "EXPEDITION開始", "button.fullscreen": "全画面表示", "button.fullscreenExit": "全画面を終了",
           "button.enemyCodex": "敵図鑑", "button.ranking": "ランキング", "panel.keyConfig": "キーコンフィグ",
           "panel.keyConfig.note": "変更したい項目を押してから、割り当てるキーを押してください。マウス照準とゲームパッドの割り当ては変わりません。",
           "panel.gamepadConfig": "コントローラー設定", "panel.gamepadConfig.note": "変更したい操作を押し、割り当てたいゲームパッドのボタンを押してください。スティックは左が移動、右が照準です。",
@@ -1311,7 +1320,7 @@
           "preset.empty": "Choose a name", "preset.initialStatus": "Choose a player name to load its saved settings.",
           "button.savePreset": "Save settings for this name", "button.keyConfig": "Key bindings",
           "button.gamepadConfig": "Gamepad settings", "button.touchConfig": "Touch layout",
-          "button.start": "Start game", "button.start.expedition": "Start EXPEDITION", "button.fullscreen": "Fullscreen",
+          "button.start": "Start game", "button.start.expedition": "Start EXPEDITION", "button.fullscreen": "Fullscreen", "button.fullscreenExit": "Exit fullscreen",
           "button.enemyCodex": "Enemy database", "button.ranking": "Rankings", "panel.keyConfig": "Key bindings",
           "panel.keyConfig.note": "Select an action, then press the key to assign. Mouse aim and gamepad bindings are separate.",
           "panel.gamepadConfig": "Gamepad settings", "panel.gamepadConfig.note": "Select an action, then press the gamepad button to assign. The left stick moves and the right stick aims.",
@@ -2240,10 +2249,11 @@
       const keys = new Set();
       const mouse = { x: 0, y: 0, down: false, rightDown: false };
       const mobileTouchState = {
-        movePointerId: null, moveX: 0, moveY: 0, actions: new Set()
+        movePointerId: null, moveX: 0, moveY: 0, actions: new Set(), buttonPointers: new Map()
       };
       const touchDevice = navigator.maxTouchPoints > 0
         || window.matchMedia?.("(pointer: coarse)").matches;
+      const touchPortrait = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
       const game = {
         state: "menu",
         mode: "campaign",
@@ -2581,7 +2591,7 @@
         const gamepadFallback = touchDevice && player?.controlType === "gamepad"
           && !readGamepad(player.gamepadSlot, player.id);
         return (touchSelected || gamepadFallback) && game.state === "playing"
-          && (!touchDevice || window.matchMedia("(orientation: landscape)").matches);
+          && !touchPortrait.matches;
       }
 
       function expActionState(p) {
@@ -2643,10 +2653,7 @@
           if (expMenuOpen.textContent !== label) expMenuOpen.textContent = label;
         }
         rangeShopOpenButton.classList.toggle("mobile-hidden", visible && game.mode === "range");
-        if (!visible) {
-          mobileTouchState.actions.clear();
-          resetTouchStick();
-        }
+        if (!visible || touchPortrait.matches) resetMobileTouchInput();
         const expedition = game.mode === "expedition" ? game.expedition : null;
         const layout=expedition?expBindings.touch["p"+(player?.id||1)]:touchLayout;
         const state = visible && expedition ? expActionState(player) : null;
@@ -2725,6 +2732,7 @@
         }
         languageSelect.value = currentLanguage;
         normalTouchSizeSync?.();
+        updateFullscreenButton();
       }
 
       function initializeLanguage() {
@@ -3721,11 +3729,32 @@
       }
 
       function resetTouchStick() {
+        const pointerId = mobileTouchState.movePointerId;
         mobileTouchState.movePointerId = null;
         mobileTouchState.moveX = 0;
         mobileTouchState.moveY = 0;
         touchStickKnob.style.setProperty("--stick-x", "0px");
         touchStickKnob.style.setProperty("--stick-y", "0px");
+        releaseTouchCapture(touchStick,pointerId);
+      }
+
+      function releaseTouchCapture(element,pointerId) {
+        if (pointerId === null) return;
+        try {
+          if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+        } catch {}
+      }
+
+      function resetMobileTouchInput() {
+        if (mobileTouchState.movePointerId !== null) resetTouchStick();
+        mobileTouchState.actions.clear();
+        if (!mobileTouchState.buttonPointers.size) return;
+        const pointers = [...mobileTouchState.buttonPointers];
+        mobileTouchState.buttonPointers.clear();
+        for (const [button,pointerId] of pointers) {
+          button.classList.remove("is-pressed");
+          releaseTouchCapture(button,pointerId);
+        }
       }
 
       function updateTouchStick(event) {
@@ -3756,40 +3785,55 @@
         try { touchStick.setPointerCapture(event.pointerId); } catch {}
         updateTouchStick(event);
       });
-      touchStick.addEventListener("pointermove", updateTouchStick);
-      touchStick.addEventListener("pointerup", (event) => {
+      function finishTouchStick(event) {
         if (mobileTouchState.movePointerId === event.pointerId) resetTouchStick();
-      });
-      touchStick.addEventListener("pointercancel", resetTouchStick);
+      }
+      touchStick.addEventListener("lostpointercapture",finishTouchStick);
+
+      function finishTouchButton(button,pointerId) {
+        if (mobileTouchState.buttonPointers.get(button) !== pointerId) return;
+        mobileTouchState.buttonPointers.delete(button);
+        mobileTouchState.actions.delete(button.dataset.touchAction);
+        button.classList.remove("is-pressed");
+      }
+
+      function finishTouchPointer(event) {
+        finishTouchStick(event);
+        for (const [button,pointerId] of mobileTouchState.buttonPointers) {
+          if (pointerId === event.pointerId) finishTouchButton(button,pointerId);
+        }
+      }
+
+      let touchStartedInExpeditionPlay = false;
+      window.addEventListener("pointerdown",event=>{
+        touchStartedInExpeditionPlay = event.pointerType === "touch" && game.mode === "expedition" && mobileTouchInputActive();
+      },true);
+      window.addEventListener("click",event=>{
+        // A touch already in progress can release over a menu that opened during gameplay.
+        if (!touchStartedInExpeditionPlay || !event.detail || game.state !== "expeditionLoadout") return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },true);
 
       mobileTouch.querySelectorAll("[data-touch-action]").forEach((button) => {
         const action = button.dataset.touchAction;
-        const release = () => {
-          mobileTouchState.actions.delete(action);
-          button.classList.remove("is-pressed");
-        };
+        let revivePress = false;
         button.addEventListener("pointerdown", (event) => {
-          if (button.hidden || button.disabled || !mobileTouchInputActive()) return;
-          event.preventDefault();
+          if (button.hidden || button.disabled || !mobileTouchInputActive() || mobileTouchState.buttonPointers.has(button)) return;
           const drill=game.expedition?.drill;
           if (drill) {
+            event.preventDefault();
             if (action===drill.action && touchPlayer()===drill.p) drill.tap=true;
             return;
           }
-          if (game.mode === "expedition" && action === "map") {
-            const p = touchPlayer();
-            if (p) openExpMap(p);
-            return;
-          }
+          if (game.mode === "expedition" && action === "map") return;
           if (game.mode === "expedition" && action === "interact") {
             const p = touchPlayer();
-            if (!p || p.dead) return;
-            if (!expAlly(p)) {
-              interactExpSite(p);
-              if (game.state !== "playing") return;
-            }
+            revivePress = !!p && !p.dead && !!expAlly(p);
+            if (!revivePress) return;
             p.expeditionInteractDown = true;
           }
+          event.preventDefault();
           if (game.mode === "expedition" && action === "weapon") {
             const p = touchPlayer();
             if (p && !p.dead) {
@@ -3798,16 +3842,22 @@
             }
             return;
           }
+          mobileTouchState.buttonPointers.set(button,event.pointerId);
           mobileTouchState.actions.add(action);
           button.classList.add("is-pressed");
           try { button.setPointerCapture(event.pointerId); } catch {}
         });
-        button.addEventListener("pointerup", release);
-        button.addEventListener("pointercancel", release);
-        button.addEventListener("lostpointercapture", release);
+        button.addEventListener("lostpointercapture",event=>finishTouchButton(button,event.pointerId));
+        if (action === "map" || action === "interact") button.addEventListener("click",event=>{
+          if (button.hidden || !mobileTouchInputActive() || game.mode !== "expedition") return;
+          const p = touchPlayer();
+          if (!p || p.dead) return;
+          if (action === "map") openExpMap(p);
+          else if ((!event.detail || !revivePress) && !expAlly(p)) interactExpSite(p);
+        });
       });
 
-      touchPauseButton.addEventListener("pointerdown", (event) => {
+      touchPauseButton.addEventListener("click", (event) => {
         if (touchPauseButton.hidden || !mobileTouchInputActive()) return;
         event.preventDefault();
         if (game.mode === "expedition") {
@@ -3816,7 +3866,7 @@
         }
         pauseGame();
       });
-      touchRangeShopButton.addEventListener("pointerdown", (event) => {
+      touchRangeShopButton.addEventListener("click", (event) => {
         if (!mobileTouchInputActive() || game.mode !== "range") return;
         event.preventDefault();
         openRangeShop();
@@ -3827,13 +3877,12 @@
       });
       gameOverMenuButton.addEventListener("click", returnToMenu);
       window.addEventListener("pointermove", updateTouchStick);
-      window.addEventListener("pointerup", (event) => {
-        if (mobileTouchState.movePointerId === event.pointerId) resetTouchStick();
-      });
-      window.addEventListener("blur", () => {
-        resetTouchStick();
-        mobileTouchState.actions.clear();
-        mobileTouch.querySelectorAll(".is-pressed").forEach((button) => button.classList.remove("is-pressed"));
+      window.addEventListener("pointerup",finishTouchPointer,true);
+      window.addEventListener("pointercancel",finishTouchPointer,true);
+      window.addEventListener("blur",resetMobileTouchInput);
+      touchPortrait.addEventListener("change",()=>{
+        resetMobileTouchInput();
+        updateMobileTouchUI();
       });
 
       window.addEventListener("resize", resize);
@@ -4987,13 +5036,24 @@
       });
 
       function updateFullscreenButton() {
-        fullscreenButton.textContent = document.fullscreenElement || document.webkitFullscreenElement
-          ? "全画面を終了"
-          : "全画面表示";
+        const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        fullscreenButton.textContent = t(active ? "button.fullscreenExit" : "button.fullscreen");
+        expFullscreenEnter.disabled = expFullscreenEnter.hidden = active;
+        expFullscreenExit.disabled = expFullscreenExit.hidden = !active;
       }
 
       async function toggleFullscreen() {
         fullscreenStatus.classList.add("hidden");
+        expFullscreenStatus.hidden = true;
+        const report = message => {
+          if (game.state === "expeditionLoadout") {
+            expFullscreenStatus.textContent = message;
+            expFullscreenStatus.hidden = false;
+          } else {
+            fullscreenStatus.textContent = message;
+            fullscreenStatus.classList.remove("hidden");
+          }
+        };
         try {
           if (document.fullscreenElement || document.webkitFullscreenElement) {
             if (document.exitFullscreen) await document.exitFullscreen();
@@ -5004,22 +5064,23 @@
             if (root.requestFullscreen) await root.requestFullscreen();
             else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
             else {
-              fullscreenStatus.textContent = /iPhone|iPod/.test(navigator.userAgent)
-                ? "iPhone Safariではボタンから全画面化できません。共有メニューから「ホーム画面に追加」を使うとアプリ表示で開けます。"
-                : "このブラウザーは全画面表示に対応していません。";
-              fullscreenStatus.classList.remove("hidden");
+              report(/iPhone|iPod/.test(navigator.userAgent)
+                ? expText("iPhone Safariでは、共有メニューの「ホーム画面に追加」からアプリ表示で開けます。",
+                  "On iPhone Safari, use Add to Home Screen in the Share menu to open the game as an app.")
+                : expText("このブラウザーは全画面表示に対応していません。","Fullscreen is unavailable in this browser."));
               return;
             }
             try { await screen.orientation?.lock?.("landscape"); } catch {}
           }
         } catch {
-          fullscreenStatus.textContent = "全画面表示にできませんでした。もう一度ボタンを押してください。";
-          fullscreenStatus.classList.remove("hidden");
+          report(expText("全画面の切り替えができませんでした。","Could not switch fullscreen mode."));
         }
         updateFullscreenButton();
       }
 
       fullscreenButton.addEventListener("click", toggleFullscreen);
+      expFullscreenEnter.addEventListener("click",toggleFullscreen);
+      expFullscreenExit.addEventListener("click",toggleFullscreen);
       document.addEventListener("fullscreenchange", updateFullscreenButton);
       document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
       startButton.addEventListener("click", () => startGame());
@@ -7246,8 +7307,7 @@
         }
         keys.clear();
         mouse.down = mouse.rightDown = false;
-        mobileTouchState.actions.clear();
-        resetTouchStick();
+        resetMobileTouchInput();
       }
 
       function showFirstSpGuide() {
@@ -7283,6 +7343,8 @@
         if (shop && (game.expedition.combatLocked || !EXP_STORES[shop])) return;
         resetExpInput();
         game.state = "expeditionLoadout";
+        mobileTouch.classList.remove("is-active");
+        expFullscreenStatus.hidden = true;
         if (!guideOwner && !shop && !customPanel && game.expedition.currentRoomId==="arms") for (const p of game.players) advanceLesson(p,3);
         const owner = guideOwner || game.players.find(p => p.id === expMenu.openedBy) || game.players[0];
         Object.assign(expMenu, { page: guideOwner ? 1 : 0, player: owner.id - 1, slot: owner.expeditionLoadout.activeSlot, detail: "",
@@ -7317,6 +7379,7 @@
         }
         expeditionLoadoutPanel.classList.add("hidden");
         game.state = "playing";
+        updateMobileTouchUI();
         playSfx("resume");
       }
 
@@ -8905,7 +8968,7 @@
         focusExpMap(id);
         a.prompt.textContent = t(target.nameKey) + expText("へ移動しますか？", " · Travel here?");
         a.go.disabled = false;
-        a.go.focus();
+        a.go.focus({preventScroll:true});
       }
 
       function closeExpMap() {
@@ -8967,7 +9030,7 @@
           "Center with left stick and confirm · Drag / arrows to pan · Tap / Tab / D-pad"));
         a.zoom = Math.min(1,Math.max(.65,canvas.clientWidth/640));
         focusExpMap(guideTravel ? "fork" : s.currentRoomId);
-        center.focus();
+        center.focus({preventScroll:true});
         let drag;
         canvas.onpointerdown = e => {
           canvas.setPointerCapture(e.pointerId);
@@ -9245,6 +9308,7 @@
         else s.combatSupplies=null;
         // Commit the transition (including first discovery), before the first combat tick.
         saveExpRun();
+        if (game.state === "playing") updateMobileTouchUI();
         return true;
       }
 
@@ -12338,6 +12402,19 @@
         if(game.mode==="expedition"&&game.state==="playing")resetExpInput();
       });
       window.addEventListener("focus",()=>{expeditionBlurred=false});
+      window.addEventListener("pageshow",()=>{expeditionBlurred=false});
+      document.addEventListener("visibilitychange",()=>{
+        if (document.hidden) {
+          if(game.mode==="expedition")resetExpInput();
+        } else {
+          expeditionBlurred=false;
+          updateMobileTouchUI();
+        }
+      });
+      for (const event of ["pointerdown","keydown"]) window.addEventListener(event,()=>{
+        // Touch browsers can deliver new input without sending a matching window focus event.
+        if (!document.hidden) expeditionBlurred=false;
+      },true);
       function update(dt) {
         if(game.mode==="expedition" && (expeditionBlurred||document.hidden))return;
         if(game.expedition?.victory>0 && game.state==="playing"){
@@ -12414,6 +12491,7 @@
           updateExpRevive(dt);
           if (updateExpeditionPickups()) return;
           updateExpeditionTransitions();
+          if (game.state !== "playing") return;
         }
         updateEnemies(dt);
         if (game.mode === "expedition") {
