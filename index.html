@@ -13731,6 +13731,7 @@
       const bgm=new Audio();
       bgm.loop=true;
       let bgmTrack="", bgmBlocked=false;
+      const modeMusic={campaign:"east",endless:"overseer",shield:"north",duel:"phantom",range:"town"};
       const bossMusic={tutorial:"tutorial",east:"bastion",west:"phantom",south:"overseer",north:"nexus",hidden:"revenant"};
       function musicVolume(){
         // -20 dBFS music masters sit just under the stock shot/hit transients at 30% / 55%.
@@ -13766,7 +13767,7 @@
       function syncFieldMusic(){
         const s=game.expedition;
         let next="";
-        if(s?.victory&&s.outro){
+        if(game.mode==="expedition"&&s?.victory&&s.outro){
           const elapsed=s.outro.total-s.victory;
           bgm.volume=s.outro.volume*Math.max(0,1-elapsed/.72);
           if(elapsed<.72)return;
@@ -13778,6 +13779,9 @@
             next=(boss && (s.rematch||!s.bosses.includes(boss)) && !unavailableBossTracks.has(bossMusic[boss]) && bossMusic[boss]) ||
               (room.id==="hub"?"town":room.walls?"underground":room.route||"");
           }
+        } else if(bgm.volume>0 && Object.hasOwn(modeMusic,game.mode) &&
+          game.state!=="menu" && game.state!=="won" && game.state!=="lost"){
+          next=modeMusic[game.mode];
         }
         if(next===bgmTrack)return;
         bgm.pause();bgmTrack=next;bgmBlocked=false;
