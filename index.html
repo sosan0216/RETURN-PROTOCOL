@@ -657,7 +657,7 @@
     }
 
     .touch-range-shop.mobile-hidden { display: none !important; }
-    .touch-preview-object[hidden], .touch-action[hidden], .touch-range-shop[hidden] { display: none !important; }
+    .touch-preview-object[hidden], .touch-action[hidden], .touch-range-shop[hidden], .touch-pause[hidden] { display: none !important; }
 
     .touch-rotate-message { display: none; }
 
@@ -718,6 +718,12 @@
     #expConfig [data-layout-key=fire] { width: 12%; max-width: min(13vmin, 66px); }
     #mobileTouch.exp-touch .touch-action { width: clamp(38px, 12vmin, 64px); min-height: 0; aspect-ratio: 1; padding: 1px; }
     #mobileTouch.exp-touch .touch-action-fire { width: clamp(52px, 17vmin, 90px); }
+    #mobileTouch.exp-touch .is-cued {
+      border-color: #fff0a3;
+      background-color: #594923ed;
+      color: #fff8d9;
+      box-shadow: 0 0 13px #ffd46abf, inset 0 0 9px #ffdb6555;
+    }
     @media (max-width: 540px) {
       #expConfig .binding-group { grid-template-columns: 1fr; }
       #expConfig { font-size: 12px; padding: 8px; }
@@ -1071,7 +1077,8 @@
       const touchParryButton = document.querySelector('[data-touch-action="parry"]');
       const touchReloadButton = document.querySelector('[data-touch-action="reload"]');
       const touchGrenadeButton = document.querySelector('[data-touch-action="grenade"]');
-      const expTouchButtons = [...mobileTouch.querySelectorAll('[data-touch-action="weapon"], [data-touch-action="map"]')];
+      const touchWeaponButton = mobileTouch.querySelector('[data-touch-action="weapon"]');
+      const touchMapButton = mobileTouch.querySelector('[data-touch-action="map"]');
       const touchInteractButton = document.querySelector('[data-touch-action="interact"]');
       const touchPauseButton = document.querySelector("#touchPause");
       const touchRangeShopButton = document.querySelector("#touchRangeShop");
@@ -1462,6 +1469,7 @@
               clean.touch[p][key] = { x: clamp(pos.x, 0, 1), y: clamp(pos.y, 0, 1) };
           }
           clean.touch[p].fire.showButton=saved?.touch?.[p]?.fire?.showButton===true;
+          clean.touch[p].reload.showButton=saved?.touch?.[p]?.reload?.showButton===true;
         }
         if (clean.controlTypes.p1 === "touch" && clean.controlTypes.p2 === "touch") clean.controlTypes.p2 = "keyboard";
         return clean;
@@ -1902,9 +1910,9 @@
         ["start","地下起動室","Awakening",{north:"arms"},[[420,340,160,55],[1020,340,160,55]]],
         ["arms","射撃場","Firing range",{south:"start",north:"fork"},[[410,510,175,54],[1015,510,175,54]]],
         ["fork","分岐地点","Junction",{south:"arms",north:"throw",west:"ready"},[[490,265,105,90],[490,660,105,90],[1010,300,120,400]]],
-        ["throw","投擲訓練室","Grenade lab",{south:"fork",north:"guard"},[[420,260,140,160],[1040,260,140,160]]],
+        ["throw","訓練通路","Training passage",{south:"fork",north:"guard"},[[420,260,140,160],[1040,260,140,160]]],
         ["guard","パリィ訓練室","Parry chamber",{south:"throw",north:"evade"},[[450,410,65,220],[1085,410,65,220]]],
-        ["evade","回避訓練室","Dodge chamber",{south:"guard"},[[410,280,90,90],[1100,280,90,90],[410,690,90,90],[1100,690,90,90]]],
+        ["evade","地図訓練室","Map chamber",{south:"guard"},[[410,280,90,90],[1100,280,90,90],[410,690,90,90],[1100,690,90,90]]],
         ["ready","隔壁前","Antechamber",{east:"fork",north:"warden"},[[430,325,140,350],[1050,260,160,80]]],
         ["warden","地下防衛区画","Warden arena",{south:"ready",north:"ladder"},[[230,210,100,130],[1270,210,100,130],[230,680,100,110],[1270,680,100,110]]],
         ["ladder","自宅への梯子","Home access",{south:"warden"},[[530,180,70,440],[1000,180,70,440]]]
@@ -2547,6 +2555,50 @@
           && (!touchDevice || window.matchMedia("(orientation: landscape)").matches);
       }
 
+      function expActionState(p) {
+        const s = game.expedition;
+        const step = trainingStep(p);
+        const weaponId = expeditionWeaponId(p);
+        const weapon = EXPEDITION_WEAPONS[weaponId];
+        const playable = game.state === "playing" && !p.dead && !s.victory;
+        const free = playable && !s.drill;
+        const practiceHeal = practicingHeal(p);
+        const needsHeal = p.hp < p.maxHp && (p.healCharges > 0 || practiceHeal);
+        const site = free && !s.combatLocked && nearExpSite(p);
+        const ally = free && expAlly(p);
+        const needsReload = !!weapon && weapon.magazine !== null && !p.expeditionLoadout.reloads[weaponId]
+          && expeditionAmmo(p) < expeditionWeapon(p,weaponId).magazine;
+        const doingAimLesson = !s.story.tutorialDone && s.currentRoomId === "start"
+          && step === 1 && s.story.orientation[p.id-1] === "assist";
+        const doingFireLesson = !s.story.tutorialDone && s.currentRoomId === "arms" && step === 7;
+        const equipping = !s.story.tutorialDone && s.currentRoomId === "arms" && (step === 3 || step === 4);
+        const doingMapLesson = !s.story.gate && s.currentRoomId === "evade";
+        return {
+          skill: free && !!p.activeSkill && p.activeCooldown <= 0 && (s.story.tutorialDone || step >= 13),
+          grenade: free && s.grenadesUnlocked && p.expeditionLoadout.grenades > 0,
+          heal: free && needsHeal,
+          reload: free && needsReload,
+          fire: free && !!weapon && (s.story.tutorialDone || step >= 7),
+          autoAim: free && (!!weapon || doingAimLesson),
+          parry: playable && (!s.drill || s.drill.p === p && !s.drill.success),
+          map: free && expMapUnlocked(),
+          weapon: free && p.expeditionLoadout.slots.every(Boolean),
+          interact: ally || site,
+          pause: !s.victory && s.ownedWeapons.length > 0,
+          cues: {
+            heal: needsHeal,
+            reload: needsReload && expeditionAmmo(p) === 0,
+            fire: doingFireLesson,
+            autoAim: doingAimLesson,
+            parry: playable && expParryCue(p),
+            map: doingMapLesson && p.id === 1,
+            interact: !!(ally || site),
+            pause: equipping
+          },
+          ally, site
+        };
+      }
+
       function updateMobileTouchUI() {
         const player = touchPlayer();
         const touchSelected = player?.controlType === "touch";
@@ -2566,22 +2618,37 @@
           mobileTouchState.actions.clear();
           resetTouchStick();
         }
-        const layout=game.mode==="expedition"?expBindings.touch["p"+(player?.id||1)]:touchLayout;
-        touchFireButton.hidden = !player || game.mode === "shield" || !layout.fire.showButton;
-        touchParryButton.hidden = !player || game.mode === "shield";
+        const expedition = game.mode === "expedition" ? game.expedition : null;
+        const layout=expedition?expBindings.touch["p"+(player?.id||1)]:touchLayout;
+        const state = visible && expedition ? expActionState(player) : null;
+        touchFireButton.hidden = !player || game.mode === "shield" || !layout.fire.showButton || !!(expedition && !state?.fire);
+        touchParryButton.hidden = !player || game.mode === "shield" || !!(expedition && !state?.parry);
         touchVaultButton.hidden = !player || game.mode === "expedition";
-        for (const button of [touchReloadButton, touchGrenadeButton, touchInteractButton, ...expTouchButtons]) {
-          button.hidden = !player || game.mode !== "expedition";
+        touchReloadButton.hidden = !state?.reload || !layout.reload.showButton;
+        touchGrenadeButton.hidden = !state?.grenade;
+        touchWeaponButton.hidden = !state?.weapon;
+        touchMapButton.hidden = !state?.map;
+        touchPauseButton.hidden = !!expedition && !state?.pause;
+        touchInteractButton.hidden = !state?.interact;
+        const interactLabel = state?.ally ? expText("蘇生","Revive") : state?.site?.kind === "npc" ? expText("話す","Talk") : "USE";
+        if (touchInteractButton.textContent !== interactLabel) {
+          touchInteractButton.textContent = interactLabel;
+          touchInteractButton.setAttribute("aria-label", interactLabel);
         }
         touchRangeShopButton.hidden = !player || game.mode !== "range";
-        touchHealButton.hidden = !player || (player.healCharges <= 0 && !practicingHeal(player));
-        touchSkillButton.hidden = !player || !player.activeSkill;
+        touchHealButton.hidden = !player || (player.healCharges <= 0 && !practicingHeal(player))
+          || !!(expedition && (player.dead || expedition.victory || expedition.drill));
+        touchSkillButton.hidden = !player || (expedition ? !state?.skill : !player.activeSkill);
+        for (const button of [touchHealButton,touchReloadButton,touchFireButton,touchParryButton,touchMapButton,touchInteractButton,touchPauseButton]) {
+          const action = button.dataset.touchLayout;
+          button.classList.toggle("is-cued", !button.hidden && !!state?.cues[action]);
+        }
         touchHealCount.textContent = player && practicingHeal(player) ? "+1" : player ? `×${player.healCharges}` : "×0";
         const skillLabels = { autoParry: "AUTO", dodge: "DODGE", armor: "ARMOR" };
         touchSkillButton.textContent = skillLabels[player?.activeSkill] || "SKILL";
         touchFireButton.textContent = player?.upgrades.beam > 0 ? "BEAM" : "FIRE";
         if (player?.expeditionLoadout) {
-          touchGrenadeButton.textContent = `G${hasTrainingGrenade(player) ? "∞" : player.expeditionLoadout.grenades}`;
+          touchGrenadeButton.textContent = `G${player.expeditionLoadout.grenades}`;
         }
         if (layoutChanged) applyMobileTouchLayout();
         touchSkillButton.title = player?.activeSkill
@@ -3004,12 +3071,24 @@
           showFireOption(toggle,positions);
         },"exp-action");
         showFireOption(toggle,positions);
+        const reload = expButton(list, "", () => {
+          positions.reload.showButton = !positions.reload.showButton;
+          stage.querySelector('[data-layout-key="reload"]').hidden = !positions.reload.showButton;
+          showReload();
+        }, "exp-action");
+        function showReload() {
+          const on = positions.reload.showButton;
+          reload.textContent = expText("リロードボタン","Reload button") + "  " +
+            (on ? expText("表示","Shown") : expText("非表示","Hidden"));
+          reload.setAttribute("aria-pressed", String(on));
+        }
+        showReload();
         const stage = expElement(list, "div", "touch-preview-stage");
         const labels = { stick: "MOVE", pause: "Ⅱ", weapon: "W ⇄", interact: "USE", grenade: "G" };
         for (const [key, pos] of Object.entries(positions)) {
           const item = expElement(stage, "div", "touch-preview-object", labels[key] || key.toUpperCase());
           item.dataset.layoutKey = key;
-          if(key==="fire")item.hidden=!pos.showButton;
+          if(key==="fire" || key==="reload")item.hidden=!pos.showButton;
           function place() {
             item.style.left = pos.x * 100 + "%";
             item.style.top = pos.y * 100 + "%";
@@ -3600,7 +3679,7 @@
           button.classList.remove("is-pressed");
         };
         button.addEventListener("pointerdown", (event) => {
-          if (!mobileTouchInputActive()) return;
+          if (button.hidden || button.disabled || !mobileTouchInputActive()) return;
           event.preventDefault();
           const drill=game.expedition?.drill;
           if (drill) {
@@ -3639,7 +3718,7 @@
       });
 
       touchPauseButton.addEventListener("pointerdown", (event) => {
-        if (!mobileTouchInputActive()) return;
+        if (touchPauseButton.hidden || !mobileTouchInputActive()) return;
         event.preventDefault();
         if (game.mode === "expedition") expMenu.openedBy = touchPlayer()?.id;
         pauseGame();
@@ -5029,6 +5108,8 @@
 
       const CONTACT_PARRY_DAMAGE = 2;
       const CONTACT_PARRY_KNOCKBACK = 22;
+      const PARRY_WINDOW = .22;
+      const PARRY_PROJECTILE_PADDING = 16;
 
       function swordParry(player, target, contact = false) {
         if (game.mode !== "expedition" || !game.expedition?.meleeEffects.length
@@ -5063,9 +5144,49 @@
 
       function triggerParry(player) {
         if (!player || player.dead || player.parryLock > 0 || game.state !== "playing" || game.mode === "shield") return;
-        player.parryTimer = 0.22;
+        player.parryTimer = PARRY_WINDOW;
         player.parryLock = 0.48;
         burst(player.x, player.y, "#72e6d0", 5);
+      }
+
+      function expParryCue(player) {
+        if (player.parryLock > 0) return false;
+        const drill = game.expedition.drill;
+        if (drill) return drill.p === player && !drill.success && drill.delay <= 0 && drill.shot.y >= 566;
+        const incoming = game.bullets.some(b => {
+          if (b.owner !== "enemy" || b.life <= 0 || b.hitPlayers?.has(player.id)) return false;
+          const speed = Math.hypot(b.vx,b.vy);
+          const time = Math.min(PARRY_WINDOW,b.life) - (b.launchDelay || 0);
+          if (!speed || time <= 0) return false;
+          const dx = b.vx/speed, dy = b.vy/speed;
+          const hit = rayCircleDistance(b.x,b.y,dx,dy,player.x,player.y,player.radius+b.radius+PARRY_PROJECTILE_PADDING);
+          return hit <= time*speed && hit < expeditionWallDistance(b.x,b.y,dx,dy,b.radius,hit);
+        });
+        return incoming || game.enemies.some(e => {
+          if (e.hp <= 0 || e.type === "target" || e.leader || e.state === "intro" || e.state === "shift") return false;
+          const x = player.x-e.x, y = player.y-e.y;
+          const distance = Math.hypot(x,y);
+          if (e.bossId === "hidden") {
+            if (e.state === "warn" && e.attack === "slash" && e.time <= PARRY_WINDOW) {
+              return distance <= 140 && Math.cos(Math.atan2(y,x)-e.angle) >= .32 && hasClearShot(e,player);
+            }
+            if (e.state === "lunge" || (e.state === "warn" && e.attack === "lunge")) {
+              const wait = e.state === "warn" ? e.time : 0;
+              const travel = Math.min(e.lane,(PARRY_WINDOW-wait)*(e.phase===2 ? 1320 : 1110));
+              return travel > 0 && (e.state !== "lunge" || !e.struck?.has(player.id))
+                && rayCircleDistance(e.x,e.y,Math.cos(e.angle),Math.sin(e.angle),player.x,player.y,54) <= travel
+                && hasClearShot(e,player);
+            }
+            return false;
+          }
+          const radius = player.radius+e.radius+(e.regional ? 0 : 2);
+          if (e.touchCooldown > PARRY_WINDOW * game.expedition.scale.rate) return false;
+          if (distance <= radius) return true;
+          const travel = (e.speed || 0) * PARRY_WINDOW;
+          return distance <= radius+travel
+            && rayCircleDistance(e.x,e.y,e.moveDirX || 0,e.moveDirY || 0,player.x,player.y,radius) <= travel
+            && hasClearShot(e,player);
+        });
       }
 
       function activateSkill(player, movement) {
@@ -5423,7 +5544,7 @@
       };
 
       const EXP_ACTIVES = {
-        dodge: { name: ["回避","Dodge"], label: "DODGE", cost: 0 },
+        dodge: { name: ["回避","Dodge"], label: "DODGE", cost: 1 },
         armor: { name: ["弾丸アーマー","Bullet Armor"], label: "ARMOR", cost: 1 },
         autoParry: { name: ["オートパリィ","Auto Parry"], label: "AUTO", cost: 1 }
       };
@@ -5464,7 +5585,7 @@
       }
 
       function createExpProgress() {
-        return { level: 1, xp: 0, skillPoints: 0, unlocked: ["dodge"], equipped: "dodge", skills: Object.fromEntries(Object.keys(EXP_SKILLS).map(id => [id, 0])) };
+        return { level: 1, xp: 0, skillPoints: 0, unlocked: [], equipped: null, skills: Object.fromEntries(Object.keys(EXP_SKILLS).map(id => [id, 0])) };
       }
 
       function expBonus(player, id) {
@@ -5557,7 +5678,7 @@
       }
       function raceTime(r){return r.finish??Math.floor(performance.now()-r.start)}
       const LEGACY_RACE_RULE_VERSION = 1;
-      const RACE_RULE_VERSION = 4;
+      const RACE_RULE_VERSION = 5;
       function bestKey(count,version=RACE_RULE_VERSION){
         const prefix = EXP_SAVE_KEY+".best";
         return prefix+(version===LEGACY_RACE_RULE_VERSION?"":".v"+version)+"."+count;
@@ -5595,6 +5716,7 @@
         }));
         s.wallet = wallet;
         s.weaponUpgrades = weaponUpgrades;
+        s.grenadesUnlocked = old.grenadesUnlocked ?? legacyGrenadeUnlock(record);
         s.ownedWeapons = old.ownedWeapons.filter(id => id !== "sword");
         for (const { loadout } of players) {
           const { activeSlot, slots } = loadout;
@@ -5639,7 +5761,7 @@
 
       function createExpeditionState() {
         return {
-          run:{base:"normal",loop:0,deaths:0},fieldKeys:[], openLocks:[], confirmedBosses:[],
+          run:{base:"normal",loop:0,deaths:0},fieldKeys:[], openLocks:[], confirmedBosses:[], grenadesUnlocked:false,
           wallet: { hundredths: 0 }, weaponUpgrades: {}, ownedWeapons: [], seconds: 0, routeOrder: [],
           entryId: "warp", bosses: [], chests: [], pickups: [],
           story: { tutorial: 0, lessons:[0,0], gate:false, shotgun:false, tutorialDone:false, complete: false, hiddenUnlocked: false, hiddenDefeated: false },
@@ -5780,7 +5902,7 @@
           return { ...data, version: 2, savedAt: null };
         }
       };
-      const expSharedFields = ["combatSupplies","run","fieldKeys","openLocks","confirmedBosses","wallet", "ownedWeapons", "weaponUpgrades", "routeOrder", "routeTiers", "finalUnlocked", "roomStates",
+      const expSharedFields = ["combatSupplies","run","fieldKeys","openLocks","confirmedBosses","grenadesUnlocked","wallet", "ownedWeapons", "weaponUpgrades", "routeOrder", "routeTiers", "finalUnlocked", "roomStates",
         "initialCount", "rewards", "currentRoomId", "entryId", "retreat", "safeVisit", "bosses", "chests", "pickups", "story", "seconds"];
       const expSaveError = () => expText("保存できません。ブラウザーの設定・空き容量を確認してください。", "Cannot save. Check storage permissions and space.");
 
@@ -5873,6 +5995,7 @@
           })
           || (s.combatSupplies!=null && (!Array.isArray(s.combatSupplies)||s.combatSupplies.length>2||
             !s.combatSupplies.every(v=>n(v?.heal)&&v.heal<=2&&n(v.grenades)&&v.grenades<=EXPEDITION_GRENADE.capacity)))
+          || (s.grenadesUnlocked !== undefined && !flag(s.grenadesUnlocked))
           || !["normal","hard"].includes(s.run?.base) || !n(s.run.loop) || !n(s.run.deaths)
           || !n(s.wallet.hundredths) || !Number.isFinite(s.seconds) || s.seconds < 0 || !flag(s.finalUnlocked)
           || !ids(s.routeOrder) || s.routeOrder.length > 3 || s.routeTiers.north !== "final"
@@ -5908,7 +6031,7 @@
           && (p.color===undefined || (typeof p.color==="string" && /^#[0-9a-f]{6}$/i.test(p.color)))
           && n(p.level) && p.level > 0 && n(p.xp) && p.xp < expRequired(p.level) && n(p.skillPoints)
           && ((p.unlocked === undefined && p.equipped === undefined) ||
-            (ids(p.unlocked) && p.unlocked.includes("dodge") && p.unlocked.includes(p.equipped)
+            (ids(p.unlocked) && (p.equipped === null || p.unlocked.includes(p.equipped))
               && p.unlocked.every(k => Object.hasOwn(EXP_ACTIVES,k))))
           && obj(p.skills) && Object.entries(EXP_SKILLS).every(([k,v]) =>
             (k === "grenadeDamage" && !Object.hasOwn(p.skills, k)) || (n(p.skills[k]) && p.skills[k] <= v.max))
@@ -6157,11 +6280,17 @@
         checkpointSaveStatus.classList.remove("hidden");
       }
 
+      function legacyGrenadeUnlock(saved) {
+        return saved.players.some(p => p.loadout.grenades > 0)
+          || !!saved.shared.combatSupplies?.some(stock => stock.grenades > 0);
+      }
+
       function startExpedition(saved,destination=null) {
         game.expedition = createExpeditionState();
         const s = game.expedition;
         if (saved) {
           for (const k of expSharedFields) s[k] = saved.shared[k];
+          s.grenadesUnlocked ??= legacyGrenadeUnlock(saved);
           if (game.players.length === 1) s.absentPartner = saved.players[1];
         } else {
           s.initialCount = game.players.length;
@@ -6179,7 +6308,7 @@
         s.story.orientation ??= ["aim","aim"];
         // Older runs that have already earned or spent SP skip the first-time prompt.
         if (!s.story.spGuide && saved?.players.some(({progress:p}) =>
-          p.level>1 || p.skillPoints>0 || p.unlocked?.length>1 || Object.values(p.skills).some(Boolean))) {
+          p.level>1 || p.skillPoints>0 || p.unlocked?.some(id=>id!=="dodge") || Object.values(p.skills).some(Boolean))) {
           s.story.spGuide="shown";
         }
         for (const p of game.players) {
@@ -6191,8 +6320,11 @@
             p.healCharges = prior.healCharges;
             Object.assign(p.expeditionLoadout, prior.loadout);
           }
-          p.expeditionProgress.unlocked ??= ["dodge"];
-          p.activeSkill = p.expeditionProgress.equipped ??= "dodge";
+          if (prior && p.expeditionProgress.unlocked === undefined) {
+            p.expeditionProgress.unlocked = ["dodge"];
+            p.expeditionProgress.equipped = "dodge";
+          }
+          p.activeSkill = p.expeditionProgress.equipped;
           const l = p.expeditionLoadout;
           l.owned = s.ownedWeapons;
           if (!prior) {
@@ -6209,7 +6341,8 @@
             l.slots[0]="pistol";
             l.activeSlot=0;
           }
-          if (trainingStep(p)>=5 && trainingStep(p)<9) l.activeSlot=trainingStep(p)===6 ? 1 : 0;
+          if (!s.story.tutorialDone && [5,6,7,8].includes(trainingStep(p)) && l.slots[0]==="pistol") l.activeSlot=0;
+          if (!l.slots[l.activeSlot] && l.slots[1-l.activeSlot]) l.activeSlot=1-l.activeSlot;
           p.expLevelFlash = 0;
         }
         resetExpInput();
@@ -6254,24 +6387,13 @@
         if (!game.expedition.story.tutorialDone && trainingStep(player)<9 && (trainingStep(player)<4 || game.expedition.currentRoomId!=="arms" || slot!==0 || id!=="pistol")) return false;
         if (id && (!loadout.owned.includes(id) || loadout.slots[1 - slot] === id)) return false;
         loadout.slots[slot] = id || null;
-        if (slot===0 && id==="pistol" && game.expedition.currentRoomId==="arms") advanceLesson(player,4);
+        if (!loadout.slots[loadout.activeSlot] && loadout.slots[1-loadout.activeSlot]) loadout.activeSlot = 1-loadout.activeSlot;
+        if (slot===0 && id==="pistol" && game.expedition.currentRoomId==="arms") advanceLesson(player,4,7);
         return true;
       }
 
       function switchExpeditionWeapon(player, targetSlot) {
         const loadout = player.expeditionLoadout;
-        if (game.expedition?.currentRoomId==="arms" && !player.dead) {
-          if (trainingStep(player)===5 && targetSlot===1) {
-            loadout.activeSlot=1;
-            advanceLesson(player,5);
-            return true;
-          }
-          if (trainingStep(player)===6 && targetSlot===0) {
-            loadout.activeSlot=0;
-            advanceLesson(player,6);
-            return true;
-          }
-        }
         if (player.dead || !loadout?.slots[targetSlot] || targetSlot === loadout.activeSlot) return false;
         loadout.activeSlot = targetSlot;
         playSfx("grenadeRoll", player.id);
@@ -6303,7 +6425,6 @@
           if (loadout.reloads[id] > 1e-9) continue;
           loadout.ammo[id] = expeditionWeapon(player, id).magazine;
           delete loadout.reloads[id];
-          if (id==="pistol" && game.expedition.currentRoomId==="arms") advanceLesson(player,8);
         }
         if (firingId && wait <= dt + 1e-9) fireExpeditionWeapon(player, Math.min(wait, dt), dt);
       }
@@ -6343,11 +6464,7 @@
           grenade.angle += travel / spec.rollRadius * grenade.spin;
           if (grenade.fuse <= 0) {
             const owner = game.players.find((player) => player.id === grenade.ownerPlayerId);
-            if (owner) {
-              expeditionBlast(owner, grenade.x, grenade.y, EXPEDITION_GRENADE.radius, grenade.damage);
-              if (game.expedition.currentRoomId==="throw" && game.enemies.some(e=>e.training &&
-                Math.hypot(e.x-grenade.x,e.y-grenade.y)<=e.radius+EXPEDITION_GRENADE.radius)) advanceLesson(owner,10);
-            }
+            if (owner) expeditionBlast(owner, grenade.x, grenade.y, EXPEDITION_GRENADE.radius, grenade.damage);
             playSfx("grenade", grenade.ownerPlayerId);
           } else active.push(grenade);
         }
@@ -6445,7 +6562,7 @@
         if (weapon.magazine !== null) {
           const ammo = expeditionAmmo(player, id);
           if (ammo <= 0) {
-            if (trainingStep(player)!==8 && beginExpeditionReload(player)) loadout.reloads[id] -= timeAfterShot;
+            if (beginExpeditionReload(player)) loadout.reloads[id] -= timeAfterShot;
             return false;
           }
           burstCount = Math.min(burstCount, ammo);
@@ -6490,19 +6607,15 @@
         return true;
       }
 
-      function hasTrainingGrenade(player) {
-        return game.expedition?.currentRoomId==="throw" && trainingStep(player)===10;
-      }
-
       function useExpeditionGrenade(player) {
         const loadout = player.expeditionLoadout;
-        const practice=hasTrainingGrenade(player);
-        if (!loadout || player.dead || (practice ? game.expedition.grenades.some(g=>g.ownerPlayerId===player.id) : loadout.grenades<=0)) return false;
-        if (!practice) { loadout.grenades--; saveExpRun(); }
+        if (!game.expedition?.grenadesUnlocked || !loadout || player.dead || loadout.grenades<=0) return false;
+        loadout.grenades--;
+        saveExpRun();
         game.expedition.grenades.push({
           x: player.x, y: player.y, fuse: EXPEDITION_GRENADE.fuse, bounce: 0,
           vx: Math.cos(player.aimAngle), vy: Math.sin(player.aimAngle), ownerPlayerId: player.id,
-          damage: EXPEDITION_GRENADE.damage + (practice ? 0 : expBonus(player, "grenadeDamage")),
+          damage: EXPEDITION_GRENADE.damage + expBonus(player, "grenadeDamage"),
           remainingDistance: EXPEDITION_GRENADE.range,
           speed: EXPEDITION_GRENADE.rollSpeed,
           angle: 0, spin: player.id === 1 ? 1 : -1
@@ -6590,7 +6703,8 @@
         const stats = expElement(root, "div", "exp-line exp-stats");
         expElement(stats, "span", "", "Lv. " + progress.level + "　HP " + formatDamageAmount(Math.max(0, player.hp)) + "/" + player.maxHp
           + "　EXP " + progress.xp + "/" + expRequired(progress.level));
-        expElement(stats, "span", "", t("exp.loadout.grenades", { count: data.grenades }) + "　HEAL " + player.healCharges + "/2");
+        const grenades = game.expedition.grenadesUnlocked ? t("exp.loadout.grenades", { count: data.grenades }) + "　" : "";
+        expElement(stats, "span", "", grenades + "HEAL " + player.healCharges + "/2");
         expElement(stats, "span", "", "COIN " + game.expedition.wallet.hundredths / 100 + "　SP " + progress.skillPoints);
         expElement(root, "div", "exp-line exp-caption", t("exp.loadout.owned") + "  —  " +
           (player.dead ? expText("ダウン中","Downed") : game.expedition.combatLocked ? t("exp.loadout.needClear") : expText("武器枠を選択してから装備する武器を選択", "Select a slot, then a weapon")));
@@ -6730,10 +6844,13 @@
           const limit = heal ? 2 : EXPEDITION_GRENADE.capacity;
           const count = p => heal ? p.healCharges : p.expeditionLoadout.grenades;
           const recipients = game.players.filter(p=>count(p)<limit);
+          const unlock = !heal && !game.expedition.grenadesUnlocked;
           return { key, price, name: heal ? expText("回復アイテム","Medkit") : t("action.grenade"),
-            note: game.players.map(p=>"P"+p.id+" "+count(p)+"/"+limit).join("　"),
-            blocked: recipients.length ? "" : "MAX",
+            note: (unlock ? expText("初回購入で解放　","First purchase unlocks use · ") : "") +
+              game.players.map(p=>"P"+p.id+" "+count(p)+"/"+limit).join("　"),
+            blocked: unlock || recipients.length ? "" : "MAX",
             apply: () => {
+              if (!heal) game.expedition.grenadesUnlocked = true;
               for (const p of recipients) {
                 if (heal) p.healCharges++;
                 else p.expeditionLoadout.grenades++;
@@ -7172,6 +7289,7 @@
       function grantExpeditionTestWeapons() {
         if (!EXP_DEV || !game.expedition || game.expedition.combatLocked || expeditionRoom()?.id !== "hub") return;
         if(game.expedition.race)game.expedition.race.invalid=true;
+        game.expedition.grenadesUnlocked = true;
         for (const id of EXPEDITION_WEAPON_IDS) grantSharedWeapon(id);
         for (const player of game.players) {
           const loadout = player.expeditionLoadout;
@@ -7194,15 +7312,20 @@
       function trainingMin() {
         return Math.min(...game.players.map(trainingStep));
       }
-      function advanceLesson(p,step) {
+      function advanceLesson(p,step,next=step+1) {
         const s = game.expedition;
         if (!s || s.story.tutorialDone || trainingStep(p)!==step) return;
-        s.story.lessons[p.id-1]++;
+        s.story.lessons[p.id-1]=next;
         s.story.tutorial = Math.max(s.story.tutorial,trainingMin());
         const range = TRAINING_STEPS[s.currentRoomId];
         if (range && trainingMin()>=range[1]) s.roomStates[s.currentRoomId].cleared = true;
         burst(p.x,p.y,"#79D6EC",9);
         saveExpRun();
+      }
+
+      function expMapUnlocked() {
+        const {story} = game.expedition;
+        return story.tutorialDone || story.gate || trainingMin()>=13;
       }
 
       function lessonLocked(room,dir) {
@@ -7256,17 +7379,24 @@
           p.assistTime=0;
           if (practicingHeal(p)) p.hp=p.maxHp-1;
           if (room.id==="ready" && !s.story.tutorialDone) p.hp=p.maxHp;
-          if (room.id==="arms" && trainingStep(p)===8) {
-            const max = expeditionWeapon(p,"pistol").magazine;
-            if (expeditionAmmo(p,"pistol")===max) p.expeditionLoadout.ammo.pistol=max-1;
+          if (!s.story.tutorialDone) {
+            // Preserve the saved lesson numbers while bypassing retired training steps.
+            const step = trainingStep(p);
+            if (room.id==="arms" && (step===5 || step===6)) s.story.lessons[p.id-1]=7;
+            if (room.id==="arms" && step===8) s.story.lessons[p.id-1]=9;
+            if (room.id==="throw" && (step===9 || step===10)) s.story.lessons[p.id-1]=11;
+            if (room.id==="evade" && step===12) s.story.lessons[p.id-1]=13;
           }
         }
         if (room.bossId==="tutorial" && !s.bosses.includes(room.bossId) && (!s.story.tutorialDone||repeatWarden(s))) {
           spawnWarden();
         }
         if (s.story.tutorialDone) return;
-        if (["start","arms","throw"].includes(room.id) && trainingMin()<TRAINING_STEPS[room.id][1]) {
-          game.enemies.push({type:"target",training:true,x:800,y:room.id==="throw"?300:340,
+        const range = TRAINING_STEPS[room.id];
+        s.story.tutorial = Math.max(s.story.tutorial,trainingMin());
+        if (range && trainingMin()>=range[1]) s.roomStates[room.id].cleared=true;
+        if (["start","arms"].includes(room.id) && trainingMin()<range[1]) {
+          game.enemies.push({type:"target",training:true,x:800,y:340,
             radius:36,hp:Infinity,maxHp:Infinity,color:"#ffcf79",targetName:expText("訓練標的","TRAINING")});
         }
       }
@@ -7276,16 +7406,14 @@
         if (id==="ladder") return {kind:"up",x:800,y:470};
         if (s.story.tutorialDone) return;
         if (id==="arms" && trainingMin()===2) return {kind:"pistol",x:800,y:655};
-        if (id==="throw" && trainingMin()===9) return {kind:"grenade",x:800,y:630};
         if (id==="warden" && s.bosses.includes("tutorial") && !s.story.shotgun) return {kind:"shotgun",x:800,y:500};
       }
 
-      function trainingInteract(p) {
-        const s=game.expedition, item=trainingItem();
-        if (!item || Math.hypot(item.x-p.x,item.y-p.y)>92 || s.drill) return false;
+      function collectTrainingItem(p,item) {
+        const s=game.expedition;
+        if (!item || Math.hypot(item.x-p.x,item.y-p.y)>58) return false;
         if (item.kind==="up") {
-          if (p.id!==1) return true;
-          if (!s.story.tutorialDone && (!s.story.shotgun || !s.bosses.includes("tutorial"))) return true;
+          if (p.id!==1 || (!s.story.tutorialDone && (!s.story.shotgun || !s.bosses.includes("tutorial")))) return false;
           s.story.tutorialDone=true;
           s.story.tutorial=16;
           return enterExpeditionRoom("home","stairs");
@@ -7297,9 +7425,9 @@
           saveExpRun();
         } else if (item.kind==="pistol") {
           grantSharedWeapon(EXP_WEAPON_SOURCES.initial);
-          advanceLesson(p,2);
-        } else advanceLesson(p,9);
-        return true;
+          for (const q of game.players) advanceLesson(q,2);
+        }
+        return false;
       }
 
       function practicingHeal(p) {
@@ -7346,9 +7474,8 @@
 
       function drillCandidate() {
         const s=game.expedition;
-        if (s.story.tutorialDone) return;
-        const step=s.currentRoomId==="guard"?11:s.currentRoomId==="evade"?12:-1;
-        return game.players.find(p=>trainingStep(p)===step);
+        if (s.story.tutorialDone || s.currentRoomId!=="guard") return;
+        return game.players.find(p=>trainingStep(p)===11);
       }
 
       function updateTrainingDrill(dt) {
@@ -7357,13 +7484,12 @@
         if (!d) {
           const p=drillCandidate();
           if (!p || Math.hypot(p.x-800,p.y-600)>58) return false;
-          const parry=trainingStep(p)===11;
           p.x=800;p.y=600;p.facing=p.aimAngle=-Math.PI/2;
           for (const partner of game.players) {
             if (partner!==p && Math.hypot(partner.x-800,partner.y-600)<68) partner.x=690;
           }
           p.parryLock=p.parryTimer=p.activeCooldown=p.invulnerable=0;
-          d=s.drill={p,parry,action:parry?"parry":"skill",delay:.6,held:true,
+          d=s.drill={p,parry:true,action:"parry",delay:.6,held:true,
             shot:{x:800,y:290,vx:0,vy:280,owner:"enemy",radius:8,life:3,color:"#ff807b"}};
           game.bullets=[];
           resetExpInput();
@@ -7384,7 +7510,7 @@
           return true;
         }
         if (d.delay>0) { d.delay-=dt;return true; }
-        if (d.parry && shot.y>=566) {
+        if (shot.y>=566) {
           if (!pressed) return true;
           p.parryLock=0;
           triggerParry(p);
@@ -7393,22 +7519,7 @@
           d.success=.85;
           return true;
         }
-        if (!d.parry && pressed && !d.used) {
-          d.used=true;
-          const prior=p.activeSkill;
-          p.activeSkill="dodge";
-          activateSkill(p,{x:1,y:0});
-          p.activeSkill=prior;
-        }
         shot.y+=shot.vy*dt;
-        if (!d.parry && shot.y>=577) {
-          if (d.used && Math.hypot(p.x-shot.x,p.y-shot.y)>p.radius+shot.radius) {
-            advanceLesson(p,12);
-            d.success=.85;
-          } else {
-            shot.y=290;d.delay=.8;d.retry=true;d.used=false;p.activeCooldown=0;
-          }
-        }
         return true;
       }
 
@@ -8362,6 +8473,7 @@
         const arena=rematchSite();
         if(arena&&Math.hypot(p.x-800,p.y-500)<=90)return arena;
         return expeditionRoom()?.sites?.find(site => site.position && site.kind !== "warp" && !expTaken(site)
+          && !site.reward && site.kind !== "gate"
           && Math.hypot(p.x - site.position[0], p.y - site.position[1]) <= 90);
       }
 
@@ -8372,15 +8484,8 @@
       function interactExpSite(p) {
         const s = game.expedition, site = nearExpSite(p);
         if (p.dead || s.victory>0 || expAlly(p) || s.combatLocked || game.state !== "playing") return;
-        if (trainingInteract(p) || !site) return;
+        if (!site) return;
         if(site.kind==="rematch")return chooseRematch(p,site);
-        if (site.lock && !s.openLocks.includes(site.lock)) {
-          if (site.lock==="dual" ? !["armor","power"].every(id=>s.fieldKeys.includes(id)) : !s.fieldKeys.includes(site.lock)) return fieldNotice(expText("必要な鍵：","Requires: ")+keyLabel(site.lock));
-          s.openLocks.push(site.lock);
-          fieldNotice(expText("解錠 · ","Unlocked · ")+keyLabel(site.lock));
-          saveExpRun();
-          if (site.kind==="gate") return;
-        }
         if (site.to) {
           if (p.id===1) enterExpeditionRoom(site.to,site.entry);
           else { s.message="exp.notice.playerOneLeads";s.messageTimer=1.5; }
@@ -8391,32 +8496,54 @@
           expMenu.openedBy = p.id;
           return openExpeditionLoadout(site.storeId);
         }
-        if (site.reward) {
-          let r = site.reward.boss ? {weapon:bossLoot(site.reward.boss)} : site.reward.exploration
-            ? { weapon: s.rewards.exploration[site.reward.exploration] } : site.reward;
-          if(s.run.loop&&r.weapon&&s.ownedWeapons.includes(r.weapon))r={coins:DUPLICATE_VALUE[r.weapon]};
-          const collected = (site.kind === "pickup" || site.kind==="key") ? s.pickups : s.chests;
-          if (collected.includes(site.id)) return;
-          const l = p.expeditionLoadout;
-          if (p.healCharges + (r.heal || 0) > 2 || l.grenades + (r.grenade || 0) > EXPEDITION_GRENADE.capacity) {
-            s.notice = expText("所持上限です","Inventory full");
-            s.messageTimer = 2;
-            return;
+      }
+
+      function updateExpeditionPickups() {
+        const s = game.expedition;
+        if (s.combatLocked || s.victory || s.drill) return false;
+        const sites = expeditionRoom().sites || [];
+        for (const p of game.players) {
+          if (p.dead) continue;
+          if (collectTrainingItem(p,trainingItem())) return true;
+          for (const site of sites) {
+            if ((!site.reward && site.kind!=="gate") || expTaken(site)) continue;
+            const [x,y] = site.position;
+            const distance = Math.hypot(p.x-x,p.y-y);
+            if (site.lock && !s.openLocks.includes(site.lock) && distance<=90) {
+              const keys = site.lock==="dual" ? ["armor","power"] : [site.lock];
+              if (!keys.every(id=>s.fieldKeys.includes(id))) continue;
+              s.openLocks.push(site.lock);
+              fieldNotice(expText("解錠 · ","Unlocked · ")+keyLabel(site.lock));
+              saveExpRun();
+            }
+            if (site.reward && distance<=58 && (!site.lock || s.openLocks.includes(site.lock))) collectExpReward(p,site);
           }
-          collected.push(site.id);
-          if (r.key && !s.fieldKeys.includes(r.key)) s.fieldKeys.push(r.key);
-          s.wallet.hundredths += (r.coins || 0) * 100;
-          if (r.weapon) grantSharedWeapon(r.weapon);
-          for (const q of game.players) {
-            if (r.level) awardExpLevel(q);
-            if (r.xp) awardExp(q, r.xp);
-          }
-          p.healCharges += r.heal || 0;
-          l.grenades += r.grenade || 0;
-          s.notice = expText("取得 · ","Received · ") + [r.key && keyLabel(r.key), r.weapon && t(EXPEDITION_WEAPONS[r.weapon].nameKey),
-            r.coins && r.coins + " C", r.level && "+1 Lv", r.xp && r.xp + " EXP",
-            r.heal && "+" + r.heal + " HEAL", r.grenade && "+" + r.grenade + " GRENADE"].filter(Boolean).join(" / ");
-        } else return;
+        }
+        return false;
+      }
+
+      function collectExpReward(p,site) {
+        const s = game.expedition;
+        let r = site.reward.boss ? {weapon:bossLoot(site.reward.boss)} : site.reward.exploration
+          ? { weapon: s.rewards.exploration[site.reward.exploration] } : site.reward;
+        if(s.run.loop&&r.weapon&&s.ownedWeapons.includes(r.weapon))r={coins:DUPLICATE_VALUE[r.weapon]};
+        const collected = (site.kind === "pickup" || site.kind==="key") ? s.pickups : s.chests;
+        if (collected.includes(site.id)) return;
+        const l = p.expeditionLoadout;
+        if (p.healCharges + (r.heal || 0) > 2 || l.grenades + (r.grenade || 0) > EXPEDITION_GRENADE.capacity) return;
+        collected.push(site.id);
+        if (r.key && !s.fieldKeys.includes(r.key)) s.fieldKeys.push(r.key);
+        s.wallet.hundredths += (r.coins || 0) * 100;
+        if (r.weapon) grantSharedWeapon(r.weapon);
+        for (const q of game.players) {
+          if (r.level) awardExpLevel(q);
+          if (r.xp) awardExp(q, r.xp);
+        }
+        p.healCharges += r.heal || 0;
+        l.grenades += r.grenade || 0;
+        s.notice = expText("取得 · ","Received · ") + [r.key && keyLabel(r.key), r.weapon && t(EXPEDITION_WEAPONS[r.weapon].nameKey),
+          r.coins && r.coins + " C", r.level && "+1 Lv", r.xp && r.xp + " EXP",
+          r.heal && "+" + r.heal + " HEAL", r.grenade && "+" + r.grenade + " GRENADE"].filter(Boolean).join(" / ");
         s.messageTimer = 2.4;
         burst(...site.position, "#79D6EC", 15);
         saveExpRun();
@@ -8667,7 +8794,7 @@
       }
 
       function openExpMap(player) {
-        if (expAtlas || player.dead || game.expedition?.victory>0 || game.expedition?.drill || game.state !== "playing") return;
+        if (expAtlas || player.dead || game.expedition?.victory>0 || game.expedition?.drill || game.state !== "playing" || !expMapUnlocked()) return;
         expMenu.openedBy = player.id;
         openExpeditionLoadout(false, true);
         const s = game.expedition;
@@ -11818,7 +11945,7 @@
         }
         if (enemy.training && game.expedition?.currentRoomId === "arms") {
           const shooter = game.players.find(p => p.id === bullet.ownerPlayerId);
-          if (shooter) advanceLesson(shooter, 7);
+          if (shooter) advanceLesson(shooter, 7, 9);
         }
         damageEnemy(enemy, playerShotDamage(bullet, enemy), bullet.shotDamageState ? bullet.shotId : null, bullet);
         if (bullet.hitEnemies) bullet.hitEnemies.push(enemy);
@@ -11998,7 +12125,7 @@
               }
               if ((game.mode === "shield" && bullet.owner === "enemy" && shieldBlocksBullet(player, bullet))
                 || (player.activeParryTimer > 0 && distance < player.radius + bullet.radius)
-                || (player.parryTimer > 0 && distance < player.radius + bullet.radius + 16)) {
+                || (player.parryTimer > 0 && distance < player.radius + bullet.radius + PARRY_PROJECTILE_PADDING)) {
                 reflectBullet(bullet, player);
                 break;
               }
@@ -12163,6 +12290,7 @@
         if (game.mode === "expedition") {
           game.expedition.seconds += dt;
           updateExpRevive(dt);
+          if (updateExpeditionPickups()) return;
           updateExpeditionTransitions();
         }
         updateEnemies(dt);
@@ -12793,16 +12921,14 @@
         const s=game.expedition, id=s.currentRoomId, step=trainingStep(p);
         const key=a=>trainingKey(p,a), tr=expText;
         if (s.story.tutorialDone) {
-          if (id==="ladder") return p.id===1 ? key("interact")+tr("  自宅へ上る","  Climb home") : tr("P1が梯子を使用","P1 uses the ladder");
+          if (id==="ladder") return tr("P1が梯子に近づくと自宅へ","P1 approaches the ladder to go home");
           return "";
         }
         if (s.drill) {
           const d=s.drill;
           if (p!==d.p) return tr("仲間の訓練中","Partner training");
-          if (d.success) return d.parry?tr("反射成功！","Reflected!") : tr("回避成功！","Dodged!");
-          if (d.parry) return d.shot.y>=566 ? key("parry")+tr("  今、パリィ！","  PARRY NOW") : tr("弾が迫るまで待つ","Wait for the incoming shot");
-          if (d.delay>0) return d.retry ? tr("もう一度。発射を待つ","Retry · wait for launch") : tr("発射を待つ","Wait for launch");
-          return key("skill")+tr("  回避で射線を外れる","  Dodge out of the firing line");
+          if (d.success) return tr("反射成功！","Reflected!");
+          return d.shot.y>=566 ? key("parry")+tr("  今、パリィ！","  PARRY NOW") : tr("弾が迫るまで待つ","Wait for the incoming shot");
         }
         const range=TRAINING_STEPS[id];
         if (range && step>=range[1] && trainingMin()<range[1]) return tr("完了　仲間を待つ","Done · wait for partner");
@@ -12819,27 +12945,23 @@
           return binding+tr("  黄色の的を狙う","  Aim at the yellow target");
         }
         if (id==="arms" && step<9) {
-          if (step===7 && !expeditionAmmo(p,"pistol")) return key("reload")+tr("  再装填してもう一度","  Reload and try again");
-          if(step===7 && p===touchPlayer() && mobileTouchInputActive())return tr("黄色の的を狙うと自動射撃","Aim at the yellow target to auto-fire");
-          const hints=[
-            ["interact","ピストルを拾う","Pick up the pistol"],["pause","装備メニューを開く","Open equipment"],
-            ["pause","ピストルを WEAPON 01 に装備","Equip pistol in WEAPON 01"],
-            ["weaponNext","空の武器枠2へ切替","Select empty slot 2"],["weaponPrev","武器枠1に戻す","Return to slot 1"],
-            ["fire","黄色の的を撃つ","Shoot the yellow target"],["reload","リロードを完了する","Finish reloading"]];
-          const [action,ja,en]=hints[step-2] || hints[0];
-          return key(action)+"  "+tr(ja,en);
+          if (step===2) return tr("ピストルに近づくと自動取得","Walk over the pistol to pick it up");
+          if (step===3) return key("pause")+tr("  装備メニューを開く","  Open equipment");
+          if (step===4) return key("pause")+tr("  ピストルを武器枠1に装備","  Equip pistol in slot 1");
+          if (!expeditionAmmo(p,"pistol")) return tr("弾切れ時は射撃入力で自動装填","Fire with an empty magazine to auto-reload");
+          if (p===touchPlayer() && mobileTouchInputActive()) return tr("黄色の的を狙うと自動射撃","Aim at the yellow target to auto-fire");
+          return key("fire")+tr("  黄色の的を撃つ","  Shoot the yellow target");
         }
-        if (id==="fork") return s.story.gate?tr("← 西の隔壁が開いた","← West door unlocked"):tr("↑ 北の投擲訓練室へ","↑ Go north to the grenade lab");
-        if (id==="throw" && step<11) return step===9?key("interact")+tr("  練習用グレネードを拾う","  Pick up training grenade"):
-          key("grenade")+tr("  円から的へ投げる・失敗時は補充","  Throw from ring · free retries");
+        if (id==="fork") return s.story.gate?tr("← 西の隔壁が開いた","← West door unlocked"):tr("↑ 北の訓練通路へ","↑ Go north to the training passage");
+        if (id==="throw") return tr("↑ パリィ訓練へ。グレネードは道具屋で解放","↑ Parry training. Buy grenades later to unlock them");
         if (drillCandidate()) return drillCandidate()===p ? tr("水色の円に入る","Stand inside the cyan ring"):tr("順番を待つ","Wait your turn");
         if (id==="evade" && !s.story.gate) return p.id===1 ? key("map")+tr("  マップで分岐地点へ移動","  Travel to Junction on the map"):tr("P1がマップで移動","P1 initiates travel");
         if (id==="ready") return !expeditionWeaponId(p) ? (p.expeditionLoadout.slots.some(Boolean) ? key(p.expeditionLoadout.activeSlot===0?"weaponNext":"weaponPrev")+tr("  装備した武器に切替","  Switch to equipped weapon") : key("pause")+tr("  武器を装備","  Equip a weapon")):
           tr("HP回復　↑ ボス戦へ・手動保存可","HP restored · Save or go north to fight");
         if (id==="warden") return !s.bosses.includes("tutorial")?tr("赤い射線を避けて攻撃","Avoid red firing lines and shoot"):
-          !s.story.shotgun?key("interact")+tr("  中央のショットガンを入手","  Collect shotgun in the center"):
+          !s.story.shotgun?tr("中央のショットガンに近づくと自動取得","Walk over the shotgun at the center to collect it"):
           key("pause")+tr("  武器枠2に装備・切替可　↑ 梯子へ","  Equip slot 2 to switch · ↑ Ladder");
-        if (id==="ladder") return p.id===1 ? key("interact")+tr("  自宅へ上る","  Climb home") : tr("P1が梯子を使用","P1 uses the ladder");
+        if (id==="ladder") return tr("P1が梯子に近づくと自宅へ","P1 approaches the ladder to go home");
         return tr("完了　↑ 北の出口へ","Complete · ↑ North exit");
       }
 
@@ -12889,7 +13011,6 @@
           }
           ctx.fillStyle="#457889";
           for (const r of room.walls) ctx.fillRect(r.x+9,r.y+8,Math.min(74,r.w-18),3);
-          if (room.id==="throw" && trainingMin()<11) ring(800,630,52,"#79d6ec");
         }
         if (item) {
           const {x,y,kind}=item;
@@ -12899,12 +13020,9 @@
             ctx.fillStyle="#ffcb72";
             for (const dx of [-22,17]) ctx.fillRect(x+dx,y-39,5,78);
             for (let dy=-30;dy<=30;dy+=12) ctx.fillRect(x-20,y+dy,40,4);
-          } else if (kind==="grenade") {
-            ctx.fillStyle="#9ee6a7";ctx.fillRect(x-13,y-15,26,34);ctx.fillRect(x-7,y-23,19,6);
-            ctx.fillStyle="#21443e";ctx.fillRect(x-14,y-4,28,7);
           } else drawExpeditionWeaponIcon(ctx,kind,x,y,81);
           ctx.textAlign="center";ctx.font="bold 23px Segoe UI,sans-serif";ctx.fillStyle="#ffe5a7";
-          ctx.fillText(kind==="up"?expText("自宅へ","Home"):kind==="grenade"?expText("練習用","Practice"):t(EXPEDITION_WEAPONS[kind].nameKey),x,y+68);
+          ctx.fillText(kind==="up"?expText("自宅へ","Home"):t(EXPEDITION_WEAPONS[kind].nameKey),x,y+68);
         }
         if (drillCandidate() || d) {
           ring(800,600,58,"#79d6ec");
@@ -12998,7 +13116,7 @@
           ctx.restore();
 
           if (player.parryTimer > 0) {
-            const progress = 1 - player.parryTimer / 0.22;
+            const progress = 1 - player.parryTimer / PARRY_WINDOW;
             ctx.beginPath();
             ctx.arc(player.x, player.y, 24 + progress * 32, 0, Math.PI * 2);
             ctx.strokeStyle = `rgba(255,240,138,${0.9 - progress * 0.55})`;
@@ -13442,20 +13560,21 @@
         ctx.restore();
       }
 
-      function drawExpeditionWeaponHud() {
+      function drawExpeditionWeaponHud(controlsHeight) {
         const players = game.players.filter((player) => player.expeditionLoadout);
         if (!players.length) return;
         const underground=!!expeditionRoom()?.walls;
         const cardWidth = Math.min(underground || expeditionRoom()?.solids ? Math.max(142,viewWidth*.25) : 300, 300, Math.max(108, (viewWidth - 38) / players.length));
         const compact = !!expeditionRoom()?.solids || mobileTouch.classList.contains("is-active");
         const cardHeight = compact ? 50 : 78;
-        const top = Math.max(70, viewHeight - cardHeight - (compact ? 5 : 44));
         players.forEach((player) => {
           const loadout = player.expeditionLoadout;
           if (underground && !loadout.owned.length) return;
           const weaponId = expeditionWeaponId(player);
           const weapon = expeditionWeapon(player);
           const nextId = loadout.slots[(loadout.activeSlot + 1) % 2];
+          const bottom = player.id === 2 || viewWidth < 520 ? controlsHeight : 0;
+          const top = Math.max(70, viewHeight - cardHeight - Math.max(compact ? 5 : 44, bottom));
           const x = player.id === 1 ? 14 : Math.max(14, viewWidth - cardWidth - 14);
           ctx.fillStyle = "#07111ddd";
           ctx.fillRect(x, top, cardWidth, cardHeight);
@@ -13470,7 +13589,7 @@
             const width = cardWidth - 110;
             ctx.fillText("P" + player.id + "  " + t(weapon?.nameKey || "exp.loadout.empty"), x + 62, top + 18, width);
             const ammo = !weapon ? "—" : weapon.magazine === null ? "∞" : expeditionAmmo(player) + "/" + weapon.magazine;
-            ctx.fillText(ammo + "    G " + (hasTrainingGrenade(player) ? "∞" : loadout.grenades), x + 62, top + 35, width);
+            ctx.fillText(ammo + (game.expedition.grenadesUnlocked ? "    G " + loadout.grenades : ""), x + 62, top + 35, width);
             if (loadout.reloads[weaponId] && weapon?.reload) {
               ctx.fillStyle = "#ffcf79";
               ctx.fillRect(x + 62, top + 41, width * clamp(1 - loadout.reloads[weaponId] / weapon.reload, 0, 1), 3);
@@ -13488,7 +13607,8 @@
           ctx.fillText(`P${player.id}  ${weapon ? t(weapon.nameKey) : t("exp.loadout.empty")}`, textX, top + 21, textWidth);
           ctx.fillStyle = "#f1f6fc";
           ctx.font = "800 13px Segoe UI, sans-serif";
-          ctx.fillText(`${ammoText}  ${t("exp.hud.grenade", { count: hasTrainingGrenade(player) ? "∞" : loadout.grenades })}`, textX, top + 39, textWidth);
+          const grenadeText = game.expedition.grenadesUnlocked ? "  " + t("exp.hud.grenade", { count: loadout.grenades }) : "";
+          ctx.fillText(ammoText + grenadeText, textX, top + 39, textWidth);
           if (loadout.reloads[weaponId] && weapon) {
             const ratio = 1 - loadout.reloads[weaponId] / Math.max(0.01, weapon.reload);
             const barWidth = textWidth;
@@ -13508,6 +13628,68 @@
         });
       }
 
+      function drawExpeditionControls() {
+        if (game.state !== "playing" || game.expedition.victory) return 0;
+        const touch = mobileTouchInputActive() ? touchPlayer() : null;
+        const players = game.players.filter(p => p.controlType !== "touch" && p !== touch && !p.dead);
+        if (!players.length) return 0;
+        const sideBySide = players.length === 2 && viewWidth >= 560;
+        const width = Math.min(258,viewWidth-24);
+        const column = (width-16)/2;
+        let bottom = viewHeight-10, up = bottom;
+        ctx.save();
+        ctx.textBaseline = "middle";
+        for (const [index,p] of players.entries()) {
+          const state = expActionState(p);
+          const controls = [
+            ["skill",expText("スキル","Skill"),"skill"],
+            ["grenade",t("action.grenade"),"grenade"],
+            ["heal",expText("回復","Heal"),"heal"],
+            ["reload",t("action.reload"),"reload"],
+            ["fire",expText("射撃","Fire"),"fire"],
+            ["autoAim",expText("自動照準","Auto aim"),"autoAim"],
+            ["parry",expText("パリィ","Parry"),"parry"],
+            ["map",expText("マップ","Map"),"map"],
+            ["weapon",expText("武器切替","Switch weapon"),p.expeditionLoadout.activeSlot ? "weaponPrev" : "weaponNext"],
+            ["interact",state.ally ? expText("蘇生","Revive") : state.site?.kind === "npc" ? expText("話す","Talk") : expText("使う","Use"),"interact"],
+            ["pause",expText("メニュー","Menu"),"pause"]
+          ].filter(([action])=>state[action]);
+          if (!controls.length) continue;
+          const height = 24 + Math.ceil(controls.length/2)*20;
+          const x = viewWidth-12-width-(sideBySide ? (1-index)*(width+8) : 0);
+          const y = bottom-height;
+          up = Math.min(up,y);
+          if (!sideBySide) bottom = y-6;
+          ctx.fillStyle = "#0b1723ee";
+          ctx.fillRect(x,y,width,height);
+          ctx.font = "bold 11px Segoe UI, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillStyle = p.id === 1 ? "#8debd7" : "#94c7ff";
+          ctx.fillText("P"+p.id+"  ·  "+expDeviceName(p.controlType),x+8,y+10,width-16);
+          const bindings = expBindings[p.controlType]["p"+p.id];
+          controls.forEach(([action,label,binding],i)=>{
+            const left = x+8+(i%2)*column;
+            const top = y+20+Math.floor(i/2)*20;
+            const key = expBindingLabel(bindings[binding]);
+            const keyWidth = Math.min(column*.49,Math.max(22,ctx.measureText(key).width+8));
+            const cue = state.cues[action];
+            ctx.fillStyle = cue ? "#755525" : "#20364a";
+            ctx.fillRect(left,top,keyWidth,17);
+            if (cue) {
+              ctx.strokeStyle = "#ffe079";
+              ctx.strokeRect(left,top,keyWidth,17);
+            }
+            ctx.fillStyle = cue ? "#fff5cb" : "#f0f5fb";
+            ctx.textAlign = "center";
+            ctx.fillText(key,left+keyWidth/2,top+8.5,keyWidth-5);
+            ctx.textAlign = "left";
+            ctx.fillText(label,left+keyWidth+5,top+8.5,column-keyWidth-8);
+          });
+        }
+        ctx.restore();
+        return up < viewHeight-10 ? viewHeight-up+6 : 0;
+      }
+
       function drawExpProgressHud() {
         const state = game.expedition;
         const touch = mobileTouch.classList.contains("is-active");
@@ -13517,10 +13699,15 @@
         const x = guide ? 6 : touch ? (viewWidth - width) / 2 : 10;
         const levelUp = game.players.filter(p => p.expLevelFlash > 0);
         let status = state.combatLocked ? t("exp.combat") : state.messageTimer > 0 ? t(state.message) : "";
-        const near = game.players.find(p => !p.dead && nearExpSite(p));
-        if (near && !state.combatLocked && state.messageTimer <= 0) {
-          const key = near.controlType === "touch" ? "USE" : expBindingLabel(expBindings[near.controlType]["p" + near.id].interact);
-          status = (room.solids ? "P"+near.id+"  " : "") + key + " · " + expSiteLabel(nearExpSite(near));
+        if (!state.combatLocked && state.messageTimer <= 0) {
+          for (const p of game.players) {
+            const site = !p.dead && nearExpSite(p);
+            if (!site) continue;
+            const key = (touch && p===touchPlayer()) ? (site.kind==="npc" ? expText("話す","Talk") : "USE")
+              : expBindingLabel(expBindings[p.controlType]["p" + p.id].interact);
+            status = (room.solids ? "P"+p.id+"  " : "") + key + " · " + expSiteLabel(site);
+            break;
+          }
         }
         if (levelUp.length) status = levelUp.map(p => "P" + p.id + "   Lv." + p.expeditionProgress.level).join("  ") + "  LEVEL UP";
         if (state.notice && state.messageTimer > 0) status = state.notice;
@@ -13555,7 +13742,8 @@
           ctx.textAlign = "left";
           ctx.fillStyle = p.dead ? "#ff8792" : i ? "#93c4ff" : "#87efdb";
           ctx.fillText("P" + p.id + "   Lv." + data.level + "   HP " + formatDamageAmount(Math.max(0,p.hp)) + "/" + p.maxHp +
-            "   HEAL " + p.healCharges + "   " + (p.dead ? "DOWN" : p.activeCooldown > 0 ? p.activeCooldown.toFixed(1) + "s" : EXP_ACTIVES[p.activeSkill].label + " ✓"), left, 34, span - 16);
+            "   HEAL " + p.healCharges + "   " + (p.dead ? "DOWN" : !p.activeSkill ? "" :
+              p.activeCooldown > 0 ? p.activeCooldown.toFixed(1) + "s" : EXP_ACTIVES[p.activeSkill].label + " ✓"), left, 34, span - 16);
           const required = expRequired(data.level);
           ctx.font = "bold 10px Segoe UI, sans-serif";
           ctx.fillStyle = "#dceaf2";
@@ -13576,7 +13764,7 @@
         if (game.mode === "expedition" && game.expedition) {
           if (expMenu.town) { ctx.restore(); return; }
           drawExpProgressHud();
-          drawExpeditionWeaponHud();
+          drawExpeditionWeaponHud(drawExpeditionControls());
           if (game.state === "playing" && game.players.filter(p => p.controlType === "gamepad").length > getConnectedGamepads().length) {
             ctx.fillStyle = "#ffb36b";
             ctx.font = "12px Segoe UI, sans-serif";
