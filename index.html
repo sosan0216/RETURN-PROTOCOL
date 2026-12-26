@@ -40,11 +40,131 @@
     }
 
     #menu {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(6px, 1.6vh, 18px);
+      padding: clamp(8px, 2vw, 26px);
       overflow-y: auto;
+      background: radial-gradient(ellipse at 50% 38%, #152d3ceb, #060e19f7 73%);
     }
-
-    #menu > .card {
-      margin-block: auto;
+    #menu.hidden, #menu [hidden] { display: none; }
+    .title-utility {
+      display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
+      gap: 6px; width: min(1100px, 100%);
+    }
+    .title-utility button, .title-utility select {
+      width: auto; min-height: 38px; padding: 4px 10px; margin: 0;
+      font-size: clamp(11px, 1.6vw, 13px);
+    }
+    .title-utility label > span {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+    }
+    .title-utility .title-player-badge {
+      max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      border-radius: 18px; border-color: #55847f; color: #abf5e7;
+    }
+    .title-utility #enemyCodexButton { margin-top: 0; }
+    .title-utility .fullscreen-button { position: static; min-width: 0; }
+    .title-utility #enemyCodexButton::before { content: "👾 "; }
+    .title-utility #rankingButton::before { content: "🏆 "; }
+    #menu > .title-core {
+      display: grid; width: min(800px, 100%); gap: clamp(8px, 2vh, 18px);
+      margin-block: auto; padding: clamp(12px, 3vw, 30px);
+      background: linear-gradient(150deg, #172b3ce8, #0b1421f5 68%);
+    }
+    .title-logo { text-align: center; }
+    .title-logo h1 { font-size: clamp(26px, 6vw, 58px); font-weight: 900; letter-spacing: .07em; }
+    .title-logo span { color: #9bf0e2; }
+    .title-core .title-players { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 0; }
+    .title-players label, .title-launch-options label { min-width: 0; gap: 4px; }
+    .title-players select, .title-launch-options select { width: 100%; min-height: 38px; }
+    .title-modes h2 { margin: 0 0 6px; color: #cbd8e8; font-size: 13px; font-weight: 600; }
+    .title-mode-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+    .title-mode-grid button {
+      width: 100%; min-height: 42px; padding: 5px 7px; line-height: 1.2;
+      border: 1px solid #3b506b; background: #111e2d; color: #e1edf8;
+      font-size: clamp(11px, 1.8vw, 15px);
+    }
+    .title-mode-grid button:hover { background: #20364a; }
+    .title-mode-grid button[aria-pressed=true] {
+      border-color: #72e6d0; background: #183b41; color: #dbfff6;
+      box-shadow: inset 0 0 0 1px #72e6d055;
+    }
+    .title-mode-rules {
+      min-height: 44px; margin: 0; padding: 7px 10px; border-left: 3px solid #72e6d0;
+      background: #09131fd9; color: #d1e1ee; font-size: 13px; line-height: 1.4;
+      display: flex; align-items: center;
+    }
+    .title-launch { display: grid; gap: 7px; }
+    .title-launch-options { display: flex; gap: 8px; }
+    .title-launch-options:has(> :not(.hidden)) > label { flex: 1; }
+    .title-launch-options:not(:has(> :not(.hidden))) { display: none; }
+    .title-launch-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+    .title-launch-actions #start { min-height: 50px; font-size: clamp(16px,2vw,21px); }
+    .title-launch-actions #expLoadFiles { min-height: 44px; margin: 0; padding: 5px 10px; }
+    .title-launch #checkpointSaveStatus, #menu > #fullscreenStatus { margin: 0; }
+    .title-dialog {
+      width: min(760px, calc(100% - 22px)); max-height: calc(100dvh - 20px);
+      padding: 0; border: 1px solid #49677d; border-radius: 14px; overflow: auto;
+      color: #eef5ff; background: #101c2a; box-shadow: 0 18px 70px #000a;
+    }
+    .title-dialog::backdrop { background: #030a14cb; }
+    .title-dialog-content { padding: clamp(12px,2.5vw,24px); }
+    .title-dialog-head, .title-secondary-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;
+    }
+    .title-dialog-head h2, .title-secondary-head h1 { font-size: clamp(19px, 4vw, 30px); margin: 0; }
+    .title-dialog-head button, .title-secondary-head button { width: auto; min-height: 40px; padding: 5px 10px; }
+    .title-secondary-head button::before { content: "× "; }
+    .title-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin-bottom: 14px; }
+    .title-tabs button { padding: 4px; font-size: clamp(11px,2vw,14px); }
+    .title-tabs button[aria-pressed=true] { border-color: #72e6d0; background: #183b41; color: #ddfff8; }
+    .title-dialog .title-general { margin-bottom: 10px; }
+    .title-dialog #titleControlScope { margin-bottom: 10px; }
+    .title-dialog #controllerStatus { margin: 0 0 8px; }
+    .title-config-inline > button { display: none; }
+    .title-guide-groups { display: grid; gap: 12px; }
+    .title-guide-groups h3 { margin: 0; color: #a2efe1; font-size: 14px; }
+    .title-guide-groups ul { padding-inline-start: 20px; margin: 5px 0; }
+    .title-guide-groups li + li { margin-top: 5px; }
+    @media (max-height: 495px) and (min-width: 540px) {
+      #menu { padding: 7px 12px; gap: 6px; }
+      #menu > .title-core {
+        padding: 10px; gap: 7px 14px; grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+        grid-template-areas: "logo players" "modes modes" "rules launch";
+      }
+      .title-logo { grid-area: logo; text-align: left; align-self: center; }
+      .title-logo h1 { font-size: clamp(21px,4.2vw,42px); }
+      .title-core .title-players { grid-area: players; align-self: center; gap: 5px; }
+      .title-players label, .title-launch-options label { font-size: 11px; }
+      .title-players select, .title-launch-options select { min-height: 34px; padding-inline: 5px; font-size: 12px; }
+      .title-modes { grid-area: modes; }
+      .title-mode-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+      .title-mode-grid button { min-height: 37px; overflow-wrap: anywhere; }
+      .title-mode-rules { grid-area: rules; align-self: start; }
+      .title-launch { grid-area: launch; }
+      .title-launch-actions #start, .title-launch-actions #expLoadFiles { min-height: 42px; }
+      .title-launch #checkpointSaveStatus { font-size: 10px; }
+      .title-utility button, .title-utility select { min-height: 34px; }
+    }
+    @media (max-height: 495px) and (min-width: 540px) and (max-width: 660px) {
+      .title-utility { flex-wrap: nowrap; gap: 4px; }
+      .title-utility button, .title-utility select { min-height: 33px; padding: 3px 5px; font-size: 10.5px; }
+      .title-utility button { min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+      #menu > .title-core { padding: 8px; gap: 5px 9px; grid-template-areas: "logo players" "modes modes" "rules rules" "launch launch"; }
+      .title-modes h2 { margin-bottom: 4px; }
+      .title-mode-grid { gap: 4px; }
+      .title-mode-grid button { min-height: 33px; }
+      .title-mode-rules { min-height: 32px; padding-block: 4px; font-size: 12px; }
+      .title-launch { grid-template-columns: minmax(0,.7fr) minmax(0,1.3fr); align-items: end; gap: 4px 8px; }
+      .title-launch-options label { gap: 2px; }
+      .title-launch:not(:has(.title-launch-options > :not(.hidden))) .title-launch-actions,
+      .title-launch #checkpointSaveStatus { grid-column: 1 / -1; }
+    }
+    @media (max-width: 539px) {
+      .title-core .title-players { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .title-general { grid-template-columns: minmax(0,1fr); }
     }
 
     .card {
@@ -218,6 +338,21 @@
     }
 
     .shop-item.is-selected-p2 { outline: 2px solid #6eafff; outline-offset: 2px; }
+    .upgrade-preview:empty { display: none; }
+    .upgrade-chart {
+      margin: 4px 0; padding: 6px 8px; border: 1px solid #344a61; border-radius: 6px;
+      background: #0b1725; font: 12px/1.3 "Segoe UI", sans-serif;
+    }
+    .upgrade-chart strong { display: block; margin: 0 0 4px; color: #e3eef8; }
+    .upgrade-chart-row {
+      display: grid; grid-template-columns: auto minmax(24px,1fr) auto; align-items: center; gap: 6px;
+      color: #cbd9e6; font-variant-numeric: tabular-nums;
+    }
+    .upgrade-chart-row + .upgrade-chart-row { margin-top: 4px; }
+    .upgrade-chart-track { height: 6px; background: #273a4e; border-radius: 3px; }
+    .upgrade-chart-track span { display: block; height: 100%; border-radius: inherit; background: #7696b0; }
+    .upgrade-chart-next .upgrade-chart-track span { background: #72e6d0; }
+    .upgrade-chart-next > :last-child { color: #aef8ea; }
 
     .shop-purchase:disabled {
       color: #8290a1;
@@ -501,19 +636,53 @@
     .enemy-codex-list {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
       gap: 10px;
       margin: 20px 0;
     }
 
     .enemy-codex-entry {
-      display: grid;
-      grid-template-columns: 44px minmax(0, 1fr);
-      gap: 12px;
-      padding: 12px;
       border: 1px solid #3b506b;
       border-radius: 8px;
       background: #101b2a;
     }
+
+    .enemy-codex-entry button {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #d7e5ef;
+      text-align: left;
+    }
+    .enemy-codex-entry button:hover { background: #1b2c40; }
+    .enemy-codex-entry button::after { content: "▾"; }
+    .enemy-codex-entry button[aria-expanded=true]::after { content: "▴"; }
+    .enemy-codex-details { margin: 0 12px; padding: 8px 0 12px; border-top: 1px solid #3b506b; }
+    .enemy-codex-details dt { margin-top: 8px; color: #eef5ff; font-weight: 700; font-size: 13px; }
+    .enemy-codex-details dd {
+      margin: 3px 0 0;
+      color: #b6c4d6;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .codex-demo { margin: 12px 0 0; }
+    .codex-demo canvas {
+      position: static; display: block; width: 100%; height: auto; aspect-ratio: 9 / 4;
+      border: 1px solid #3b506b; border-radius: 6px; background: #091523;
+    }
+    .codex-demo figcaption { margin-top: 4px; color: #aebed0; font-size: 11px; }
+    .enemy-codex-entry .codex-demo button {
+      display: inline-block; width: auto; min-height: 34px; margin: 6px 0;
+      padding: 4px 10px; border: 1px solid #3b506b; background: #20364a; font-size: 12px;
+    }
+    .enemy-codex-entry .codex-demo button::after { content: none; }
+    .enemy-codex-entry .codex-demo button:hover { background: #365970; }
 
     .enemy-codex-icon {
       width: 34px;
@@ -753,6 +922,20 @@
     #mobileTouch.exp-touch .touch-pause { width: clamp(36px, 11vmin, 50px); min-height: 0; aspect-ratio: 1; }
     .xp-switch .exp-card { width: 100%; }
     #expConfig .binding-group button[aria-pressed=true] { background: #285065; }
+    #expMinimap {
+      position: fixed; top: 96px; left: 10px; z-index: 4;
+      width: clamp(124px, 18vw, 180px); height: clamp(86px, 20vh, 125px);
+      border: 1px solid #69899c; border-radius: 8px; background: #0b1723df; overflow: hidden;
+      pointer-events: none;
+    }
+    #expMinimap[hidden] { display: none; }
+    #expMinimap canvas { position: static; display: block; width: 100%; height: 100%; }
+    #expMinimap button {
+      position: absolute; top: 4px; right: 4px; width: auto; min-width: 32px; max-width: 90%; min-height: 28px; padding: 3px 6px;
+      border: 1px solid #8bb0c4; border-radius: 5px; background: #20364a; color: white;
+      font: bold 12px/1.25 sans-serif; pointer-events: auto;
+    }
+    #expMinimap button:hover, #expMinimap button:focus-visible { background: #365970; }
     #expAtlas {
       position: fixed; inset: 0; margin: auto; z-index: 90; box-sizing: border-box;
       width: min(96vw, 940px); height: min(94dvh, 720px); padding: clamp(6px,1.5vh,16px);
@@ -825,35 +1008,24 @@
   </div>
 
   <section class="panel" id="menu">
-    <div class="card">
-      <p class="eyebrow">CO-OP SURVIVAL / 1–2 PLAYERS</p>
-      <h1>RETURN<br>PROTOCOL</h1>
-      <p class="intro" data-i18n="menu.intro">キャンペーン、無限に続くエンドレス、盾で敵弾を返すPvE、能力を賭けて戦う2人対戦、射撃場からモードを選択。</p>
-      <div class="settings">
-        <label><span data-i18n="label.language">言語 / Language</span>
+    <header class="title-utility" aria-label="Title controls">
+      <label><span data-i18n="label.language">言語 / Language</span>
           <select id="languageSelect" aria-label="Language">
             <option value="ja">日本語</option>
             <option value="en">English</option>
           </select>
         </label>
-        <label><span data-i18n="label.playerName">プレイヤー名</span>
-          <input id="playerName" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名" data-i18n-placeholder="label.playerName">
-        </label>
-        <label><span data-i18n="label.savedPreset">保存済みプレイヤー設定</span>
-          <select id="playerPresetSelect"><option value="" data-i18n="preset.empty">名前を選択</option></select>
-        </label>
-        <div style="min-width:0"><label for="sfxVolume" id="sfxVolumeLabel" data-i18n="label.sfxVolume">効果音音量</label>
-          <div class="volume-control">
-            <input class="volume-slider" id="sfxVolume" type="range" min="0" max="100" value="55">
-            <input id="sfxVolumeValue" aria-labelledby="sfxVolumeLabel" type="number">%
-          </div>
-        </div>
-        <div style="min-width:0"><label for="expMusicVolume" id="expMusicVolumeLabel" data-i18n="label.expMusic">BGM音量</label>
-          <div class="volume-control">
-            <input class="volume-slider" id="expMusicVolume" type="range" min="0" max="100" value="30">
-            <input id="expMusicValue" aria-labelledby="expMusicVolumeLabel" type="number">%
-          </div>
-        </div>
+      <button class="secondary-button fullscreen-button" id="fullscreenButton" type="button" data-i18n="button.fullscreen">全画面表示</button>
+      <button class="secondary-button" id="titleSettingsOpen" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙</span> <span data-i18n="title.settings">設定</span></button>
+      <button class="secondary-button" id="titleGuideOpen" type="button" aria-haspopup="dialog"><span aria-hidden="true">🎮</span> <span data-i18n="title.guide">操作ガイド</span></button>
+      <button class="secondary-button" id="enemyCodexButton" type="button" data-i18n="button.enemyCodex">敵図鑑</button>
+      <button class="secondary-button" id="rankingButton" type="button" data-i18n="button.ranking">ランキング</button>
+      <button class="secondary-button title-player-badge" id="titlePlayerBadge" type="button" aria-haspopup="dialog"></button>
+    </header>
+    <p class="controller-status hidden" id="fullscreenStatus" role="status"></p>
+    <div class="card title-core">
+      <div class="title-logo"><h1>RETURN <span>PROTOCOL</span></h1></div>
+      <div class="settings title-players">
         <label><span data-i18n="label.playerCount">プレイ人数</span>
           <select id="playerCount">
             <option value="1" data-i18n="option.playerOne">1人</option>
@@ -867,7 +1039,17 @@
             <option value="touch" data-i18n="option.touch">タッチ操作</option>
           </select>
         </label>
-        <label><span data-i18n="label.gameMode">ゲームモード</span>
+        <label id="control2Label" class="hidden"><span data-i18n="label.controlP2">プレイヤー2の操作方法</span>
+          <select id="control2">
+            <option value="keyboard" data-i18n="option.keyboard">キーボード</option>
+            <option value="gamepad" data-i18n="option.gamepad">ゲームパッド</option>
+            <option value="touch" data-i18n="option.touch" hidden disabled>タッチ操作</option>
+          </select>
+        </label>
+      </div>
+      <section class="title-modes" aria-labelledby="titleModeHeading">
+        <h2 id="titleModeHeading" data-i18n="label.gameMode">ゲームモード</h2>
+        <label class="title-mode-native" hidden><span data-i18n="label.gameMode">ゲームモード</span>
           <select id="gameMode">
             <option value="campaign" data-i18n="option.mode.campaign">キャンペーン</option>
             <option value="endless" data-i18n="option.mode.endless">エンドレス</option>
@@ -877,49 +1059,95 @@
             <option value="expedition" data-i18n="option.mode.expedition">EXPEDITION</option>
           </select>
         </label>
-        <label id="checkpointStartModeLabel" class="hidden"><span data-i18n="label.startMode">開始方法</span>
+        <div id="titleModeGrid" class="title-mode-grid"></div>
+      </section>
+      <p id="titleModeRules" class="title-mode-rules" aria-live="polite"></p>
+      <div class="title-launch">
+        <div class="title-launch-options">
+          <label id="checkpointStartModeLabel" class="hidden"><span data-i18n="label.startMode">開始方法</span>
           <select id="checkpointStartMode">
             <option value="new" data-i18n="option.start.new">最初から</option>
             <option value="continue" disabled data-i18n="option.start.unavailable">途中から（セーブなし）</option>
           </select>
         </label>
-        <label id="rangeTargetPresetLabel" class="hidden"><span data-i18n="label.targetHp">射撃場の的のHP</span>
+          <label id="rangeTargetPresetLabel" class="hidden"><span data-i18n="label.targetHp">射撃場の的のHP</span>
           <select id="rangeTargetPreset">
           </select>
         </label>
-        <label id="control2Label" class="hidden"><span data-i18n="label.controlP2">プレイヤー2の操作方法</span>
-          <select id="control2">
-            <option value="keyboard" data-i18n="option.keyboard">キーボード</option>
-            <option value="gamepad" data-i18n="option.gamepad">ゲームパッド</option>
-            <option value="touch" data-i18n="option.touch" hidden disabled>タッチ操作</option>
-          </select>
-        </label>
+        </div>
+        <div class="title-launch-actions">
+          <button id="start" data-i18n="button.start">ゲーム開始</button>
+          <button id="expLoadFiles" class="secondary-button hidden" type="button">ロード</button>
+        </div>
+        <p class="controller-status hidden" id="checkpointSaveStatus" role="status"></p>
       </div>
-      <select id="bindingScope" aria-label="Control settings">
+    </div>
+
+    <dialog id="titleSettings" class="title-dialog" aria-labelledby="titleSettingsHeading">
+      <div class="title-dialog-content">
+        <header class="title-dialog-head">
+          <h2 id="titleSettingsHeading" data-i18n="title.settings">設定</h2>
+          <button type="button" class="secondary-button" data-title-close data-i18n="title.close">× 閉じる</button>
+        </header>
+        <nav class="title-tabs" aria-label="Settings tabs">
+          <button class="secondary-button" type="button" data-title-tab="general" data-i18n="title.tab.general">一般・サウンド</button>
+          <button class="secondary-button" type="button" data-title-tab="keys" data-i18n="panel.keyConfig">キーコンフィグ</button>
+          <button class="secondary-button" type="button" data-title-tab="pad" data-i18n="title.tab.pad">コントローラー</button>
+          <button class="secondary-button" type="button" data-title-tab="touch" data-i18n="title.tab.touch">スマホ配置</button>
+        </nav>
+        <section data-title-pane="general">
+          <div class="settings title-general">
+            <label><span data-i18n="label.playerName">プレイヤー名</span>
+          <input id="playerName" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名" data-i18n-placeholder="label.playerName">
+        </label>
+            <label><span data-i18n="label.savedPreset">保存済みプレイヤー設定</span>
+          <select id="playerPresetSelect"><option value="" data-i18n="preset.empty">名前を選択</option></select>
+        </label>
+            <div style="min-width:0"><label for="sfxVolume" id="sfxVolumeLabel" data-i18n="label.sfxVolume">効果音音量</label>
+          <div class="volume-control">
+            <input class="volume-slider" id="sfxVolume" type="range" min="0" max="100" value="55">
+            <input id="sfxVolumeValue" aria-labelledby="sfxVolumeLabel" type="number">%
+          </div>
+        </div>
+            <div style="min-width:0"><label for="expMusicVolume" id="expMusicVolumeLabel" data-i18n="label.expMusic">BGM音量</label>
+          <div class="volume-control">
+            <input class="volume-slider" id="expMusicVolume" type="range" min="0" max="100" value="30">
+            <input id="expMusicValue" aria-labelledby="expMusicVolumeLabel" type="number">%
+          </div>
+        </div>
+          </div>
+          <div class="preset-actions"><button class="secondary-button" id="savePlayerPresetButton" type="button" data-i18n="button.savePreset">この名前で設定を保存</button></div>
+          <p class="controller-status" id="playerPresetStatus" role="status" data-i18n="preset.initialStatus">プレイヤー名を選ぶと保存済み設定を読み込みます。</p>
+        </section>
+        <div id="titleControlScope" hidden>
+          <select id="bindingScope" aria-label="Control settings">
         <option value="normal">通常モード</option>
         <option value="expedition">EXPEDITION</option>
       </select>
-      <div class="preset-actions">
-        <button class="secondary-button" id="savePlayerPresetButton" type="button" data-i18n="button.savePreset">この名前で設定を保存</button>
-        <button class="secondary-button" id="keyConfigToggle" type="button" aria-expanded="false" data-i18n="button.keyConfig">キーコンフィグ</button>
-        <button class="secondary-button" id="gamepadConfigToggle" type="button" aria-expanded="false" data-i18n="button.gamepadConfig">コントローラー設定</button>
-        <button class="secondary-button" id="touchConfigToggle" type="button" aria-expanded="false" data-i18n="button.touchConfig">スマホボタン配置</button>
-      </div>
-      <p class="controller-status" id="playerPresetStatus" role="status" data-i18n="preset.initialStatus">プレイヤー名を選ぶと保存済み設定を読み込みます。</p>
-      <section class="config-panel hidden" id="keyConfigPanel" aria-label="キーコンフィグ">
+        </div>
+        <section data-title-pane="keys" hidden>
+          <button class="secondary-button" id="keyConfigToggle" type="button" aria-expanded="false" data-i18n="button.keyConfig">キーコンフィグ</button>
+          <section class="config-panel hidden" id="keyConfigPanel" aria-label="キーコンフィグ">
         <h2 data-i18n="panel.keyConfig">キーコンフィグ</h2>
         <p class="config-note" data-i18n="panel.keyConfig.note">変更したい項目を押してから、割り当てるキーを押してください。マウス照準とゲームパッドの割り当ては変わりません。</p>
         <div class="key-config-players" id="keyConfigPlayers"></div>
         <p class="controller-status" id="keyConfigStatus" role="status">設定は選択中のプレイヤープリセットに保存されます。</p>
       </section>
-      <section class="config-panel hidden" id="gamepadConfigPanel" aria-label="コントローラー設定">
+        </section>
+        <section data-title-pane="pad" hidden>
+          <p class="controller-status" id="controllerStatus" role="status" data-i18n="controller.checking">ゲームパッドを確認中...</p>
+          <button class="secondary-button" id="gamepadConfigToggle" type="button" aria-expanded="false" data-i18n="button.gamepadConfig">コントローラー設定</button>
+          <section class="config-panel hidden" id="gamepadConfigPanel" aria-label="コントローラー設定">
         <h2 data-i18n="panel.gamepadConfig">コントローラー設定</h2>
         <p class="config-note" data-i18n="panel.gamepadConfig.note">変更したい操作を押し、割り当てたいゲームパッドのボタンを押してください。スティックは左が移動、右が照準です。</p>
         <div class="key-config-players" id="gamepadConfigPlayers"></div>
         <p class="controller-status" id="gamepadConfigStatus" role="status">設定は選択中のプレイヤープリセットに保存されます。</p>
         <button class="secondary-button" id="gamepadConfigCancel" type="button">割り当てをキャンセル</button>
       </section>
-      <section class="config-panel hidden" id="touchConfigPanel" aria-label="スマホボタン配置">
+        </section>
+        <section data-title-pane="touch" hidden>
+          <button class="secondary-button" id="touchConfigToggle" type="button" aria-expanded="false" data-i18n="button.touchConfig">スマホボタン配置</button>
+          <section class="config-panel hidden" id="touchConfigPanel" aria-label="スマホボタン配置">
         <h2 data-i18n="panel.touchConfig">スマホボタン配置</h2>
         <button type="button" class="secondary-button" id="normalFireToggle"></button>
         <p class="config-note" data-i18n="panel.touchConfig.note">プレビューのボタンをドラッグして配置してください。ゲーム画面にもすぐ反映され、プレイヤープリセットに保存されます。</p>
@@ -935,43 +1163,44 @@
         </div>
         <p class="controller-status" id="touchConfigStatus" role="status">位置をドラッグして調整できます。</p>
       </section>
-      <p class="controller-status" id="controllerStatus" role="status" data-i18n="controller.checking">ゲームパッドを確認中...</p>
-      <p class="controller-status hidden" id="checkpointSaveStatus" role="status"></p>
-      <button id="expLoadFiles" class="secondary-button hidden" type="button">ロード</button>
-      <button id="start" data-i18n="button.start">ゲーム開始</button>
-      <button class="secondary-button fullscreen-button" id="fullscreenButton" type="button" data-i18n="button.fullscreen">全画面表示</button>
-      <p class="controller-status hidden" id="fullscreenStatus" role="status"></p>
-      <button class="secondary-button" id="enemyCodexButton" type="button" data-i18n="button.enemyCodex">敵図鑑</button>
-      <button class="secondary-button" id="rankingButton" type="button" data-i18n="button.ranking">ランキング</button>
-      <p class="controls">
-        <span data-i18n="menu.controls.1">プレイヤーごとに操作方法を選択</span><br>
-        <span data-i18n="menu.controls.2">キーボードの各操作はキーコンフィグで変更できます。P1はマウス照準・左クリック射撃も使えます</span><br>
-        <span data-i18n="menu.controls.3">スマホ操作はボタン配置プレビューでドラッグして調整できます</span><br>
-        <span data-i18n="menu.controls.4">ゲームパッド: 左スティック移動 / RB壁越え / A回復・購入 / Yスキル / 右スティック照準 / RT射撃 / LT中は照準補助 / LBパリィ。各ボタンはコントローラー設定から変更できます</span><br>
-        <span data-i18n="menu.controls.5">ショップ: P1は←→＋Enter / P2はJ・L＋NumpadEnter / ゲームパッドは十字キー＋A</span><br>
-        <span data-i18n="menu.controls.6">ポーズ: Esc / ゲームパッドStart、タイトルへ戻る: ゲームパッドBack</span><br>
-        <span data-i18n="menu.controls.7">キャンペーン/エンドレス: ボス撃破ごとに自動保存。次回は最初からか保存地点から再開可能</span><br>
-        <span data-i18n="menu.controls.8">盾モード: 通常射撃なし。照準方向の盾で敵弾を反射 / デスマッチ: 2人対戦、3本先取。決着前は敗者が能力を無料で選択して再戦</span><br>
-        <span data-i18n="menu.controls.9">射撃場ショップ: Bまたは画面右上のボタン。購入無料、売却で強化を戻して価格分のコインを獲得</span><br>
-        <span data-i18n="menu.controls.10">※ゲームパッド操作を選んだプレイヤーに接続順で割り当て</span>
-      </p>
-    </div>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog id="titleGuide" class="title-dialog" aria-labelledby="titleGuideHeading">
+      <div class="title-dialog-content">
+        <header class="title-dialog-head">
+          <h2 id="titleGuideHeading" data-i18n="title.guide">操作ガイド</h2>
+          <button type="button" class="secondary-button" data-title-close data-i18n="title.close">× 閉じる</button>
+        </header>
+        <p class="intro" data-i18n="menu.intro">キャンペーン、無限に続くエンドレス、盾で敵弾を返すPvE、能力を賭けて戦う2人対戦、射撃場からモードを選択。</p>
+        <div class="controls title-guide-groups">
+          <section><h3 data-i18n="title.guide.input">プレイヤーと入力機器</h3><ul><li><span data-i18n="menu.controls.1">プレイヤーごとに操作方法を選択</span></li><li><span data-i18n="menu.controls.2">キーボードの各操作はキーコンフィグで変更できます。P1はマウス照準・左クリック射撃も使えます</span></li><li><span data-i18n="menu.controls.3">スマホ操作はボタン配置プレビューでドラッグして調整できます</span></li><li><span data-i18n="menu.controls.4">ゲームパッド: 左スティック移動 / RB壁越え / A回復・購入 / Yスキル / 右スティック照準 / RT射撃 / LT中は照準補助 / LBパリィ。各ボタンはコントローラー設定から変更できます</span></li><li><span data-i18n="menu.controls.10">※ゲームパッド操作を選んだプレイヤーに接続順で割り当て</span></li></ul></section>
+          <section><h3 data-i18n="title.guide.game">プレイ中の操作</h3><ul><li><span data-i18n="menu.controls.5">ショップ: P1は←→＋Enter / P2はJ・L＋NumpadEnter / ゲームパッドは十字キー＋A</span></li><li><span data-i18n="menu.controls.6">ポーズ: Esc / ゲームパッドStart、タイトルへ戻る: ゲームパッドBack</span></li><li><span data-i18n="menu.controls.7">キャンペーン/エンドレス: ボス撃破ごとに自動保存。次回は最初からか保存地点から再開可能</span></li><li><span data-i18n="menu.controls.8">盾モード: 通常射撃なし。照準方向の盾で敵弾を反射 / デスマッチ: 2人対戦、3本先取。決着前は敗者が能力を無料で選択して再戦</span></li><li><span data-i18n="menu.controls.9">射撃場ショップ: Bまたは画面右上のボタン。購入無料、売却で強化を戻して価格分のコインを獲得</span></li></ul></section>
+        </div>
+      </div>
+    </dialog>
   </section>
 
   <section class="panel hidden" id="enemyCodexPanel" aria-labelledby="enemyCodexTitle">
     <div class="card enemy-codex-card">
       <p class="eyebrow">ENEMY DATABASE</p>
-      <h1 id="enemyCodexTitle" data-i18n="button.enemyCodex">敵図鑑</h1>
-      <p class="intro" data-i18n="panel.codexIntro">キャンペーンに出現する敵の特徴と基本HPです。ボスHPはソロ時に70%になります。</p>
-      <div class="enemy-codex-list" id="enemyCodexList"></div>
-      <button class="secondary-button" id="enemyCodexClose" type="button" data-i18n="button.back">戻る</button>
+      <div class="title-secondary-head">
+        <h1 id="enemyCodexTitle" data-i18n="button.enemyCodex">敵図鑑</h1>
+        <button class="secondary-button" id="enemyCodexClose" type="button" data-i18n="button.back">戻る</button>
+      </div>
+      <p class="intro" data-i18n="panel.codexIntro">敵を選ぶと、特徴・攻略法・出現場所・報酬が表示されます。EXPEDITIONでは遭遇した敵が登録されます。</p>
+      <div id="enemyCodexList"></div>
     </div>
   </section>
 
   <section class="panel hidden" id="rankingPanel" aria-labelledby="rankingTitle">
     <div class="card ranking-card">
       <p class="eyebrow">LOCAL LEADERBOARD</p>
-      <h1 id="rankingTitle">ランキング</h1>
+      <div class="title-secondary-head">
+        <h1 id="rankingTitle">ランキング</h1>
+        <button class="secondary-button" id="rankingClose" type="button">戻る</button>
+      </div>
       <div class="ranking-filter-row">
       <label class="ranking-toolbar" for="rankingMode">モード
         <select id="rankingMode">
@@ -994,7 +1223,6 @@
       </div>
       <p class="ranking-note" id="rankingStatus">このブラウザーに保存された記録です。記録をダブルクリックすると強化内容を表示します。</p>
       <div class="ranking-list" id="rankingList" aria-live="polite"></div>
-      <button class="secondary-button" id="rankingClose" type="button">戻る</button>
     </div>
   </section>
 
@@ -1036,6 +1264,10 @@
   </section>
 
   <button id="expMenuOpen" type="button" hidden>ESC　MENU</button>
+  <div id="expMinimap" hidden>
+    <canvas aria-hidden="true"></canvas>
+    <button id="expMinimapOpen" type="button" aria-label="探索マップを開く"></button>
+  </div>
   <section class="panel hidden" id="expeditionLoadoutPanel" role="dialog" aria-modal="true" aria-labelledby="expeditionLoadoutTitle">
     <div class="exp-window">
       <header class="exp-head">
@@ -1062,6 +1294,7 @@
       <p class="eyebrow" id="gameOverEyebrow">RUN ENDED</p>
       <h1 id="gameOverTitle">SIGNAL LOST</h1>
       <p class="intro" id="gameOverMessage"></p>
+      <p class="intro" id="expDefeatTip" hidden></p>
       <div class="pause-actions">
         <button id="gameOverContinueButton" type="button">再開</button>
         <button class="secondary-button" id="gameOverMenuButton" type="button">タイトル画面へ戻る</button>
@@ -1108,9 +1341,15 @@
       const gameOverEyebrow = document.querySelector("#gameOverEyebrow");
       const gameOverTitle = document.querySelector("#gameOverTitle");
       const gameOverMessage = document.querySelector("#gameOverMessage");
+      const expDefeatTip = document.querySelector("#expDefeatTip");
       const gameOverContinueButton = document.querySelector("#gameOverContinueButton");
       const gameOverMenuButton = document.querySelector("#gameOverMenuButton");
       const menu = document.querySelector("#menu");
+      const titleSettings = document.querySelector("#titleSettings");
+      const titleGuide = document.querySelector("#titleGuide");
+      const titleModeGrid = document.querySelector("#titleModeGrid");
+      const titleModeRules = document.querySelector("#titleModeRules");
+      const titlePlayerBadge = document.querySelector("#titlePlayerBadge");
       const playerNameInput = document.querySelector("#playerName");
       const playerPresetSelect = document.querySelector("#playerPresetSelect");
       const savePlayerPresetButton = document.querySelector("#savePlayerPresetButton");
@@ -1181,6 +1420,13 @@
       const pausedRangeShopButton = document.querySelector("#pausedRangeShopButton");
       const expeditionLoadoutPanel = document.querySelector("#expeditionLoadoutPanel");
       const expMenuOpen = document.querySelector("#expMenuOpen");
+      const expMinimap = document.querySelector("#expMinimap");
+      const expMinimapCanvas = expMinimap.querySelector("canvas");
+      const expMinimapOpen = document.querySelector("#expMinimapOpen");
+      expMinimapOpen.addEventListener("click",()=>{
+        const player = game.players.find(p=>!p.dead);
+        if (!expMinimap.hidden && player) openExpMap(player);
+      });
       const expMenuClose = document.querySelector("#expMenuClose");
       expMenuOpen.addEventListener("click", () => {
         expMenu.openedWith = "keyboard";
@@ -1213,6 +1459,15 @@
       const TRANSLATIONS = {
         ja: {
           "menu.intro": "キャンペーン、無限に続くエンドレス、盾で敵弾を返すPvE、能力を賭けて戦う2人対戦、射撃場、EXPEDITIONからモードを選択。",
+          "title.settings": "設定", "title.guide": "操作ガイド", "title.close": "× 閉じる",
+          "title.tab.general": "一般・サウンド", "title.tab.pad": "コントローラー", "title.tab.touch": "スマホ配置",
+          "title.guide.input": "プレイヤーと入力機器", "title.guide.game": "プレイ中の操作",
+          "title.rule.campaign": "ボスを倒しながら全21 WAVEを攻略。撃破ごとにチェックポイントを保存します。",
+          "title.rule.endless": "終わりのないWAVEに挑戦。ボスごとにチェックポイントを保存し、死亡3回で終了します。",
+          "title.rule.shield": "射撃の代わりに盾で敵弾を反射。照準方向を合わせて生き延びます。",
+          "title.rule.duel": "2人対戦で3本先取。ラウンドの敗者は次戦前に強化を選べます。",
+          "title.rule.range": "的を撃って武器や強化を試す練習モード。射撃場ショップを使えます。",
+          "title.rule.expedition": "部屋を探索し、装備やスキルを育てながら各方面のボスに挑みます。",
           "menu.controls.1": "プレイヤーごとに操作方法を選択", "menu.controls.2": "キーボードの操作はキーコンフィグで変更できます。P1はマウス照準と左クリック射撃も使えます",
           "menu.controls.3": "スマホ操作はボタン配置プレビューでドラッグして調整できます",
           "menu.controls.4": "ゲームパッド: 左スティック移動 / RB壁越え / A回復・購入 / Yスキル / 右スティック照準 / RT射撃 / LT照準補助 / LBパリィ。EXPEDITIONはRBグレネード・Xリロード・十字キー左右で武器切替。各ボタンはコントローラー設定で変更できます",
@@ -1241,7 +1496,7 @@
           "panel.keyConfig.note": "変更したい項目を押してから、割り当てるキーを押してください。マウス照準とゲームパッドの割り当ては変わりません。",
           "panel.gamepadConfig": "コントローラー設定", "panel.gamepadConfig.note": "変更したい操作を押し、割り当てたいゲームパッドのボタンを押してください。スティックは左が移動、右が照準です。",
           "panel.touchConfig": "スマホボタン配置", "panel.touchConfig.note": "ドラッグで位置を変え、ボタンを選んで大きさを調整できます。FIRE表示時は手動射撃も可能です。",
-          "panel.codexIntro": "キャンペーンに出現する敵の特徴と基本HPです。ボスHPはソロ時に70%になります。",
+          "panel.codexIntro": "敵を選ぶと、特徴・攻略法・出現場所・報酬が表示されます。EXPEDITIONでは遭遇した敵が登録されます。",
           "button.back": "戻る", "controller.checking": "ゲームパッドを確認中...",
           "start.range": "射撃場へ", "start.duel": "デスマッチ開始", "start.shield": "リフレクト・サバイバル開始",
           "start.endless": "エンドレス開始", "start.campaign": "ゲーム開始",
@@ -1297,6 +1552,15 @@
         },
         en: {
           "menu.intro": "Choose Campaign, Endless, Reflect Survival, two-player Deathmatch, Shooting Range, or EXPEDITION.",
+          "title.settings": "Settings", "title.guide": "Controls guide", "title.close": "× Close",
+          "title.tab.general": "General & sound", "title.tab.pad": "Gamepad", "title.tab.touch": "Touch layout",
+          "title.guide.input": "Players and input devices", "title.guide.game": "During play",
+          "title.rule.campaign": "Fight through 21 waves. Each boss victory saves a checkpoint.",
+          "title.rule.endless": "Survive endless waves with a checkpoint after each boss. The run ends after three deaths.",
+          "title.rule.shield": "Aim your shield to reflect enemy shots and survive.",
+          "title.rule.duel": "Two players compete to win three rounds. The loser picks an upgrade between rounds.",
+          "title.rule.range": "Use targets and the range shop to try weapons and upgrades.",
+          "title.rule.expedition": "Explore new rooms, improve your gear and skills, and challenge regional bosses.",
           "menu.controls.1": "Choose an input method for each player.", "menu.controls.2": "Keyboard bindings can be changed in Key Bindings. P1 can also aim with the mouse and fire with the left button.",
           "menu.controls.3": "Drag buttons in the touch layout preview to adjust mobile controls.",
           "menu.controls.4": "Gamepad: left stick move / RB vault / A heal or buy / Y skill / right stick aim / RT fire / hold LT for aim assist / LB parry. EXPEDITION uses RB for grenades, X to reload, and left/right on the D-pad to switch weapons. Change bindings in Gamepad Settings.",
@@ -1325,7 +1589,7 @@
           "panel.keyConfig.note": "Select an action, then press the key to assign. Mouse aim and gamepad bindings are separate.",
           "panel.gamepadConfig": "Gamepad settings", "panel.gamepadConfig.note": "Select an action, then press the gamepad button to assign. The left stick moves and the right stick aims.",
           "panel.touchConfig": "Touch layout", "panel.touchConfig.note": "Drag buttons to move them or select a button to resize it. Show FIRE to shoot manually too.",
-          "panel.codexIntro": "Enemy traits and base HP for Campaign. Bosses have 70% HP in solo play.",
+          "panel.codexIntro": "Select an enemy for traits, tactics, locations, and rewards. EXPEDITION enemies are registered on encounter.",
           "button.back": "Back", "controller.checking": "Checking for gamepads...",
           "start.range": "Enter Shooting Range", "start.duel": "Start Deathmatch", "start.shield": "Start Reflect Survival",
           "start.endless": "Start Endless", "start.campaign": "Start game",
@@ -1437,10 +1701,10 @@
         weaponPrev: 14, weaponNext: 15, map: 12, heal: 13, pause: 9, prevPage: 4, nextPage: 5,
         confirm: 0, back: 8, cancel: 1, menuUp: 12, menuDown: 13, shopLeft: 14, shopRight: 15 };
       const expTouchDefaults = {
-        stick: { x: .035, y: .65 }, pause: { x: .94, y: .02 }, map: { x: .04, y: .04 },
-        weapon: { x: .72, y: .03 },
-        interact: { x: .52, y: .03 }, reload: { x: .68, y: .49 }, grenade: { x: .81, y: .49 },
-        heal: { x: .95, y: .49 }, skill: { x: .65, y: .95 }, parry: { x: .80, y: .95 }, fire: { x: .96, y: .95 }
+        stick: { x: .04, y: .93, size: 110 }, map: { x: .025, y: .05 }, pause: { x: .94, y: .025 },
+        weapon: { x: .733, y: .38 }, grenade: { x: .853, y: .32, size: 120 }, heal: { x: .968, y: .50 },
+        interact: { x: .647, y: .94, size: 120 }, parry: { x: .786, y: .97, size: 120 },
+        skill: { x: .905, y: .98, size: 120 }, reload: { x: .59, y: .44 }, fire: { x: .50, y: .94 }
       };
       const expDefaults = {
         keyboard: {
@@ -1502,8 +1766,8 @@
             const pos = key === "weapon" ? [layout?.weapon, layout?.weaponPrev, layout?.weaponNext]
               .find(item => Number.isFinite(item?.x) && Number.isFinite(item?.y)) : layout?.[key];
             if (Number.isFinite(pos?.x) && Number.isFinite(pos?.y))
-              clean.touch[p][key] = { x: clamp(pos.x, 0, 1), y: clamp(pos.y, 0, 1) };
-            clean.touch[p][key].size = touchSizePercent(pos);
+              clean.touch[p][key] = { x: clamp(pos.x, 0, 1), y: clamp(pos.y, 0, 1), size: touchSizePercent(pos) };
+            else clean.touch[p][key].size = touchSizePercent(expTouchDefaults[key]);
           }
           clean.touch[p].fire.showButton=saved?.touch?.[p]?.fire?.showButton===true;
           clean.touch[p].reload.showButton=saved?.touch?.[p]?.reload?.showButton===true;
@@ -1731,6 +1995,90 @@
         runner: 40, splitter: 40, enhancedSplitter: 50, shooter: 65, tracker: 80,
         reinforcedTracker: 100, spreader: 70, charger: 65, shielder: 75, healer: 75,
         counter: 75, delayed: 65, comboShooter: 85
+      };
+      const CODEX_TACTICS = {
+        runner: ["Runner","Closes quickly and damages on contact.","距離を取りながら撃つ。追い詰められたら接触直前にパリィ。","Shoot while keeping your distance. Parry just before contact if cornered."],
+        shooter: ["Shooter","Fires straight shots from a distance.","横に動いて射線を外し、次弾までに反撃。","Sidestep its shots and fire back between rounds."],
+        tracker: ["Homing shooter","Fires projectiles that follow the player.","遮蔽物で追尾弾を止めるか、引きつけて反射。","Lead homing shots into cover or parry as they close in."],
+        reinforcedTracker: ["Reinforced homing shooter","A tougher homing shooter.","追尾弾の回避経路を先に確保し、射線が通るときに集中攻撃。","Keep an escape route for homing shots, then focus fire when you have a clear lane."],
+        splitter: ["Splitter","Splits into smaller, faster enemies on defeat, up to twice.","壁際で包囲されないようにし、分裂した小型から処理。","Stay out of corners and clear the small split enemies first."],
+        charger: ["Charger","Telegraphs a dash that follows a straight line.","突進の予備動作を見たら横へ避け、停止中に攻撃。","Dodge sideways on the windup and attack during recovery."],
+        spreader: ["Spread shooter","Fires a five-shot fan from mid-range.","離れて弾の間隔を広げるか、扇の外側へ回る。","Back up to widen the gaps or move around the edge of the fan."],
+        shielder: ["Shield unit","Blocks frontal fire and holds its shield direction after attacking.","射撃後に横や背後へ回る。正面からなら盾を先に壊す。","Flank after it shoots, or break the shield before firing from the front."],
+        healer: ["Healer","Continuously heals nearby regular enemies.","長期戦を避けるため、護衛より先に回復役を倒す。","Take out the healer before its escorts to stop the healing."],
+        counter: ["Counter unit","Flashes before returning a radial volley after taking damage.","点滅したら遮蔽物へ退くか、反撃弾にパリィを合わせる。","Take cover at the flash or time a parry for the retaliation."],
+        delayed: ["Delayed-fire unit","Leaves a stationary warning shot that launches after one second.","予告弾から伸びる射線を離れ、発射前に別の位置へ移動。","Step out of the warning projectile's lane before it launches."],
+        enhancedSplitter: ["Enhanced splitter","A faster splitter that starts large more often.","正面に固まった分裂個体をまとめて攻撃し、横からの接近に注意。","Hit clustered split enemies together and watch the flanks."],
+        comboShooter: ["Combo shooter","Alternates between straight, spread, and homing shots.","弾の種類を見て、拡散には距離、追尾には遮蔽物を使う。","Read the volley: distance helps against spread, cover helps against homing."],
+        shotgunBoss: ["Shotgun boss","Fires several shots in a fan.","扇が広がる距離を保ち、射撃後の隙を狙う。","Keep enough distance for the fan to spread, then attack between volleys."],
+        splitterBoss: ["Splitting-shot boss","Fires piercing projectiles that split in twelve directions on walls.","着弾する壁から離れ、分裂弾の広がりを見て移動。","Stay away from the wall impact and move between the resulting shots."],
+        beamBoss: ["Ricochet beam boss","Fires a bouncing beam and overheats after sustained fire.","反射先からも離れ、オーバーヒート中に攻撃する。","Avoid the bounce lanes and attack while the beam is overheated."],
+        mirrorBoss: ["Mirror boss","Copies a player's weapon upgrades and active skill at reduced strength.","コピーされたスキルの発動を見て、効果が切れてから攻撃。","Watch for the copied skill and attack after its effect expires."],
+        armorSplitterBoss: ["Armor splitter boss","Splits pellets against walls and clears nearby shots with armor.","壁際を離れ、アーマーの反撃直後を狙う。","Stay away from walls and attack just after the armor's counter."],
+        airstrikeBoss: ["Airstrike boss","Uses marked airstrikes, radial volleys, and three-shot spreads.","赤い予告範囲から先に出て、全方位弾の隙間で反撃。","Leave the red marks first, then counter through the gaps in the radial volley."],
+        chaosBoss: ["Chaos boss","Mixes attacks from earlier bosses.","攻撃の予告ごとに立ち回りを切り替え、連続攻撃の後を狙う。","Read each telegraph, switch tactics for the attack, then punish the recovery."]
+      };
+      const NORMAL_CODEX_BOSS_WAVES = {
+        shotgunBoss:3,splitterBoss:6,beamBoss:9,mirrorBoss:12,armorSplitterBoss:15,airstrikeBoss:18,chaosBoss:21
+      };
+      const SHIELD_CODEX_ENEMIES = ["runner","shooter","tracker","reinforcedTracker","spreader","shielder","counter","delayed","comboShooter"];
+      const EXP_CODEX_BOSSES = {
+        tutorial: ["地下防衛区画","Warden arena","赤い射線に沿って散弾を放つ。","Fires a spread along red warning lines.","予告線の間へ移動。弾が届く直前に反射できる。","Move between the warning lines or parry just before impact."],
+        east: ["東方面","East","正面装甲で射撃を軽減し、攻撃後にコアを露出する。","Frontal armor reduces damage. Its core opens after attacks.","横や背後から攻撃し、発光するコアに火力を集中。","Flank its armor and concentrate fire on the glowing core."],
+        west: ["西方面","West","転移し、紛らわしい幻影を展開する。","Teleports and creates deceptive echoes.","発光するコアで本体を見分け、転移後の弾に備える。","Identify the real boss by its glowing core and watch for shots after teleporting."],
+        south: ["南方面","South","周囲に修理・防御・射撃の支援機を展開する。","Deploys repair, shield, and gun drones.","修理機と防御機を優先して落とし、本体に攻撃を集中。","Clear repair and shield drones before focusing the boss."],
+        north: ["北方面・中枢","North · Core","4段階で装甲、幻影、支援機などを使い分ける。","Switches between armor, echoes, support drones, and other attacks across four phases.","各段階の予告に合わせて動き、コアの露出中に攻撃する。","Adapt to each phase's warning cues and attack when the core opens."],
+        hidden: ["地下防衛区画","Warden arena","突進斬り、連斬、飛刃、範囲攻撃を繰り出す。","Uses lunging slashes, combos, blade shots, and area attacks.","斬撃はタイミングを合わせてパリィ。赤い範囲はすぐに離れる。","Parry the slashes with precise timing and leave red attack zones early."]
+      };
+      const EXP_CODEX_UNITS = {
+        echo: ["幻影","Echo","#77ebff","本体に似た姿で狙いを散らす。","Resembles the boss and draws your attention.","コアの光で本体を見分ける。","Identify the boss by its glowing core."],
+        repair: ["修理機","Repair drone","#72ffb6","ボスのHPを回復する。","Restores the boss's HP.","回復を止めるために優先して撃破する。","Destroy it early to stop the healing."],
+        guard: ["防御機","Shield drone","#7fc4ff","ボスが受けるダメージを軽減する。","Reduces the damage the boss takes.","ボスへの集中攻撃前に撃破する。","Destroy it before focusing fire on the boss."],
+        gun: ["射撃機","Gun drone","#ffa577","周囲からプレイヤーを狙って撃つ。","Fires at the player from around the boss.","横からの射線を減らしたいときに撃破する。","Clear it if its fire is cutting off your movement."]
+      };
+      const CODEX_WEAKNESSES = {
+        runner:["攻撃は接触のみ。距離があれば攻撃できない。","It can only attack on contact."],
+        shooter:["弾は直進する。横移動と遮蔽物が有効。","Straight shots are vulnerable to sidesteps and cover."],
+        tracker:["追尾弾は壁を通れない。","Homing shots cannot pass through walls."],
+        reinforcedTracker:["強化型も、追尾弾は壁を通れない。","Its tougher body does not let its homing shots pass through walls."],
+        splitter:["小型はHPが低く、もう分裂しない。","Small splitters have low HP and cannot split again."],
+        enhancedSplitter:["分裂直後は密集する。範囲攻撃でまとめて狙える。","Clustered offspring are vulnerable to area attacks."],
+        charger:["突進の進行方向は途中で変わらず、終了後は隙ができる。","Its charge cannot turn, and recovery leaves it open."],
+        spreader:["射程が離れるほど弾の間隔が広がる。","The gaps between its pellets widen with distance."],
+        shielder:["側面と背面は盾で守られていない。","The shield does not cover its sides or back."],
+        healer:["単独では味方を回復できず、射撃もしない。","It cannot support allies when isolated and has no ranged attack."],
+        counter:["反撃前に点滅し、連続では反撃できない。","The flash gives away the counter, which has a cooldown."],
+        delayed:["予告中の弾は静止し、発射後も曲がらない。","Its warning shot stays still, then travels in a straight line."],
+        comboShooter:["一度に使う射撃パターンは一つ。次の連射までに隙がある。","It uses one pattern at a time, with time between volleys."],
+        shotgunBoss:["離れると散弾に隙間ができる。","Its spread has wider gaps at a distance."],
+        splitterBoss:["壁に当たるまで分裂しない。","Its projectiles only split on wall impact."],
+        beamBoss:["オーバーヒート中はビームが止まる。","The beam stops while overheated."],
+        mirrorBoss:["コピーしたスキルには効果時間と再使用待ちがある。","Copied skills expire and have a cooldown."],
+        armorSplitterBoss:["弾丸アーマーの反撃を出した直後は連続で消されにくい。","Fire after its armor counter, during the gap before it can use it again."],
+        airstrikeBoss:["空爆は予告された位置に落ちる。移動で避けられる。","Airstrikes land on the marked positions."],
+        chaosBoss:["一つずつ攻撃するため、予告を見れば回避方法を選べる。","It telegraphs one attack at a time, giving you a chance to react."],
+        "boss-tutorial":["赤い予告線で散弾の方向が分かる。","The red lines reveal the shotgun lanes."],
+        "boss-east":["横・背後には正面装甲がなく、露出コアはダメージが増える。","Flanks bypass frontal armor. The exposed core takes extra damage."],
+        "boss-west":["本体だけコアが発光し、幻影を見分けられる。","Only the real boss has a glowing core."],
+        "boss-south":["防御・回復を支える機体を破壊すると本体を削りやすい。","Destroy its shield and repair drones to wear down the boss."],
+        "boss-north":["最終段階でコアが開くとダメージが増える。","Its exposed core takes extra damage in the final phase."],
+        "boss-hidden":["斬撃と突進斬りはタイミングを合わせればパリィできる。","Slashes and lunges can be parried with precise timing."],
+        "unit-echo":["本体より耐久が低く、コアの光がない。","Echoes are fragile and have no glowing core."],
+        "unit-repair":["単独では弾を撃たない。ボスと離れている機体を狙える。","It does not shoot. Target a drone separated from the boss."],
+        "unit-guard":["射撃しない。先に倒せばボスの軽減を外せる。","It does not fire. Destroy it to remove its protection."],
+        "unit-gun":["発射間隔があり、次の射撃までに攻撃できる。","It leaves an opening between bursts."]
+      };
+      const CODEX_PATTERNS = {
+        runner:["rush"],shooter:["shot"],tracker:["homing"],reinforcedTracker:["homing"],
+        splitter:["split"],enhancedSplitter:["split"],charger:["charge"],spreader:["fan"],
+        shielder:["shield"],healer:["repair"],counter:["ring"],delayed:["delay"],
+        comboShooter:["shot","fan","homing"],shotgunBoss:["fan"],splitterBoss:["wall"],
+        beamBoss:["beam"],mirrorBoss:["shot","beam"],armorSplitterBoss:["wall","ring"],
+        airstrikeBoss:["strike","fan"],chaosBoss:["fan","beam","strike"],
+        "boss-tutorial":["fan"],"boss-east":["shield","fan"],"boss-west":["blink"],
+        "boss-south":["repair","shield","fan"],"boss-north":["shield","blink","repair","ring"],
+        "boss-hidden":["charge","slash","strike"],"unit-echo":["blink"],"unit-repair":["repair"],
+        "unit-guard":["shield"],"unit-gun":["shot"]
       };
       const TARGET_HP_PRESETS = [
         { id: "infinite", name: "的", label: "HP無限", hp: Infinity },
@@ -2655,6 +3003,7 @@
         rangeShopOpenButton.classList.toggle("mobile-hidden", visible && game.mode === "range");
         if (!visible || touchPortrait.matches) resetMobileTouchInput();
         const expedition = game.mode === "expedition" ? game.expedition : null;
+        updateExpMinimap(expedition,visible);
         const layout=expedition?expBindings.touch["p"+(player?.id||1)]:touchLayout;
         const state = visible && expedition ? expActionState(player) : null;
         touchFireButton.hidden = !player || game.mode === "shield" || !layout.fire.showButton || !!(expedition && !state?.fire);
@@ -2731,6 +3080,7 @@
           element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
         }
         languageSelect.value = currentLanguage;
+        syncTitlePlayerBadge();
         normalTouchSizeSync?.();
         updateFullscreenButton();
       }
@@ -2743,6 +3093,7 @@
       function getPlayerDisplayName() {
         const name = normalizePlayerName(playerNameInput.value);
         playerNameInput.value = name;
+        syncTitlePlayerBadge();
         try { localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name); } catch {}
         return name;
       }
@@ -2856,7 +3207,9 @@
       }
 
       function gamepadButtonLabel(index) {
-        return ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "L3", "R3", "十字上", "十字下", "十字左", "十字右"][index]
+        const direction = ["↑","↓","←","→"][index-12];
+        if (direction) return expText("十字キー","D-pad ") + direction;
+        return ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "L3", "R3"][index]
           || `Button ${index + 1}`;
       }
 
@@ -3045,8 +3398,7 @@
       }
 
       function expBindingLabel(value) {
-        if (typeof value === "number") return ["A","B","X","Y","LB","RB","LT","RT","Back","Start","L3","R3",
-          "D↑","D↓","D←","D→"][value] ?? ("Button " + (value + 1));
+        if (typeof value === "number") return gamepadButtonLabel(value);
         const mouseNames = expText(["左クリック","中央クリック","右クリック","マウス4","マウス5"],
           ["Left click","Middle click","Right click","Mouse 4","Mouse 5"]);
         if (value.startsWith("Mouse")) return mouseNames[Number(value.slice(5))] || value;
@@ -3431,6 +3783,7 @@
         updateModeOptions();
         activePresetName = name;
         playerNameInput.value = name;
+        syncTitlePlayerBadge();
         try { localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name); } catch {}
         refreshPlayerPresetOptions(name);
         renderKeyConfig();
@@ -3698,6 +4051,9 @@
         const wasHidden = gameOverPanel.classList.contains("hidden");
         gameOverPanel.classList.toggle("hidden", !visible);
         if (!visible) return;
+        const bossTip = game.mode === "expedition" && game.state === "lost" ? expeditionDefeatTip() : "";
+        expDefeatTip.hidden = !bossTip;
+        if (bossTip) expDefeatTip.textContent = bossTip;
         if (wasHidden) {
           playSfx(game.state === "won" ? "win" : "lose");
           recordFinishedRun();
@@ -4053,21 +4409,339 @@
             : gameModeSelect.value === "shield" ? t("start.shield")
               : gameModeSelect.value === "endless" ? t("start.endless") : t("start.campaign");
         rangeTargetPresetLabel.classList.toggle("hidden", gameModeSelect.value !== "range");
+        syncTitleModeCards();
+      }
+
+      function syncTitlePlayerBadge() {
+        const name = normalizePlayerName(playerNameInput.value);
+        titlePlayerBadge.textContent = name;
+        titlePlayerBadge.title = t("title.settings")+" · "+name;
+        titlePlayerBadge.setAttribute("aria-label",titlePlayerBadge.title);
+      }
+
+      function syncTitleModeCards() {
+        for (const option of gameModeSelect.options) {
+          let card = titleModeGrid.querySelector('[data-title-mode="'+option.value+'"]');
+          if (!card) {
+            card = expElement(titleModeGrid,"button","");
+            card.type = "button";
+            card.dataset.titleMode = option.value;
+            card.onclick=()=>{
+              gameModeSelect.value = option.value;
+              gameModeSelect.dispatchEvent(new Event("change",{bubbles:true}));
+            };
+          }
+          card.textContent = option.textContent;
+          card.setAttribute("aria-pressed",String(option.selected));
+        }
+        titleModeRules.textContent = t("title.rule."+gameModeSelect.value);
+      }
+
+      const TITLE_MODE_KEY = "rp.title.mode";
+      function restoreTitleMode() {
+        try {
+          const saved = localStorage.getItem(TITLE_MODE_KEY);
+          if ([...gameModeSelect.options].some(option=>option.value===saved)) {
+            gameModeSelect.value = saved;
+            gameModeSelect.dataset.previous = saved;
+          }
+        } catch {}
+      }
+
+      function showTitleSettingsTab(tab) {
+        const focused = document.activeElement;
+        closeNormalConfig();
+        titleSettings.dataset.tab = tab;
+        titleSettings.querySelector("#titleControlScope").hidden = tab === "general";
+        for (const button of titleSettings.querySelectorAll("[data-title-tab]"))
+          button.setAttribute("aria-pressed",String(button.dataset.titleTab===tab));
+        for (const pane of titleSettings.querySelectorAll("[data-title-pane]")) {
+          pane.hidden = pane.dataset.titlePane!==tab;
+          pane.classList.toggle("title-config-inline",tab!=="general" && bindingScope.value==="normal" && !pane.hidden);
+        }
+        const toggle = {keys:keyConfigToggle,pad:gamepadConfigToggle,touch:touchConfigToggle}[tab];
+        if (toggle && bindingScope.value==="normal") {
+          toggle.click();
+          if (titleSettings.contains(focused) && focused.getClientRects().length) focused.focus({preventScroll:true});
+        }
+      }
+
+      function activeTitleDialog() {
+        return titleSettings.open ? titleSettings : titleGuide.open ? titleGuide : null;
+      }
+
+      function setupTitleDialogs() {
+        let opener;
+        const open = (dialog,button) => {
+          opener = button;
+          if (dialog===titleSettings) showTitleSettingsTab("general");
+          dialog.showModal();
+        };
+        const settingsButton = document.querySelector("#titleSettingsOpen");
+        const guideButton = document.querySelector("#titleGuideOpen");
+        for (const button of [settingsButton,titlePlayerBadge]) button.addEventListener("click",()=>open(titleSettings,button));
+        guideButton.addEventListener("click",()=>open(titleGuide,guideButton));
+        for (const dialog of [titleSettings,titleGuide]) {
+          dialog.querySelector("[data-title-close]").addEventListener("click",()=>dialog.close());
+          dialog.addEventListener("click",event=>{if (event.target===dialog) dialog.close();});
+          dialog.addEventListener("close",()=>{
+            if (dialog===titleSettings) closeNormalConfig();
+            opener?.focus({preventScroll:true});
+          });
+        }
+        for (const button of titleSettings.querySelectorAll("[data-title-tab]"))
+          button.addEventListener("click",()=>showTitleSettingsTab(button.dataset.titleTab));
+        bindingScope.addEventListener("change",()=>{
+          if (titleSettings.open) showTitleSettingsTab(titleSettings.dataset.tab);
+        });
+        playerNameInput.addEventListener("input",syncTitlePlayerBadge);
+        syncTitlePlayerBadge();
+      }
+
+      const EXP_CODEX_KEY = "returnProtocol.enemyCodex.expedition";
+      let expCodexSeen;
+
+      function expeditionCodexSeen() {
+        if (expCodexSeen) return expCodexSeen;
+        let seen;
+        try { seen = JSON.parse(localStorage.getItem(EXP_CODEX_KEY)); } catch {}
+        return expCodexSeen = new Set(Array.isArray(seen) ? seen.filter(id=>typeof id==="string") : []);
+      }
+
+      function recordExpeditionEncounters(enemies, defeated = []) {
+        const seen = expeditionCodexSeen();
+        const count = seen.size;
+        for (const id of defeated) if (Object.hasOwn(EXP_CODEX_BOSSES,id)) seen.add("boss-"+id);
+        for (const enemy of enemies) {
+          if (enemy.hp<=0) continue;
+          if (enemy.bossId) seen.add("boss-"+enemy.bossId);
+          else if (enemy.leader && Object.hasOwn(EXP_CODEX_UNITS,enemy.role)) seen.add("unit-"+enemy.role);
+          else {
+            const id = enemy.reinforced && enemy.type==="tracker" ? "reinforcedTracker" : enemy.type;
+            if (Object.hasOwn(EXP_REWARDS,id)) seen.add(id);
+          }
+        }
+        if (seen.size!==count) try { localStorage.setItem(EXP_CODEX_KEY,JSON.stringify([...seen])); } catch {}
+      }
+
+      let activeCodexDemo = null;
+
+      function stopCodexDemo() {
+        if (!activeCodexDemo) return;
+        activeCodexDemo.button.textContent = expText("▶ 攻撃パターンを再生","▶ Play attack preview");
+        activeCodexDemo.button.setAttribute("aria-pressed","false");
+        activeCodexDemo = null;
+      }
+
+      function createCodexDemo(parent,id,color) {
+        const figure = expElement(parent,"figure","codex-demo");
+        const canvas = expElement(figure,"canvas","");
+        canvas.width = 360; canvas.height = 160;
+        canvas.setAttribute("aria-hidden","true");
+        const caption = expElement(figure,"figcaption","");
+        const button = expElement(figure,"button","",expText("▶ 攻撃パターンを再生","▶ Play attack preview"));
+        button.type = "button";
+        button.setAttribute("aria-pressed","false");
+        const demo = {id,color,canvas,caption,button,patterns:CODEX_PATTERNS[id],elapsed:0};
+        button.onclick=()=>{
+          if (activeCodexDemo===demo) return stopCodexDemo();
+          stopCodexDemo();
+          activeCodexDemo = demo;
+          demo.start = performance.now()-demo.elapsed;
+          button.textContent = expText("Ⅱ 一時停止","Ⅱ Pause preview");
+          button.setAttribute("aria-pressed","true");
+        };
+        paintCodexDemo(demo,0);
+        return demo;
+      }
+
+      function paintCodexDemo(demo,elapsed) {
+        const g = demo.canvas.getContext("2d");
+        const phaseSeconds = 3.2;
+        const pattern = demo.patterns[Math.floor(elapsed / (phaseSeconds*1000)) % demo.patterns.length];
+        const time = elapsed / 1000 % phaseSeconds;
+        const labels = {
+          rush:["接近","Approach"],shot:["直進弾","Straight shot"],homing:["追尾弾","Homing shot"],split:["分裂","Split"],
+          charge:["予告後に突進","Telegraphed charge"],fan:["扇状射撃","Spread volley"],shield:["正面防御","Frontal shield"],
+          repair:["回復支援","Repair support"],ring:["全方位弾","Radial volley"],delay:["時間差射撃","Delayed shot"],
+          wall:["壁で分裂する弾","Wall split"],beam:["反射ビーム","Ricochet beam"],strike:["範囲攻撃","Area strike"],
+          blink:["幻影と転移","Echoes and teleport"],slash:["扇状の斬撃","Wide slash"]
+        };
+        if (demo.pattern!==pattern) {
+          demo.caption.textContent = expText("代表パターン · ","Representative attack · ")+expText(...labels[pattern]);
+          demo.pattern = pattern;
+        }
+        demo.elapsed = elapsed;
+        const red = "#ff8491", accent = "#ffe09b", ally = "#75ead6";
+        const disk = (x,y,r,color)=>{
+          g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+        };
+        const line = (points,color,width=2)=>{
+          g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(...points[0]);
+          for(const point of points.slice(1)) g.lineTo(...point);
+          g.stroke();
+        };
+        const volley = (x,y,age,count,angle=0,step=0,speed=205)=>{
+          if(age<0) return;
+          for(let i=0;i<count;i++){
+            const a=angle+(i-(count-1)/2)*step;
+            disk(x+Math.cos(a)*age*speed,y+Math.sin(a)*age*speed,4,accent);
+          }
+        };
+        g.fillStyle="#091523";g.fillRect(0,0,360,160);
+        g.strokeStyle="#172a3d";g.lineWidth=1;g.beginPath();
+        for(let x=0;x<360;x+=24){g.moveTo(x,0);g.lineTo(x,160);}
+        for(let y=0;y<160;y+=24){g.moveTo(0,y);g.lineTo(360,y);}
+        g.stroke();
+        const playerY=pattern==="homing" ? 80+Math.sin((time-.55)*2)*32 : 80;
+        const enemyX=pattern==="rush" ? 65+Math.min(time*80,218)
+          : pattern==="charge" ? 65+clamp((time-.62)*340,0,215)
+          : pattern==="blink" && time>=.95 ? 133 : 65;
+        const enemyY=pattern==="blink" && time>=.95 ? 113 : 80;
+        g.fillStyle=ally;g.beginPath();g.moveTo(283,playerY);g.lineTo(302,playerY-8);g.lineTo(302,playerY+8);g.closePath();g.fill();
+        if(pattern!=="split"||time<.75)disk(enemyX,enemyY,demo.id.startsWith("boss-")||demo.id.endsWith("Boss") ? 17 : 12,demo.color);
+        if (pattern==="shot") volley(78,80,time-.5,1);
+        else if (pattern==="fan") {
+          const count = demo.id==="boss-tutorial" || demo.id==="shotgunBoss" || demo.id==="boss-east" ? 7 : ENEMY_CONFIG.spreader.pellets;
+          volley(79,80,time-.65,count,0,.14);
+        } else if (pattern==="homing" && time>=.58) {
+          const x=75+(time-.58)*155;
+          for(let i=3;i>=0;i--){
+            const tailX=x-i*9, curve=clamp((tailX-75)/210,0,1);
+            disk(tailX,110-32*curve+(playerY-78)*curve**2,5-i,accent);
+          }
+        } else if (pattern==="split" && time>=.75) {
+          const travel=Math.min(135,(time-.75)*(demo.id==="enhancedSplitter"?72:56));
+          for(const offset of [-1,1]) disk(65+travel,80+offset*travel/3,8,demo.color);
+        } else if (pattern==="charge" && time<.62) {
+          line([[82,80],[290,80]],red,3);
+        } else if (pattern==="shield") {
+          const turn = demo.id === "shielder" && time<1.22 ? Math.sin(time*2)*.26 : 0;
+          g.strokeStyle="#78dfff";g.lineWidth=5;g.globalAlpha=.8+.2*Math.sin(time*5);
+          g.beginPath();g.arc(enemyX,80,22,-.85+turn,.85+turn);g.stroke();g.globalAlpha=1;
+          if (demo.id==="shielder") volley(88,80,time-1.22,1);
+        } else if (pattern==="repair") {
+          disk(154,76,13,demo.color);
+          line([[80,80],[142,76]],ally,3);
+          g.fillStyle="#32495c";g.fillRect(136,52,38,4);
+          g.fillStyle=ally;g.fillRect(136,52,Math.min(38,11+time*12),4);
+        } else if (pattern==="ring") {
+          if(time<.55)disk(enemyX,80,21,red);
+          else volley(enemyX,80,time-.55,8,0,Math.PI/4,118);
+        } else if (pattern==="delay") {
+          disk(105+Math.max(0,time-.3-ENEMY_CONFIG.delayed.stationaryTime)*200,80,5,time<1.3?red:accent);
+        } else if (pattern==="wall") {
+          g.fillStyle="#38516c";g.fillRect(242,12,8,136);
+          if(time<1.12)disk(80+time*145,80,6,accent);
+          else volley(241,80,time-1.12,12,Math.PI,Math.PI/6,92);
+        } else if (pattern==="beam") {
+          const path=[[77,80],[160,14],[235,145],[320,69]];
+          line(path,time>.65&&time<2.3?"#72edfc":"#476e96",time>.65&&time<2.3?8:2);
+        } else if (pattern==="strike" || pattern==="slash") {
+          const ringX=pattern==="slash"?125:290;
+          g.fillStyle=time<1.15?"#ff596840":"#ff59689a";
+          g.beginPath();g.arc(ringX,80,pattern==="slash"?64:29,pattern==="slash"?-.62:0,pattern==="slash"?.62:Math.PI*2);
+          if(pattern==="slash")g.lineTo(ringX,80);
+          g.fill();
+        } else if (pattern==="blink") {
+          disk(time<.95?133:65,time<.95?113:80,11,"#5d8ea288");
+          volley(141,110,time-1.15,3,-.18,.19);
+        }
+      }
+
+      function updateCodexDemo(time) {
+        if (activeCodexDemo) paintCodexDemo(activeCodexDemo,Math.max(0,time-activeCodexDemo.start));
+      }
+
+      function renderCodexCard(list,id,name,color,icon,stats,traits,tactics,location,reward) {
+        const card = expElement(list,"article","enemy-codex-entry");
+        card.style.setProperty("--enemy-color",color);
+        const button = expElement(card,"button","");
+        button.type = "button";
+        button.setAttribute("aria-expanded","false");
+        button.setAttribute("aria-controls","codex-"+id);
+        expElement(button,"span","enemy-codex-icon "+icon).setAttribute("aria-hidden","true");
+        const heading = expElement(button,"span","");
+        expElement(heading,"strong","",name);
+        if (stats) expElement(heading,"p","",stats);
+        const details = expElement(card,"dl","enemy-codex-details");
+        details.id = "codex-"+id;
+        details.hidden = true;
+        const entryId = id.replace(/^(normal|exp)-/,"");
+        for (const [label,value] of [
+          [expText("特徴","Traits"),traits],[expText("攻略法","Tactics"),tactics],
+          [expText("弱点","Weaknesses"),expText(...CODEX_WEAKNESSES[entryId])],
+          [expText("出現場所","Location"),location],[expText("報酬","Rewards"),reward]
+        ]) {
+          expElement(details,"dt","",label);
+          expElement(details,"dd","",value);
+        }
+        let demo;
+        button.onclick=()=>{
+          details.hidden = !details.hidden;
+          button.setAttribute("aria-expanded",String(!details.hidden));
+          if (!details.hidden && !demo) demo = createCodexDemo(details,entryId,color);
+          if (details.hidden && activeCodexDemo===demo) stopCodexDemo();
+        };
       }
 
       function renderEnemyCodex() {
-        enemyCodexList.innerHTML = Object.values(ENEMY_ARCHETYPES).map((enemy) => {
-          const iconClass = `enemy-codex-icon ${enemy.type}${enemy.type === "boss" ? " boss" : ""}`;
-          return `<article class="enemy-codex-entry" style="--enemy-color: ${enemy.color}">
-            <span class="${iconClass}" aria-hidden="true"></span>
-            <div>
-              <strong>${enemy.name}</strong>
-              <p>HP: ${enemy.hpDescription} / 移動速度: ${enemy.speed}</p>
-              ${enemy.type === "shielder" ? `<p>シールド耐久: ${ENEMY_CONFIG.shield.durability}ダメージ</p>` : ""}
-              <p>${enemy.behavior}</p>
-            </div>
-          </article>`;
-        }).join("");
+        stopCodexDemo();
+        enemyCodexList.replaceChildren();
+        const seen = expeditionCodexSeen();
+        expElement(enemyCodexList,"h2","","EXPEDITION");
+        const expedition = expElement(enemyCodexList,"div","enemy-codex-list");
+        expElement(enemyCodexList,"h2","",expText("通常モード","Standard modes"));
+        const standard = expElement(enemyCodexList,"div","enemy-codex-list");
+        const regionName = {
+          east:expText("東方面","East"),west:expText("西方面","West"),south:expText("南方面","South"),north:expText("北方面","North")
+        };
+        for (const [id,enemy] of Object.entries(ENEMY_ARCHETYPES)) {
+          const [name,behavior,tacticsJa,tacticsEn] = CODEX_TACTICS[id];
+          const split = id === "splitter" || id === "enhancedSplitter";
+          const traits = expText(enemy.behavior,behavior) + (id==="shielder"
+            ? " "+expText("シールド耐久：","Shield durability: ")+ENEMY_CONFIG.shield.durability : "");
+          const tactics = expText(tacticsJa,tacticsEn);
+          const wave = NORMAL_CODEX_BOSS_WAVES[id];
+          const modes = expText("キャンペーン・エンドレス","Campaign and Endless") +
+            (wave || SHIELD_CODEX_ENEMIES.includes(id) ? expText("・リフレクトサバイバル"," and Reflect Survival") : "");
+          const hp = expText(enemy.hpDescription,split
+            ? (id==="enhancedSplitter" ? "8 / 4 / 1" : "6 / 3 / 1") : String(enemy.hp));
+          const stats = "HP "+hp+" / "+expText("移動速度 ","Speed ")+enemy.speed;
+          renderCodexCard(standard,"normal-"+id,expText(enemy.name,name),enemy.color,enemy.type,stats,traits,tactics,
+            modes+(wave ? " · WAVE "+wave : ""),
+            expText("基本スコア ","Base score ")+(wave ? 500 : ENEMY_REWARD[id]));
+          if (!seen.has(id) || !Object.hasOwn(EXP_REWARDS,id)) continue;
+          const [xp,coins] = EXP_REWARDS[id];
+          const regions = Object.keys(regionName).filter(route=>["runner","shooter"].includes(id)
+            || !REGION_ROSTERS[route].allowed || REGION_ROSTERS[route].allowed.includes(id));
+          renderCodexCard(expedition,"exp-"+id,expText(enemy.name,name),enemy.color,enemy.type,
+            expText("基本HP ","Base HP ")+(split ? hp : enemy.hp),traits,tactics,regions.map(route=>regionName[route]).join(" / "),
+            coins+" C · "+xp+" EXP"+(split ? expText("（分裂した個体ごと）"," per split enemy") : ""));
+        }
+        const [bossXp,bossCoins] = EXP_REWARDS.runner;
+        for (const [id,[ja,en,traitsJa,traitsEn,tacticsJa,tacticsEn]] of Object.entries(EXP_CODEX_BOSSES)) {
+          if (!seen.has("boss-"+id)) continue;
+          const fixedWeapon = EXP_WEAPON_SOURCES.bossRewards[id];
+          const loot = fixedWeapon ? t(EXPEDITION_WEAPONS[fixedWeapon].nameKey)
+            : expText("方面ボス報酬の武器1種","One regional boss reward weapon");
+          const color = id==="tutorial" ? ENEMY_ARCHETYPES.shotgunBoss.color : REGION_BOSSES[id].color;
+          const hp = id==="tutorial" ? expText("HP ソロ18 / 協力30","HP 18 solo / 30 co-op")
+            : expText("基本HP ","Base HP ")+REGION_BOSSES[id].hp;
+          renderCodexCard(expedition,"boss-"+id,OUTROS[id][0],color,"boss",hp,expText(traitsJa,traitsEn),
+            expText(tacticsJa,tacticsEn),expText(ja,en),
+            expText("初回：","First victory: ")+bossCoins+" C · "+bossXp+" EXP · "+loot+
+              expText("。再戦：方面に応じたコインと経験値。"," · Rematch: coins and XP based on the area."));
+        }
+        for (const [id,[ja,en,color,traitsJa,traitsEn,tacticsJa,tacticsEn]] of Object.entries(EXP_CODEX_UNITS)) {
+          if (!seen.has("unit-"+id)) continue;
+          renderCodexCard(expedition,"unit-"+id,expText(ja,en),color,"",null,expText(traitsJa,traitsEn),
+            expText(tacticsJa,tacticsEn),id==="echo" ? expText("西・北方面のボス戦","West and north boss encounters")
+              : expText("南・北方面のボス戦","South and north boss encounters"),
+            expText("報酬なし","No reward"));
+        }
+        if (!expedition.childElementCount) expElement(expedition,"p","intro",expText(
+          "EXPEDITIONで敵に遭遇すると、ここに登録されます。","Enemies appear here after you encounter them in EXPEDITION."));
       }
 
       TARGET_HP_PRESETS.forEach((preset) => {
@@ -4087,12 +4761,13 @@
       renderGamepadConfig();
       renderTouchPreview();
       updateModeOptions();
-      renderEnemyCodex();
+      setupTitleDialogs();
 
       checkpointStartModeSelect.addEventListener("change", () => {
         if (gameModeSelect.value === "expedition") updateModeOptions();
       });
       gameModeSelect.addEventListener("change", () => {
+        try { localStorage.setItem(TITLE_MODE_KEY,gameModeSelect.value); } catch {}
         if (gameModeSelect.value === "expedition" || gameModeSelect.dataset.previous === "expedition") checkpointStartModeSelect.value = "new";
         gameModeSelect.dataset.previous = gameModeSelect.value;
         showModeDevices();
@@ -4184,7 +4859,9 @@
         enemyCodexPanel.classList.remove("hidden");
       });
       enemyCodexCloseButton.addEventListener("click", closeEnemyCodex);
+      enemyCodexPanel.addEventListener("click", event=>{if (event.target===enemyCodexPanel) closeEnemyCodex();});
       rankingButton.addEventListener("click", openRankingPanel);
+      rankingPanel.addEventListener("click", event=>{if (event.target===rankingPanel) closeRankingPanel();});
       rankingModeSelect.addEventListener("change", renderRankingPanel);
       rankingPlayerSelect.addEventListener("change", renderRankingPanel);
       rankingRaceVersion.addEventListener("change", renderRankingPanel);
@@ -4297,8 +4974,10 @@
       }
 
       function closeEnemyCodex() {
+        stopCodexDemo();
         enemyCodexPanel.classList.add("hidden");
         menu.classList.remove("hidden");
+        enemyCodexButton.focus();
       }
 
       function openRankingPanel() {
@@ -4560,6 +5239,80 @@
         return { pelletCount, spacing: totalAngle / (pelletCount - 1) };
       }
 
+      function basePlayerShotDamage(level) {
+        return 1 + level * .5;
+      }
+
+      function playerShotInterval(level) {
+        return Math.max(.07,.28*Math.pow(.85,level));
+      }
+
+      function playerBeamInterval(beam,fireRate) {
+        return Math.max(.08,.24*Math.pow(.9,beam-1)*Math.pow(.85,fireRate));
+      }
+
+      function standardUpgradeStats(player,offer) {
+        if (offer.type === "passive" && player.passiveSkill !== offer.skillId) {
+          return [[expText("WAVEごとの追加コイン","Extra coins per wave"),0,1," C"]];
+        }
+        if (offer.type !== "upgrade" || isUpgradeMaxed(player,offer.itemId)) return [];
+        const id = offer.itemId, level = player.upgrades[id], next = level+1;
+        const shield = game.mode === "shield";
+        const beam = player.upgrades.beam;
+        switch (id) {
+          case "damage": {
+            const multiplier = shield ? 2 : 1;
+            return [[expText("1ヒットのダメージ","Damage per hit"),multiplier*basePlayerShotDamage(level),multiplier*basePlayerShotDamage(next),""]];
+          }
+          case "fireRate":
+            if (shield) return [[expText("反射弾の速度","Reflected shot speed"),590*Math.pow(1.15,level),590*Math.pow(1.15,next),""]];
+            if (beam) return [[expText("ビーム命中間隔","Beam hit interval"),playerBeamInterval(beam,level),playerBeamInterval(beam,next)," s"]];
+            return [[expText("発射間隔","Shot interval"),playerShotInterval(level),playerShotInterval(next)," s"]];
+          case "spread": {
+            const stats = [[expText("同時発射数","Shots per volley"),spreadPattern(level).pelletCount,spreadPattern(next).pelletCount,""]];
+            if (shield && level<2) stats.push([expText("盾の幅","Shield width"),2*(player.shieldWidth+level*5),2*(player.shieldWidth+next*5),""]);
+            return stats;
+          }
+          case "homing":
+            if (beam && !shield) return [[expText("ビーム照準補助（0＝オフ / 1＝オン）","Beam aim assist (0 off / 1 on)"),Number(level>0),1,""]];
+            return [[expText("追尾の旋回速度","Homing turn rate"),level*.8,next*.8," rad/s"]];
+          case "beam":
+            if (shield) return [[expText("反射ビームのダメージ","Reflected beam damage"),3+level*.5,3+next*.5,""]];
+            return [[expText("ビーム命中間隔","Beam hit interval"),level ? playerBeamInterval(level,player.upgrades.fireRate) : null,
+              playerBeamInterval(next,player.upgrades.fireRate)," s"]];
+          case "ricochet": return [[expText("最大跳弾回数","Wall bounces"),level,next,""]];
+          case "piercing": return [[expText("最大命中数","Targets per shot"),1+level,1+next,""]];
+        }
+        return [];
+      }
+
+      function renderUpgradeCharts(parent,stats,prefix="") {
+        for (const [name,current,next,unit] of stats) {
+          const chart = expElement(parent,"div","upgrade-chart");
+          expElement(chart,"strong","",prefix+name);
+          const max = Math.max(current ?? 0,next,1e-8);
+          for (const [value,after] of [[current,false],[next,true]]) {
+            const row = expElement(chart,"div","upgrade-chart-row"+(after?" upgrade-chart-next":""));
+            expElement(row,"span","",after ? expText("強化後","After") : expText("現在","Now"));
+            const track = expElement(row,"div","upgrade-chart-track");
+            track.setAttribute("aria-hidden","true");
+            expElement(track,"span","").style.width = (value ?? 0) / max * 100 + "%";
+            const delta = current===null ? 0 : Number((next-current).toFixed(3));
+            const difference = after && delta ? " ("+(delta>0?"+":"")+delta+unit+")" : "";
+            expElement(row,"span","",value===null ? expText("未解放","Locked") : Number(value.toFixed(3))+unit+difference);
+          }
+        }
+      }
+
+      function renderStandardUpgradePreviews(root,offers) {
+        for (const preview of root.querySelectorAll("[data-upgrade-preview]")) {
+          preview.replaceChildren();
+          const offer = offers[Number(preview.dataset.upgradePreview)];
+          for (const player of game.players)
+            renderUpgradeCharts(preview,standardUpgradeStats(player,offer),game.players.length>1 ? "P"+player.id+" · " : "");
+        }
+      }
+
       function upgradeOffer(itemId) {
         const item = UPGRADE_ITEMS[itemId];
         const description = game.mode === "shield" ? SHIELD_UPGRADE_DESCRIPTIONS[itemId] : item.description;
@@ -4634,6 +5387,7 @@
       }
 
       function updateShopButtons() {
+        renderStandardUpgradePreviews(shopOffersElement,game.shopOffers);
         shopBalance.textContent = game.players.map((player) => `P${player.id}: ${player.coins} COINS`).join("　");
         const healStock = shopOffersElement.querySelector("[data-heal-stock]");
         if (healStock) {
@@ -4839,6 +5593,7 @@
             <span>${offer.description}</span>
             ${stockDisplay}
             ${upgradeStatus}
+            <div class="upgrade-preview" data-upgrade-preview="${index}"></div>
             ${playerButtons}
           </article>`;
         }).join("");
@@ -4922,10 +5677,12 @@
               <button class="sell-button${p2}" type="button" data-range-index="${index}" data-range-player="${player.id}" data-range-action="sell" ${rangeCanSell(player, offer) ? "" : "disabled"}>売却 +${offer.price}C</button>`;
           }).join("");
           return `<article class="range-shop-item" data-range-card="${index}">
-            <div><strong>${offer.name}</strong><small>${offer.description}<br><span class="shop-stock">${playerStatus}</span></small></div>
+            <div><strong>${offer.name}</strong><small>${offer.description}<br><span class="shop-stock">${playerStatus}</span></small>
+            <div class="upgrade-preview" data-upgrade-preview="${index}"></div></div>
             <div class="range-shop-actions">${playerButtons}</div>
           </article>`;
         }).join("");
+        renderStandardUpgradePreviews(rangeShopItems,game.rangeShopOffers);
         for (const player of game.players) setRangeShopSelection(player.id, game.rangeShopSelection[player.id]);
       }
 
@@ -5125,6 +5882,7 @@
           cancelGamepadCapture();
           return;
         }
+        if (activeTitleDialog()) return;
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
         if (!event.repeat) {
           if (event.code === "Escape" && !enemyCodexPanel.classList.contains("hidden")) {
@@ -5729,6 +6487,7 @@
       function equipExpActive(player, id) {
         if (!game.expedition || game.expedition.combatLocked || player.dead || !Object.hasOwn(EXP_ACTIVES,id)) return false;
         const progress = player.expeditionProgress;
+        const changed = player.activeSkill !== id;
         if (!progress.unlocked.includes(id)) {
           const cost = EXP_ACTIVES[id].cost;
           if (progress.skillPoints < cost) return false;
@@ -5740,6 +6499,7 @@
           player.armorPulse = 0;
         }
         player.activeSkill = progress.equipped = id;
+        if (changed) markFirstTripPrepared();
         saveExpRun();
         return true;
       }
@@ -5764,7 +6524,12 @@
         while (progress.xp >= expRequired(progress.level)) {
           progress.xp -= expRequired(progress.level);
           progress.level++;
-          grantExpPoints(player, 1);
+          if (progress.level === 2 && !progress.unlocked.length && !progress.skillPoints) {
+            progress.unlocked.push("dodge");
+            player.activeSkill = progress.equipped = "dodge";
+            const story = game.expedition.story;
+            if (!story.spGuide) story.spGuide = "dodgePending";
+          } else grantExpPoints(player, 1);
         }
         if (progress.level === before) return;
         player.expLevelFlash = 2;
@@ -5784,9 +6549,11 @@
       function rewardExpEnemy(type) {
         const [xp, baseCoins] = EXP_REWARDS[type] || EXP_REWARDS.runner;
         for (const p of game.players) awardExp(p, xp);
-        const wallet = game.expedition.wallet;
-        const rate = 100 + Math.max(...game.players.map(p => expBonus(p, "income")));
-        wallet.hundredths += baseCoins * rate;
+        game.expedition.wallet.hundredths += baseCoins * expIncomeRate();
+      }
+
+      function expIncomeRate() {
+        return 100 + Math.max(...game.players.map(p => expBonus(p, "income")));
       }
 
       function improveExpSkill(player, id) {
@@ -5799,6 +6566,7 @@
           player.maxHp = 3 + expBonus(player, id);
           if (!player.dead) player.hp = Math.min(player.maxHp, player.hp + skill.step);
         }
+        markFirstTripPrepared();
         saveExpRun();
         return true;
       }
@@ -5838,7 +6606,7 @@
       }
       function raceTime(r){return r.finish??Math.floor(performance.now()-r.start)}
       const LEGACY_RACE_RULE_VERSION = 1;
-      const RACE_RULE_VERSION = 6;
+      const RACE_RULE_VERSION = 7;
       function bestKey(count,version=RACE_RULE_VERSION){
         const prefix = EXP_SAVE_KEY+".best";
         return prefix+(version===LEGACY_RACE_RULE_VERSION?"":".v"+version)+"."+count;
@@ -5924,7 +6692,8 @@
           run:{base:"normal",loop:0,deaths:0},fieldKeys:[], openLocks:[], confirmedBosses:[], grenadesUnlocked:false,
           wallet: { hundredths: 0 }, weaponUpgrades: {}, ownedWeapons: [], seconds: 0, routeOrder: [],
           entryId: "warp", bosses: [], chests: [], pickups: [],
-          story: { tutorial: 0, lessons:[0,0], gate:false, shotgun:false, tutorialDone:false, complete: false, hiddenUnlocked: false, hiddenDefeated: false },
+          story: { tutorial: 0, lessons:[0,0], gate:false, shotgun:false, tutorialDone:false, complete: false, hiddenUnlocked: false, hiddenDefeated: false,
+            firstTrip:"explore" },
           routeTiers: { east: null, west: null, south: null, north: "final" },
           currentRoomId: "hub",
           combatLocked: false,
@@ -6169,7 +6938,8 @@
           || ![s.fieldKeys,s.openLocks].every(list=>ids(list)&&list.every(k=>Object.hasOwn(FIELD_KEYS,k)))
           || !ids(s.confirmedBosses) || !s.confirmedBosses.every(k=>Object.hasOwn(TOWN_GUIDES,k))
           || ![s.chests,s.pickups,s.bosses].every(ids) || !n(s.story.tutorial) || !Array.isArray(s.story.lessons) || s.story.lessons.length !== 2
-          || (s.story.spGuide !== undefined && !["pending","shown"].includes(s.story.spGuide))
+          || (s.story.spGuide !== undefined && !["pending","dodgePending","shown"].includes(s.story.spGuide))
+          || (s.story.firstTrip !== undefined && !["explore","return","prepare","depart","done"].includes(s.story.firstTrip))
           || (s.story.orientation !== undefined && (!Array.isArray(s.story.orientation) || s.story.orientation.length!==2
             || !s.story.orientation.every(v=>["aim","assist","heal"].includes(v))))
           || !s.story.lessons.every(v => n(v) && v<=13) || !flag(s.story.gate) || !flag(s.story.tutorialDone) || !flag(s.story.shotgun)
@@ -6466,6 +7236,7 @@
         s.finalUnlocked=expeditionRoutesCleared();
         // Optional in earlier v3 saves. Step 2 and later already cleared the starting room.
         s.story.orientation ??= ["aim","aim"];
+        s.story.firstTrip ??= FIELD_ROOMS.some(room=>s.roomStates[room.id]?.cleared) ? "done" : "explore";
         // Older runs that have already earned or spent SP skip the first-time prompt.
         if (!s.story.spGuide && saved?.players.some(({progress:p}) =>
           p.level>1 || p.skillPoints>0 || p.unlocked?.some(id=>id!=="dodge") || Object.values(p.skills).some(Boolean))) {
@@ -6898,12 +7669,34 @@
         expElement(meter, "div", "").style.width = value * 100 / max + "%";
       }
 
-      function expSkillValue(id, level) {
-        const amount = EXP_SKILLS[id].step * level;
-        if (id === "hp") return "+" + amount + " HP";
-        if (id === "grenadeDamage") return formatDamageAmount(EXPEDITION_GRENADE.damage + amount) + expText(" ダメージ", " damage");
-        if (id === "income") return "×" + formatDamageAmount(1 + amount / 100);
-        return (amount > 0 ? "+" : "") + amount + "%";
+      function expeditionSkillPreview(player,id) {
+        const progress = player.expeditionProgress;
+        const upgraded = {...player,expeditionProgress:{...progress,skills:{...progress.skills,[id]:progress.skills[id]+1}}};
+        const chart = (value,unit,label=expText(...EXP_SKILLS[id].name)) => [[label,value(player),value(upgraded),unit]];
+        switch (id) {
+          case "hp": return chart(p=>3+expBonus(p,id)," HP");
+          case "healing": return chart(p=>3*expFactor(p,id)," HP");
+          case "parry": return chart(p=>CONTACT_PARRY_DAMAGE*expFactor(p,id),"");
+          case "grenadeDamage": return chart(p=>EXPEDITION_GRENADE.damage+expBonus(p,id),"");
+          case "income": return chart(p=>expFactor(p,id),"×");
+          case "discount": return chart(p=>100+expBonus(p,id),"%",expText("支払率","Price multiplier"));
+          case "cooldown": return chart(expSkillCooldown," s");
+          case "duration":
+            if (player.activeSkill==="autoParry") return chart(expAutoParryDuration," s");
+            if (player.activeSkill==="armor") return chart(armorDuration," s");
+            if (player.activeSkill==="dodge") return chart(p=>.25*expFactor(p,id)," s",expText("回避の無敵時間","Dodge invulnerability"));
+            break;
+          case "range":
+            if (player.activeSkill==="armor") return chart(armorRadius,"");
+            if (player.activeSkill==="dodge") return chart(p=>120*expFactor(p,id),"",expText("回避距離","Dodge distance"));
+            break;
+          case "reload": {
+            const weapon = expeditionWeapon(player);
+            if (weapon && weapon.magazine!==null) return chart(p=>expeditionWeapon(p).reload," s");
+            break;
+          }
+        }
+        return chart(p=>100+expBonus(p,id),"%");
       }
 
       function renderExpSkills(root, player) {
@@ -6967,8 +7760,8 @@
         const detail = expElement(root, "div", "xp-detail");
         const line = expElement(detail, "div", "exp-line");
         expElement(line, "strong", "", expText(...skill.name));
-        expElement(line, "span", "exp-accent", expText("現在 ","Now ") + expSkillValue(id, level) + "　→　" +
-          (level === skill.max ? "MAX" : expText("次 ","Next ") + expSkillValue(id, level + 1)));
+        if (level === skill.max) expElement(line,"span","exp-accent","MAX");
+        else renderUpgradeCharts(detail,expeditionSkillPreview(player,id));
         const reason = level === skill.max ? expText("最大強化済み","Fully upgraded") :
           player.dead ? expText("ダウン中","Downed") :
           locked ? expText("戦闘中は強化できません","Locked during combat") :
@@ -7039,12 +7832,28 @@
             note += " · " + t("exp.weapon.burstUpgrade", { current, next: current + effect.step });
           }
           return { key: id + "-" + stat, price: prices[level], name: expText(...effect.name) + " " + value,
+            mod: {id,stat},
             note, blocked: level >= prices.length ? "MAX" : "",
             apply: () => {
               const levels = game.expedition.weaponUpgrades[id] ??= {};
               levels[stat] = level + 1;
             } };
         });
+      }
+
+      function expeditionWeaponUpgradePreview(player,{id,stat}) {
+        const upgrades = game.expedition.weaponUpgrades;
+        const current = expeditionWeapon(player,id,upgrades);
+        const levels = upgrades[id] || {};
+        const upgraded = expeditionWeapon(player,id,{...upgrades,[id]:{...levels,[stat]:(levels[stat]||0)+1}});
+        const fields = {
+          reloadSpeed:"reload", cooldown:"interval", capacity:"magazine", energy:"magazine",
+          pierce:"pierces", blastRadius:"splashRadius"
+        };
+        const field = fields[stat] || stat;
+        const unit = field==="reload" || field==="interval" ? " s" : "";
+        const name = stat==="pierce" ? expText("貫通回数","Pierces") : expText(...EXP_MODS[stat].name);
+        return [[name,current[field],upgraded[field],unit]];
       }
 
       // Hundredths keep fractional rewards and discounts exact.
@@ -7066,6 +7875,7 @@
         expMenu.selection = null;
         state.wallet.hundredths -= price;
         offer.apply();
+        if (expMenu.store === "weapons") markFirstTripPrepared();
         saveExpRun();
         expMenu.receipt = expText("購入完了　","Purchased　") + offer.name + "　−" + price / 100 + " C";
         return true;
@@ -7133,6 +7943,11 @@
           const price = expPrice(player, chosen.price ?? 0);
           const reason = chosen.blocked || (balance < price ? expText("コイン不足","Insufficient coins") : "");
           const label = reason || expText("購入 ","Buy ") + chosen.name + "　/　" + price / 100 + " C";
+          if (chosen.mod && !chosen.blocked) {
+            const players = chosen.mod.stat==="reloadSpeed" ? game.players : [player];
+            for (const p of players) renderUpgradeCharts(root,expeditionWeaponUpgradePreview(p,chosen.mod),
+              players.length>1 ? "P"+p.id+" · " : "");
+          }
           const buy = expButton(expElement(root, "div", "exp-row"), label, () => {
             if (buy.isConnected && purchaseExpOffer(player, chosen.key, price)) renderExpeditionLoadout();
           }, "xp-buy");
@@ -7312,15 +8127,21 @@
 
       function showFirstSpGuide() {
         const s = game.expedition;
-        if (game.state !== "playing" || s.victory>0 || s.combatLocked || s.drill || s.story.spGuide !== "pending") return;
-        const owner = game.players.find(p => p.expeditionProgress.skillPoints > 0) || game.players[0];
+        const unlockedDodge = s.story.spGuide === "dodgePending";
+        if (game.state !== "playing" || s.victory>0 || s.combatLocked || s.drill || (!unlockedDodge && s.story.spGuide !== "pending")) return;
+        const owner = game.players.find(p=>unlockedDodge ? p.activeSkill==="dodge" : p.expeditionProgress.skillPoints>0) || game.players[0];
         openExpeditionLoadout(false, false, owner);
         s.story.spGuide = "shown";
         saveExpRun();
       }
 
       function renderFirstSpGuide(root) {
-        expElement(root, "div", "xp-heading exp-accent", expText("スキルポイントを獲得！", "Skill points earned!"));
+        const unlockedDodge = game.expedition.story.spGuide === "dodgePending";
+        expElement(root, "div", "xp-heading exp-accent", unlockedDodge ? expText("回避（ドッジ）を解放！","Dodge unlocked!")
+          : expText("スキルポイントを獲得！", "Skill points earned!"));
+        if (unlockedDodge) expElement(root,"div","exp-skill",expText(
+          "最初の1 SPで回避を解放し、自動で装備しました。移動しながら使うと、その方向へ素早く避けられます。",
+          "Your first SP unlocked and equipped Dodge. Use it while moving to evade quickly in that direction."));
         expElement(root, "div", "exp-line", game.players.map(p =>
           "P" + p.id + "　" + p.expeditionProgress.skillPoints + " SP").join("　 /　 "));
         expElement(root, "div", "exp-skill", expText(
@@ -7333,7 +8154,8 @@
           "SPはプレイヤーごとに管理されます。P1・P2を選んで強化できます。",
           "Each player has their own SP. Select P1 or P2 before upgrading."));
         const row = expElement(root, "div", "exp-row");
-        const later = expButton(row, expText("今は使わずに戻る","Keep SP and resume"), closeExpeditionLoadout, "exp-action exp-accent");
+        const later = expButton(row, unlockedDodge ? expText("探索に戻る","Resume exploring") : expText("今は使わずに戻る","Keep SP and resume"),
+          closeExpeditionLoadout, "exp-action exp-accent");
         expButton(row, expText("スキルツリーを見る","View skill tree"), renderExpeditionLoadout, "exp-action");
         focusExpButton(later, true);
       }
@@ -7344,6 +8166,7 @@
         resetExpInput();
         game.state = "expeditionLoadout";
         mobileTouch.classList.remove("is-active");
+        expMinimap.hidden = true;
         expFullscreenStatus.hidden = true;
         if (!guideOwner && !shop && !customPanel && game.expedition.currentRoomId==="arms") for (const p of game.players) advanceLesson(p,3);
         const owner = guideOwner || game.players.find(p => p.id === expMenu.openedBy) || game.players[0];
@@ -7834,6 +8657,93 @@
         s.notice=text;s.messageTimer=3;
       }
 
+      function firstTripStage(s) {
+        return !s.race && !s.run.loop && s.story.tutorialDone ? s.story.firstTrip : null;
+      }
+
+      function markFirstTripPrepared() {
+        const s = game.expedition;
+        if (s.currentRoomId === "hub" && firstTripStage(s) === "prepare") s.story.firstTrip = "depart";
+      }
+
+      function firstTripUpgradeTip(s) {
+        for (const p of game.players) {
+          const equipped = expeditionWeaponId(p);
+          const weapon = equipped || (s.ownedWeapons.includes("pistol") ? "pistol" : null);
+          const level = s.weaponUpgrades[weapon]?.damage || 0;
+          const cost = EXP_STORES.weapons.mods[weapon]?.damage?.[level];
+          if (cost !== undefined && expPrice(p,cost) <= s.wallet.hundredths) {
+            const name = t(EXPEDITION_WEAPONS[weapon].nameKey);
+            const price = formatDamageAmount(expPrice(p,cost)/100);
+            return expText(`武器屋で${name}の威力 +${EXP_MODS.damage.step}%（${price} C）`,
+              `Armory: ${name} damage +${EXP_MODS.damage.step}% (${price} C)`);
+          }
+        }
+        for (const p of game.players) {
+          const progress = p.expeditionProgress;
+          const prefix = game.players.length>1 ? "P"+p.id+" · " : "";
+          if (!progress.unlocked.includes("dodge") && progress.skillPoints>=EXP_ACTIVES.dodge.cost)
+            return prefix+expText("スキルツリーで回避を解放（1 SP）","Skill Tree: unlock Dodge (1 SP)");
+          if (progress.skillPoints>=EXP_SKILLS.hp.cost && progress.skills.hp<EXP_SKILLS.hp.max)
+            return prefix+expText("スキルツリーで最大HP +1（1 SP）","Skill Tree: +1 max HP (1 SP)");
+        }
+        return expText("街でHPが回復。次の部屋へ進もう","Town restored your HP. Head out to the next room.");
+      }
+
+      function firstTripAdvice(s,room) {
+        const stage = firstTripStage(s);
+        if (stage==="explore" && room.id==="home") return expText("最初の探索：南の扉から中央街へ","First expedition: take the south door to town");
+        if (stage==="explore" && room.id==="hub") return expText("東・西・南の好きな方面で、戦闘部屋を1つ攻略","Choose east, west, or south and clear one combat room");
+        if (stage==="return" && room.route) return expText("1部屋攻略！ マップから中央街へ戻って強化しよう","Room cleared! Travel back to town on the map to upgrade.");
+        if (stage==="prepare" && room.id==="hub") return firstTripUpgradeTip(s);
+        if (stage==="depart" && room.id==="hub") return expText("準備完了。次の部屋で強化を試そう","Ready to head out. Try your upgrade in the next room.");
+        return "";
+      }
+
+      function northRouteAdvice(s,room) {
+        if (s.race || s.openLocks.includes("dual")) return "";
+        const defense = s.fieldKeys.includes("armor"), power = s.fieldKeys.includes("power");
+        if (room.id==="north_gate") return expText("警備管制路から左右に分かれ、認証を2つ集めよう","Collect two IDs from the branches off Patrol Lane");
+        if (room.id==="north_final") {
+          if (defense && power) return expText("認証2 / 2。中央の北扉へ進もう","2 / 2 IDs. Take the central north door.");
+          return (defense ? "✓ " : "← ")+keyLabel("armor")+"   /   "+(power ? "✓ " : "→ ")+keyLabel("power");
+        }
+        if (room.id==="north_cache") return defense ? expText("防衛認証を回収済み。東の扉で警備管制路へ","Defense ID collected. Take the east door back to Patrol Lane.")
+          : expText("左側の宝箱から防衛認証を回収","Collect the Defense ID from the chest on the left");
+        if (room.id==="north_scan") return power ? expText("電源認証を回収済み。西の扉で警備管制路へ","Power ID collected. Take the west door back to Patrol Lane.")
+          : expText("北の扉から配電格子へ。奥に電源認証","Take the north door to Power Grid for the Power ID");
+        if (room.id==="north_grid") return power ? expText("電源認証を回収済み。南の扉で走査回廊へ","Power ID collected. Take the south door back to Scan Gallery.")
+          : expText("奥の宝箱から電源認証を回収","Collect the Power ID from the chest ahead");
+        return "";
+      }
+
+      function expeditionDoorGuide(s,room,direction) {
+        if (s.combatLocked || s.victory) return "";
+        if (room.id==="hub" && firstTripStage(s)==="explore") {
+          return {
+            west:expText("← 西方面","← West"),
+            east:expText("東方面 →","East →"),
+            south:expText("↓ 南方面","↓ South")
+          }[direction] || "";
+        }
+        if (s.race || room.id!=="north_final" || s.openLocks.includes("dual")) return "";
+        const keys = {west:"armor",east:"power"};
+        if (keys[direction]) {
+          const key = keys[direction];
+          return (s.fieldKeys.includes(key) ? "✓ " : direction==="west" ? "← " : "→ ")+keyLabel(key);
+        }
+        if (direction==="north") return s.fieldKeys.includes("armor") && s.fieldKeys.includes("power")
+          ? expText("↑ 中枢へ","↑ Core") : expText("認証2つで解放","Requires both IDs");
+        return "";
+      }
+
+      function expeditionDefeatTip() {
+        if (game.expedition.race) return "";
+        const id = game.expedition.rematch || game.enemies.find(e=>e.bossId && e.hp>0)?.bossId;
+        const advice = EXP_CODEX_BOSSES[id];
+        return advice ? OUTROS[id][0]+" · "+expText(advice[4],advice[5]) : "";
+      }
+
       function keyLabel(id) { return expText(...FIELD_KEYS[id]); }
 
       function setNexusForm(b){
@@ -8180,6 +9090,7 @@
         const color={repair:"#72ffb6",guard:"#7fc4ff",gun:"#ffa577",echo:"#77ebff"}[role];
         game.enemies.push({...point,type:"satellite",role,leader:b,hp,maxHp:hp,
           radius:role==="echo"?(b.bossId==="north"?b.radius:28):18,color,angle:b.angle,touchCooldown:0,fireCooldown:0,fireIn:1.8+index*.45});
+        recordExpeditionEncounters([game.enemies.at(-1)]);
         burst(point.x,point.y,color,9);
       }
       function disperseUnits(b){
@@ -8616,6 +9527,37 @@
         return s.arena;
       }
 
+      function rematchReward(id) {
+        const route = id === "tutorial" ? "east" : id === "hidden" ? "north" : id;
+        const tier = id === "tutorial" ? "early" : game.expedition.routeTiers[route];
+        const rooms = EXPEDITION_ROOMS.filter(room=>room.route===route && room.kind==="combat" && !room.extraEnemies);
+        let totalCoins = 0, totalXp = 0;
+        for (const room of rooms) {
+          const difficulty = expeditionRoomDifficulty(room,tier);
+          const count = expeditionEnemyCount(difficulty,0);
+          const special = expeditionSpecialRoster(room,difficulty).slice(0,count);
+          const basic = count - special.length;
+          totalCoins += basic; // Basic runners and shooters both pay one coin.
+          totalXp += Math.ceil(basic / 2) * EXP_REWARDS.runner[0] + Math.floor(basic / 2) * EXP_REWARDS.shooter[0];
+          for (const type of special) {
+            const [xp,coins] = EXP_REWARDS[type];
+            const splits = type === "splitter" ? 3 + 4 * ENEMY_CONFIG.split.largeChance
+              : type === "enhancedSplitter" ? 3 + 4 * ENEMY_CONFIG.split.enhancedLargeChance : 1;
+            totalCoins += coins * splits;
+            totalXp += xp * splits;
+          }
+        }
+        const roomEquivalent = (id === "hidden" ? 3.5 : 3.2) / rooms.length;
+        return {
+          coins: Math.ceil(totalCoins * roomEquivalent - 1e-8) * expIncomeRate(),
+          xp: Math.ceil(totalXp * roomEquivalent - 1e-8)
+        };
+      }
+
+      function rematchRewardLabel({coins,xp}) {
+        return "+"+formatDamageAmount(coins/100)+" C · +"+xp+" EXP";
+      }
+
       function chooseRematch(player,site){
         expMenu.openedBy=player.id;
         openExpeditionLoadout(false,true);
@@ -8627,10 +9569,10 @@
         const title=expText("ボス再戦","Boss rematch");
         panel.removeAttribute("aria-labelledby");panel.setAttribute("aria-label",title);
         expElement(root,"div","town-title",title+"　/　"+runLabel(game.expedition));
-        expElement(root,"div","town-copy",expText("再戦する相手を選択。追加報酬はありません。使用した消耗品は戻りません。",
-          "Choose an opponent. No extra rewards. Used supplies stay spent."));
+        expElement(root,"div","town-copy",expText("勝つと共有コインと全員分の経験値を獲得します。使用した消耗品は戻りません。",
+          "Win to earn shared coins and XP for each player. Used supplies stay spent."));
         for(const id of site.choices){
-          expButton(expElement(root,"div","exp-row"),OUTROS[id][0]+"   ›",()=>{
+          expButton(expElement(root,"div","exp-row"),OUTROS[id][0]+"　"+rematchRewardLabel(rematchReward(id))+"   ›",()=>{
             if(game.state!=="expeditionLoadout"||expMenu.town!=="rematch"||rematchSite()!==site)return;
             closeExpeditionLoadout();
             const s=game.expedition,room=expeditionRoom();
@@ -8854,6 +9796,53 @@
         return positions;
       }
 
+      let minimapState = null, minimapKey = "";
+      function updateExpMinimap(s,touchVisible) {
+        expMinimap.hidden = !s || touchVisible || game.state !== "playing"
+          || !!(s.victory || s.drill) || !expMapUnlocked();
+        if (expMinimap.hidden) return;
+        const bindings = game.players.filter(p=>!p.dead && p.controlType!=="touch")
+          .map(p=>expBindingLabel((p.controlType==="gamepad" ? expPad(p.id) : expKeys(p.id)).map));
+        const keys = [...new Set(bindings)].join(" / ");
+        const key = [s.currentRoomId,viewWidth,viewHeight,currentLanguage,keys].join(":");
+        if (s === minimapState && key === minimapKey) return;
+        minimapState = s;
+        minimapKey = key;
+        const label = expText("探索マップを開く","Open expedition map") + " · " + keys;
+        expMinimapOpen.textContent = keys;
+        expMinimapOpen.title = label;
+        expMinimapOpen.setAttribute("aria-label",label);
+        const positions = exploredPositions(s);
+        const current = positions.get(s.currentRoomId);
+        const w = expMinimapCanvas.clientWidth, h = expMinimapCanvas.clientHeight;
+        const ratio = Math.min(window.devicePixelRatio || 1,2);
+        expMinimapCanvas.width = Math.round(w*ratio);
+        expMinimapCanvas.height = Math.round(h*ratio);
+        if (!current) return;
+        const g = expMinimapCanvas.getContext("2d");
+        g.setTransform(ratio,0,0,ratio,w*ratio/2,h*ratio/2);
+        const zoom = Math.min(w/760,h/500);
+        const points = new Map([...positions].map(([id,[x,y]])=>[id,[(x-current[0])*zoom,(y-current[1])*zoom]]));
+        g.strokeStyle = "#718da1";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        for (const [id,[x,y]] of points) {
+          for (const {roomId} of Object.values(expeditionRoom(id).exits)) {
+            const neighbor = points.get(roomId);
+            if (!neighbor) continue;
+            g.moveTo(x,y);
+            g.lineTo(...neighbor);
+          }
+        }
+        g.stroke();
+        for (const [id,[x,y]] of points) {
+          if (x < -w/2-6 || x > w/2+6 || y < -h/2-6 || y > h/2+6) continue;
+          const here = id === s.currentRoomId;
+          g.fillStyle = here ? "#a5f6ed" : expeditionRoom(id).bossId ? "#c17e82" : "#7493a8";
+          g.fillRect(x-(here?7:5),y-(here?5:4),here?14:10,here?10:8);
+        }
+      }
+
       function paintExpMap() {
         const a = expAtlas;
         if (!a) return;
@@ -8999,6 +9988,8 @@
         expElement(root,"div","atlas-key",expText(
           "● 現在地　✚ 復活地点　✓ 攻略済　┄ 未探索　× 封鎖　◆ 帰還地点　⚒ 武器屋　+ 道具屋　▣ 宝箱　☑ 取得済",
           "● Here   ✚ Respawn   ✓ Cleared   ┄ Unknown   × Locked   ◆ Hub arrival   ⚒ Armory   + Supplies   ▣ Cache   ☑ Taken"));
+        const routeAdvice = northRouteAdvice(s,expeditionRoom());
+        if (routeAdvice) expElement(root,"div","atlas-key",routeAdvice);
         const canTravel = !s.combatLocked && a.owner === 1;
         const cycle = step => {
           const ids = [...a.rooms.keys()].filter(trainingTravelAllowed);
@@ -9181,18 +10172,27 @@
         return northOverride || [...(leaders || []), ...base];
       }
 
+      function expeditionRoomDifficulty(room,tier) {
+        return Math.min(7,1+EXP_ROUTE_TIERS.indexOf(tier)*2+room.depth);
+      }
+
+      function expeditionEnemyCount(difficulty,extra) {
+        return Math.ceil((EXP_ENCOUNTERS[difficulty].roster.length+extra)
+          * (game.players.length>1 ? 1.5 : 1) * game.expedition.scale.count-1e-8);
+      }
+
       function spawnExpeditionRoom(room) {
         if (!room.route) return;
         const visit = game.expedition.roomStates[room.id];
         if (visit.swept) return;
         const tier = assignExpeditionTier(room.route);
         if (["safe","boss","prep"].includes(room.kind)) return;
-        const difficulty = Math.min(7,1 + EXP_ROUTE_TIERS.indexOf(tier) * 2 + room.depth);
+        const difficulty = expeditionRoomDifficulty(room,tier);
         const legacy = visit.legacyLineup;
         const lineup = legacy ? legacyExpeditionLineup(room, difficulty, legacy) : expeditionSpecialRoster(room, difficulty);
         // The two northern key rooms only gained their reinforcement slots in v11.
         const extra = legacy && !room.vanguard ? 0 : room.extraEnemies || 0;
-        const count = Math.ceil((EXP_ENCOUNTERS[difficulty].roster.length + extra) * (game.players.length > 1 ? 1.5 : 1) * game.expedition.scale.count - 1e-8);
+        const count = expeditionEnemyCount(difficulty,extra);
         const placed = [];
         const waveScale = 1 + difficulty * 3;
         for (let index = 0; index < count; index++) {
@@ -9265,6 +10265,9 @@
         game.expedition.grenades = [];
         game.expedition.meleeEffects = [];
         game.expedition.currentRoomId = roomId;
+        const firstTrip = firstTripStage(s);
+        if (roomId === "hub" && firstTrip === "return") s.story.firstTrip = "prepare";
+        if (room.route && (firstTrip === "prepare" || firstTrip === "depart")) s.story.firstTrip = "done";
         game.expedition.entryId = entryId;
         game.expedition.exitContacts = {};
         s.promptContact=null;
@@ -9306,6 +10309,7 @@
           || (!s.safeVisit && !roomState.swept && !!roomState.survivors);
         if(s.combatLocked)markCombatSupplies(s,restoring);
         else s.combatSupplies=null;
+        recordExpeditionEncounters(game.enemies,s.bosses);
         // Commit the transition (including first discovery), before the first combat tick.
         saveExpRun();
         if (game.state === "playing") updateMobileTouchUI();
@@ -9381,6 +10385,8 @@
         delete roomState.legacyLineup;
         game.expedition.combatSupplies=null;
         game.expedition.combatLocked = false;
+        if (room.kind === "combat" && EXP_REGIONS.includes(room.route) && firstTripStage(game.expedition) === "explore")
+          game.expedition.story.firstTrip = "return";
         game.expedition.message = "exp.areaClear";
         game.expedition.messageTimer = 2.2;
         if (room.kind==="guard" && !game.expedition.fieldKeys.includes("depot")) {
@@ -10229,7 +11235,7 @@
         const baseAngle = Math.atan2(dir.y, dir.x);
         const { pelletCount, spacing: pelletSpacing } = spreadPattern(player.upgrades.spread);
         const homingLevel = player.upgrades.homing;
-        const damage = 1 + player.upgrades.damage * 0.5;
+        const damage = basePlayerShotDamage(player.upgrades.damage);
         const homingTarget = homingLevel > 0 ? targetAlongAim(player, baseAngle) : null;
         const pelletHomingTargets = Array.from({ length: pelletCount }, (_, index) => {
           const angle = baseAngle + (index - (pelletCount - 1) / 2) * pelletSpacing;
@@ -10257,7 +11263,7 @@
             color: player.id === 1 ? "#72e6d0" : "#6eafff"
           });
         }
-        player.fireCooldown = Math.max(0.07, 0.28 * Math.pow(0.85, player.upgrades.fireRate));
+        player.fireCooldown = playerShotInterval(player.upgrades.fireRate);
       }
 
       function playerShotDamage(bullet, enemy) {
@@ -10280,7 +11286,7 @@
         const { pelletCount, spacing: pelletSpacing } = spreadPattern(player.upgrades.spread);
         const homingTarget = player.upgrades.homing > 0 ? targetAlongAim(player, baseAngle) : null;
         if (homingTarget) baseAngle = Math.atan2(homingTarget.y - player.y, homingTarget.x - player.x);
-        const damage = 1 + player.upgrades.damage * 0.5;
+        const damage = basePlayerShotDamage(player.upgrades.damage);
         const color = player.id === 1 ? "#72e6d0" : "#6eafff";
         const damagedTargets = new Set();
         const damageNow = player.beamDamageCooldown <= 0;
@@ -10401,10 +11407,7 @@
           }
         }
         if (damageNow) {
-          player.beamDamageCooldown = Math.max(
-            0.08,
-            0.24 * Math.pow(0.9, player.upgrades.beam - 1) * Math.pow(0.85, player.upgrades.fireRate)
-          );
+          player.beamDamageCooldown = playerBeamInterval(player.upgrades.beam,player.upgrades.fireRate);
         }
       }
 
@@ -10521,9 +11524,14 @@
         if(game.expedition && enemy.bossId && !game.expedition.rematch)recordSplit(game.expedition,enemy.bossId);
         playSfx(game.expedition && enemy.bossId==="hidden"?"revenantDown":enemy.type === "boss" ? "bossKill" : "kill");
         if(enemy.bossId && game.expedition?.rematch===enemy.bossId){
+          const s=game.expedition;
+          const reward = s.rematchPayout = rematchReward(enemy.bossId);
+          s.wallet.hundredths+=reward.coins;
+          for (const p of game.players) awardExp(p,reward.xp);
           disperseUnits(enemy);
           burst(enemy.x,enemy.y,enemy.color,32);
           beginVictory(enemy);
+          saveExpRun();
           return;
         }
         if(enemy.leader){
@@ -11256,7 +12264,7 @@
         bullet.vy = dir.y * bulletSpeed;
         bullet.owner = "player";
         bullet.ownerPlayerId = player.id;
-        bullet.damage = shieldMode ? 2 * (1 + player.upgrades.damage * 0.5) : 2 * expFactor(player, "parry");
+        bullet.damage = shieldMode ? 2 * basePlayerShotDamage(player.upgrades.damage) : 2 * expFactor(player, "parry");
         bullet.life = 1.8;
         bullet.radius = 7;
         bullet.color = "#fff08a";
@@ -11460,7 +12468,7 @@
         const rankingOpen = !rankingPanel.classList.contains("hidden");
         const root = codexOpen ? enemyCodexPanel
           : rankingOpen ? rankingPanel
-          : game.state === "menu" ? menu
+          : game.state === "menu" ? activeTitleDialog() || menu
             : game.state === "paused" ? pausePanel
               : ["won", "lost"].includes(game.state) ? gameOverPanel : null;
         if (!root) return [];
@@ -11551,6 +12559,7 @@
             if (pad.back && !wasBack) {
               if (!enemyCodexPanel.classList.contains("hidden")) closeEnemyCodex();
               else if (!rankingPanel.classList.contains("hidden")) closeRankingPanel();
+              else if (activeTitleDialog()) activeTitleDialog().close();
               else if (game.state === "paused" || game.state === "won" || game.state === "lost") returnToMenu();
             }
             game.gamepads.set(`menu-up-${pad.index}`, pad.menuUp);
@@ -12433,7 +13442,8 @@
             applySfxVolume();
             if(s.rematch){
               s.rematch=null;
-              fieldNotice(expText("再戦クリア","Rematch complete"));
+              fieldNotice(expText("再戦クリア","Rematch complete")+" · "+rematchRewardLabel(s.rematchPayout));
+              delete s.rematchPayout;
             }else if(s.finale || REGION_BOSSES[expeditionRoom()?.bossId]){
               burst(800,500,"#ffdc83",30);
               fieldNotice(s.northNotice?expText("北門解放 ・ 中央に討伐報酬","North gate open · Reward at center"):
@@ -13333,7 +14343,14 @@
           ctx.beginPath(); ctx.moveTo(door.x1, door.y1); ctx.lineTo(door.x2, door.y2); ctx.stroke();
           ctx.fillStyle = open ? "#b9fff1" : "#ffd1d8";
           if (room.walls || room.solids || room.terrain) ctx.font="bold 19px Segoe UI,sans-serif";
-          if(open || !room.exits[direction].gate) ctx.fillText(t(open ? "exp.door.open" : "exp.door.sealed"), door.tx, door.ty);
+          const guidance = expeditionDoorGuide(game.expedition,room,direction);
+          if (guidance) {
+            const labelWidth = ctx.measureText(guidance).width + 14;
+            ctx.fillStyle = "#101923f2";
+            ctx.fillRect(door.tx-labelWidth/2,door.ty-19,labelWidth,26);
+            ctx.fillStyle = "#ffe0a0";
+            ctx.fillText(guidance,door.tx,door.ty);
+          } else if(open || !room.exits[direction].gate) ctx.fillText(t(open ? "exp.door.open" : "exp.door.sealed"), door.tx, door.ty);
         }
         ctx.restore();
       }
@@ -14017,6 +15034,16 @@
           ctx.fillRect(left + offset, 47, (span - offset - 16) * data.xp / required, 5);
           ctx.font = "bold 12px Segoe UI, sans-serif";
         });
+        if (game.state==="playing" && !state.combatLocked && !state.victory) {
+          const advice = northRouteAdvice(state,room) || firstTripAdvice(state,room);
+          if (advice) {
+            ctx.fillStyle = "#101923ed";
+            ctx.fillRect(0,62,width,22);
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#ffe0a0";
+            ctx.fillText(advice,width/2,77,width-16);
+          }
+        }
         ctx.restore();
       }
 
@@ -14250,9 +15277,13 @@
         updateMobileTouchUI();
         updateGameOverPanel();
         draw(dt);
+        updateCodexDemo(time);
         requestAnimationFrame(frame);
       }
 
+      restoreTitleMode();
+      showModeDevices();
+      updateModeOptions();
       requestAnimationFrame(frame);
     })();
   </script>
