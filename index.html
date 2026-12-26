@@ -131,6 +131,11 @@
     .touch-preview-stage::before { content: "GAME VIEW"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #b5cfdf44; font-size: clamp(12px, 3vw, 24px); font-weight: 900; letter-spacing: .16em; pointer-events: none; }
     .touch-preview-object { position: absolute; z-index: 1; display: grid; place-items: center; width: 54px; height: 54px; padding: 3px; border: 1px solid #e9fffb88; border-radius: 50%; color: #f3fffd; background: #152a34cc; box-shadow: 0 3px 12px #0007; font-size: 9px; font-weight: 900; cursor: grab; touch-action: none; user-select: none; }
     .touch-preview-object:active { cursor: grabbing; }
+    .touch-preview-object.is-selected { outline: 2px solid #a0f5e2; outline-offset: -3px; }
+    .touch-size-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0; }
+    .touch-size-editor select { width: auto; }
+    .touch-size-editor input { width: min(130px, 32vw); margin: 0; }
+    .touch-size-editor output { min-width: 4ch; font-variant-numeric: tabular-nums; }
     .touch-preview-object[data-layout-key="stick"] { width: 86px; height: 86px; border-color: #72e6d099; background: #10222caa; }
     .touch-preview-object[data-layout-key="fire"] { width: 68px; height: 68px; border-color: #72e6d0cc; background: #2c918488; }
     .touch-preview-object[data-layout-key="pause"], .touch-preview-object[data-layout-key="shop"] { width: 42px; height: 36px; border-radius: 10px; }
@@ -251,6 +256,13 @@
     .exp-head, .exp-foot, .exp-line { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
     .exp-head, .exp-foot { flex: none; padding: var(--gap) 0; text-align: center; }
     .exp-head { border-bottom: 1px solid #334351; }
+    .exp-head-end { display: flex; align-items: center; justify-content: end; gap: var(--gap); }
+    .exp-window .exp-close { width: auto; min-width: 44px; min-height: 44px; padding: 4px 7px; font-size: 1.35em; }
+    .exp-window .exp-close.is-pad { font-size: .83em; line-height: 1.25; max-width: 130px; }
+    .exp-window .exp-close[hidden] { display: none; }
+    @media (max-width: 460px) {
+      .exp-head-end { flex-wrap: wrap; max-width: 34%; }
+    }
     .exp-foot { border-top: 1px solid #334351; justify-content: center; color: #bacad4; font-size: .88em; }
     .exp-window .exp-nav { background: transparent; border-radius: 20px; width: auto; padding-inline: 12px; }
     .exp-window .exp-title { background: none; border: none; line-height: 1.45; padding: 0; font-size: 1.18em; }
@@ -613,7 +625,7 @@
 
     .touch-action small {
       color: #b8e6db;
-      font-size: 8px;
+      font-size: .75em;
     }
 
     .touch-action-vault { left: 0; top: 0; }
@@ -1029,7 +1041,10 @@
           <button class="exp-title" data-step="1"><small>EXPEDITION MENU</small><span id="expeditionLoadoutTitle"></span></button>
           <div class="exp-dots"><button></button><button></button><button></button></div>
         </div>
-        <button class="exp-nav" data-step="1">RB　›</button>
+        <div class="exp-head-end">
+          <button class="exp-nav" data-step="1">RB　›</button>
+          <button class="exp-close" id="expMenuClose" type="button" hidden>×</button>
+        </div>
       </header>
       <div id="expeditionLoadoutPlayers"></div>
       <footer class="exp-foot"></footer>
@@ -1105,6 +1120,7 @@
       const touchConfigToggle = document.querySelector("#touchConfigToggle");
       const touchConfigPanel = document.querySelector("#touchConfigPanel");
       const touchConfigStage = document.querySelector("#touchPreviewStage");
+      let normalTouchSizeSync = null;
       const touchConfigStatus = document.querySelector("#touchConfigStatus");
       const sfxVolumeInput = document.querySelector("#sfxVolume");
       const sfxVolumeValue = document.querySelector("#sfxVolumeValue");
@@ -1155,7 +1171,17 @@
       const pausedRangeShopButton = document.querySelector("#pausedRangeShopButton");
       const expeditionLoadoutPanel = document.querySelector("#expeditionLoadoutPanel");
       const expMenuOpen = document.querySelector("#expMenuOpen");
-      expMenuOpen.addEventListener("click", pauseGame);
+      const expMenuClose = document.querySelector("#expMenuClose");
+      expMenuOpen.addEventListener("click", () => {
+        expMenu.openedWith = "keyboard";
+        pauseGame();
+      });
+      expMenuClose.addEventListener("click",closeExpeditionLoadout);
+      expeditionLoadoutPanel.addEventListener("pointerdown",event=>{
+        if (game.state !== "expeditionLoadout" || expMenu.store || expMenu.town || event.target === expMenuClose) return;
+        expMenu.device = event.pointerType === "touch" ? "touch" : "keyboard";
+        renderExpMenuClose();
+      });
       const expeditionLoadoutPlayers = document.querySelector("#expeditionLoadoutPlayers");
       const expMenu = { town: null, page: 0, player: 0, slot: 0, detail: "", pads: new Map(), held: new Set() };
       const rangeShopOpenButton = document.querySelector("#rangeShopOpen");
@@ -1204,7 +1230,7 @@
           "button.enemyCodex": "敵図鑑", "button.ranking": "ランキング", "panel.keyConfig": "キーコンフィグ",
           "panel.keyConfig.note": "変更したい項目を押してから、割り当てるキーを押してください。マウス照準とゲームパッドの割り当ては変わりません。",
           "panel.gamepadConfig": "コントローラー設定", "panel.gamepadConfig.note": "変更したい操作を押し、割り当てたいゲームパッドのボタンを押してください。スティックは左が移動、右が照準です。",
-          "panel.touchConfig": "スマホボタン配置", "panel.touchConfig.note": "照準が合うと自動射撃します。FIRE表示時は手動射撃も可能です。ドラッグで位置を調整できます。",
+          "panel.touchConfig": "スマホボタン配置", "panel.touchConfig.note": "ドラッグで位置を変え、ボタンを選んで大きさを調整できます。FIRE表示時は手動射撃も可能です。",
           "panel.codexIntro": "キャンペーンに出現する敵の特徴と基本HPです。ボスHPはソロ時に70%になります。",
           "button.back": "戻る", "controller.checking": "ゲームパッドを確認中...",
           "start.range": "射撃場へ", "start.duel": "デスマッチ開始", "start.shield": "リフレクト・サバイバル開始",
@@ -1288,7 +1314,7 @@
           "button.enemyCodex": "Enemy database", "button.ranking": "Rankings", "panel.keyConfig": "Key bindings",
           "panel.keyConfig.note": "Select an action, then press the key to assign. Mouse aim and gamepad bindings are separate.",
           "panel.gamepadConfig": "Gamepad settings", "panel.gamepadConfig.note": "Select an action, then press the gamepad button to assign. The left stick moves and the right stick aims.",
-          "panel.touchConfig": "Touch layout", "panel.touchConfig.note": "Fire automatically on target. Show FIRE for manual shots too. Drag buttons to reposition.",
+          "panel.touchConfig": "Touch layout", "panel.touchConfig.note": "Drag buttons to move them or select a button to resize it. Show FIRE to shoot manually too.",
           "panel.codexIntro": "Enemy traits and base HP for Campaign. Bosses have 70% HP in solo play.",
           "button.back": "Back", "controller.checking": "Checking for gamepads...",
           "start.range": "Enter Shooting Range", "start.duel": "Start Deathmatch", "start.shield": "Start Reflect Survival",
@@ -1403,8 +1429,8 @@
       const expTouchDefaults = {
         stick: { x: .035, y: .65 }, pause: { x: .94, y: .02 }, map: { x: .04, y: .04 },
         weapon: { x: .72, y: .03 },
-        interact: { x: .52, y: .03 }, reload: { x: .68, y: .36 }, grenade: { x: .81, y: .36 },
-        heal: { x: .95, y: .36 }, skill: { x: .65, y: .75 }, parry: { x: .80, y: .70 }, fire: { x: .96, y: .79 }
+        interact: { x: .52, y: .03 }, reload: { x: .68, y: .49 }, grenade: { x: .81, y: .49 },
+        heal: { x: .95, y: .49 }, skill: { x: .65, y: .95 }, parry: { x: .80, y: .95 }, fire: { x: .96, y: .95 }
       };
       const expDefaults = {
         keyboard: {
@@ -1467,6 +1493,7 @@
               .find(item => Number.isFinite(item?.x) && Number.isFinite(item?.y)) : layout?.[key];
             if (Number.isFinite(pos?.x) && Number.isFinite(pos?.y))
               clean.touch[p][key] = { x: clamp(pos.x, 0, 1), y: clamp(pos.y, 0, 1) };
+            clean.touch[p][key].size = touchSizePercent(pos);
           }
           clean.touch[p].fire.showButton=saved?.touch?.[p]?.fire?.showButton===true;
           clean.touch[p].reload.showButton=saved?.touch?.[p]?.reload?.showButton===true;
@@ -2695,6 +2722,7 @@
           element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
         }
         languageSelect.value = currentLanguage;
+        normalTouchSizeSync?.();
       }
 
       function initializeLanguage() {
@@ -2760,6 +2788,7 @@
           } else {
             cleaned.touchLayout[key] = { ...fallback };
           }
+          cleaned.touchLayout[key].size = touchSizePercent(position);
         }
         cleaned.touchLayout.fire.showButton=value.touchLayout?.fire?.showButton===true;
         return cleaned;
@@ -3090,9 +3119,7 @@
           item.dataset.layoutKey = key;
           if(key==="fire" || key==="reload")item.hidden=!pos.showButton;
           function place() {
-            item.style.left = pos.x * 100 + "%";
-            item.style.top = pos.y * 100 + "%";
-            item.style.transform = "translate(" + -pos.x * 100 + "%," + -pos.y * 100 + "%)";
+            placeTouchPreview(item,pos,true);
           }
           place();
           item.onpointerdown = event => {
@@ -3107,6 +3134,10 @@
             place();
           };
         }
+        addTouchSizeEditor(stage,()=>positions,()=> {
+          for (const item of stage.querySelectorAll("[data-layout-key]"))
+            placeTouchPreview(item,positions[item.dataset.layoutKey],true);
+        });
       }
 
       function renderExpConfig(focusAction, message = "") {
@@ -3209,6 +3240,8 @@
       window.addEventListener("keydown", event => {
         if (!expConfig.open) return;
         event.stopImmediatePropagation();
+        if (!expInputs.capture && event.target?.matches?.(".touch-size-editor select, .touch-size-editor input") &&
+          (event.code.startsWith("Arrow") || ["Home","End","PageUp","PageDown"].includes(event.code))) return;
         if (!expInputs.capture && ["Tab","Enter","Space"].includes(event.code)) return;
         event.preventDefault();
         if (event.repeat) return;
@@ -3249,21 +3282,79 @@
         else if (["up","left","down","right"].includes(command)) moveExpConfigFocus(["up","left"].includes(command) ? -1 : 1);
       }
 
+      function touchSizePercent(position) {
+        return Number.isFinite(position?.size) ? clamp(Math.round(position.size),75,145) : 100;
+      }
+
+      function sizeTouchControl(element,key,position,expedition,preview=false) {
+        const shortSide = Math.min(viewWidth,viewHeight);
+        const scale = touchSizePercent(position)/100 * (preview ? .76 : 1);
+        const diameter = key === "stick" ? clamp(shortSide*.25,expedition ? 88 : 132,expedition ? 142 : 180)
+          : key === "fire" ? (expedition ? clamp(shortSide*.18,64,92) : 90)
+          : expedition ? clamp(shortSide*.14,55,66) : 64;
+        const width = Math.round((key === "shop" ? 95 : diameter)*scale);
+        const height = Math.round((key === "shop" ? 56 : diameter)*scale);
+        const fontSize = Math.max(9,Math.round(height*(key === "pause" ? .38 : key === "stick" ? .11 : .23)));
+        Object.assign(element.style,{width:width+"px",height:height+"px",minHeight:"0",maxWidth:"none",fontSize:fontSize+"px"});
+        return {width,height};
+      }
+
+      function placeTouchPreview(item,position,expedition) {
+        sizeTouchControl(item,item.dataset.layoutKey,position,expedition,true);
+        item.style.left = position.x * 100 + "%";
+        item.style.top = position.y * 100 + "%";
+        item.style.transform = "translate(" + -position.x * 100 + "%," + -position.y * 100 + "%)";
+      }
+
+      function addTouchSizeEditor(stage,getPositions,onResize,onSave) {
+        const row = expElement(stage.parentNode,"div","touch-size-editor");
+        stage.before(row);
+        const label = expElement(row,"label","",expText("ボタンの大きさ","Button size"));
+        const select = expElement(row,"select","");
+        select.setAttribute("aria-label",expText("サイズを変更するボタン","Button to resize"));
+        const range = expElement(row,"input","");
+        range.type="range";
+        range.min=75; range.max=145; range.step=1;
+        range.setAttribute("aria-label",label.textContent);
+        const value = expElement(row,"output","");
+        const items = [...stage.querySelectorAll("[data-layout-key]")];
+        for (const item of items) expElement(select,"option","",item.textContent).value=item.dataset.layoutKey;
+        const sync = () => {
+          label.textContent=expText("ボタンの大きさ","Button size");
+          range.setAttribute("aria-label",label.textContent);
+          select.setAttribute("aria-label",expText("サイズを変更するボタン","Button to resize"));
+          range.value=touchSizePercent(getPositions()[select.value]);
+          value.value=range.value+"%";
+          for(const item of items) item.classList.toggle("is-selected",item.dataset.layoutKey===select.value);
+        };
+        select.onchange=sync;
+        range.oninput=()=>{
+          getPositions()[select.value].size=Number(range.value);
+          sync();
+          onResize();
+        };
+        if (onSave) range.onchange=onSave;
+        stage.addEventListener("pointerdown",event=>{
+          const item=event.target.closest("[data-layout-key]");
+          if (!item) return;
+          select.value=item.dataset.layoutKey;
+          sync();
+        });
+        if (getPositions().parry) select.value="parry";
+        sync();
+        return sync;
+      }
+
       function applyMobileTouchLayout() {
+        const expedition = game.mode === "expedition";
+        const positions = expedition ? expBindings.touch["p" + (touchPlayer()?.id || 1)] : touchLayout;
         for (const element of mobileTouch.querySelectorAll("[data-touch-layout]")) {
           const key = element.dataset.touchLayout;
-          const position = game.mode === "expedition" ? expBindings.touch["p" + (touchPlayer()?.id || 1)][key] : touchLayout[key];
+          const position = positions[key];
           if (!position) continue;
-          let width = element.offsetWidth;
-          let height = element.offsetHeight;
-          if (!width || !height) {
-            const size = key === "stick" ? Math.max(132, Math.min(180, Math.min(viewWidth, viewHeight) * 0.25))
-              : key === "fire" ? 90 : key === "pause" ? 50 : key === "shop" ? 95 : 64;
-            width = key === "shop" ? size : size;
-            height = key === "shop" ? 48 : size;
-          }
+          const {width,height} = sizeTouchControl(element,key,position,expedition);
           const maxX = Math.max(0, viewWidth - width);
-          const inset = game.mode === "expedition" ? 70 : 0;
+          const inset = expedition ? 70 : 0;
           const maxY = Math.max(0, viewHeight - height - inset - (inset ? 60 : 0));
           position.x = clamp(position.x, 0, 1);
           position.y = clamp(position.y, 0, 1);
@@ -3285,17 +3376,12 @@
       };
       function renderTouchPreview() {
         showFireOption(document.getElementById("normalFireToggle"),touchLayout);
+        normalTouchSizeSync?.();
         touchConfigStage.querySelector('[data-layout-key="fire"]').hidden=!touchLayout.fire.showButton;
-        const width = touchConfigStage.clientWidth;
-        const height = touchConfigStage.clientHeight;
-        if (!width || !height) return;
         for (const element of touchConfigStage.querySelectorAll("[data-layout-key]")) {
           const position = touchLayout[element.dataset.layoutKey];
           if (!position) continue;
-          const maxX = Math.max(0, width - element.offsetWidth);
-          const maxY = Math.max(0, height - element.offsetHeight);
-          element.style.left = `${clamp(position.x, 0, 1) * maxX}px`;
-          element.style.top = `${clamp(position.y, 0, 1) * maxY}px`;
+          placeTouchPreview(element,position,false);
         }
       }
 
@@ -3720,7 +3806,10 @@
       touchPauseButton.addEventListener("pointerdown", (event) => {
         if (touchPauseButton.hidden || !mobileTouchInputActive()) return;
         event.preventDefault();
-        if (game.mode === "expedition") expMenu.openedBy = touchPlayer()?.id;
+        if (game.mode === "expedition") {
+          expMenu.openedBy = touchPlayer()?.id;
+          expMenu.openedWith = "touch";
+        }
         pauseGame();
       });
       touchRangeShopButton.addEventListener("pointerdown", (event) => {
@@ -3998,7 +4087,13 @@
         if (bindingScope.value === "expedition") return openExpConfig("touch");
         const open = touchConfigPanel.classList.toggle("hidden");
         touchConfigToggle.setAttribute("aria-expanded", String(!open));
-        if (!open) renderTouchPreview();
+        if (!open) {
+          normalTouchSizeSync ??= addTouchSizeEditor(touchConfigStage,()=>touchLayout,()=>{
+            renderTouchPreview();
+            applyMobileTouchLayout();
+          },updateActivePlayerPreset);
+          renderTouchPreview();
+        }
       });
       touchConfigStage.addEventListener("pointerdown", (event) => {
         const object = event.target.closest("[data-layout-key]");
@@ -7075,6 +7170,7 @@
         });
         const kb = expKeys(expMenu.keyboardOwner);
         const pad = expPad(expMenu.padOwner);
+        renderExpMenuClose();
         const pair = bindings => [bindings.prevPage, bindings.nextPage].map(expBindingLabel).join(" / ");
         panel.querySelector('.exp-nav[data-step="-1"]').textContent = "‹ " + expBindingLabel(pad.prevPage);
         panel.querySelector('.exp-nav[data-step="1"]').textContent = expBindingLabel(pad.nextPage) + " ›";
@@ -7101,12 +7197,23 @@
         focusExpButton(root.querySelector(preferred) || root.querySelector("button") || panel.querySelector(".exp-title"));
       }
 
+      function renderExpMenuClose() {
+        const isPad = expMenu.device === "gamepad";
+        expMenuClose.hidden = !!(expMenu.store || expMenu.town);
+        expMenuClose.classList.toggle("is-pad",isPad);
+        const [cancel,start] = [expPad(expMenu.padOwner).cancel,expPad(expMenu.padOwner).pause].map(expBindingLabel);
+        const label = isPad ? expText(cancel+"ボタン / "+start+"ボタンで閉じる",cancel+" / "+start+" to close")
+          : expText("メニューを閉じる","Close menu");
+        expMenuClose.textContent = isPad ? label : "×";
+        expMenuClose.setAttribute("aria-label",label);
+      }
+
       function navigateExpMenu(command) {
         const root = expeditionLoadoutPlayers;
         const current = document.activeElement;
         if (expMenu.town && (command==="prev" || command==="next")) return;
         if (command === "prev" || command === "next") return changeExpPage(command === "prev" ? -1 : 1);
-        if (command === "resume") return closeExpeditionLoadout();
+        if (command === "resume" || command === "close") return closeExpeditionLoadout();
         if (command === "back") return expMenu.detail ? changeExpPage(0) : closeExpeditionLoadout();
         if (command === "confirm") {
           if (expeditionLoadoutPanel.contains(current)) current.click();
@@ -7175,6 +7282,7 @@
         if (!guideOwner && !shop && !customPanel && game.expedition.currentRoomId==="arms") for (const p of game.players) advanceLesson(p,3);
         const owner = guideOwner || game.players.find(p => p.id === expMenu.openedBy) || game.players[0];
         Object.assign(expMenu, { page: guideOwner ? 1 : 0, player: owner.id - 1, slot: owner.expeditionLoadout.activeSlot, detail: "",
+          device: expMenu.openedWith || owner.controlType, openedWith: null,
           store: shop || null, selection: null, receipt: null, skill: "hp", modWeapon: expeditionWeaponId(owner),
           keyboardOwner: owner.controlType === "keyboard" ? owner.id : game.players.find(p => p.controlType === "keyboard")?.id || 1,
           padOwner: owner.controlType === "gamepad" ? owner.id : game.players.find(p => p.controlType === "gamepad")?.id || 1,
@@ -7215,7 +7323,9 @@
           if ((expMenu.store || expMenu.town) && owner !== game.players[expMenu.player]) continue;
           const pad = readGamepad(index, owner?.id || 1);
           if (!pad) continue;
-          const inputs = { resume: pad.pause, back: pad.back || pad.cancel,
+          const closeOnCancel = !expAtlas && !expMenu.store && !expMenu.town;
+          const inputs = { resume: pad.pause, close: closeOnCancel && pad.cancel,
+            back: pad.back || !closeOnCancel && pad.cancel,
             prev: pad.prevPage, next: pad.nextPage, confirm: pad.confirm,
             up: pad.menuUp, down: pad.menuDown, left: pad.shopLeft, right: pad.shopRight };
           if (expAtlas && (pad.moveX || pad.moveY)) {
@@ -7234,6 +7344,8 @@
           if (command) {
             expMenu.padOwner = owner?.id || 1;
             if (expAtlas) return expAtlas.command(command);
+            expMenu.device = "gamepad";
+            renderExpMenuClose();
             navigateExpMenu(command);
             if (game.state !== "expeditionLoadout") return;
           }
@@ -7275,6 +7387,10 @@
         const owner = owners.find(id => Object.keys(expMenuCommands).some(a => expKeys(id)[a] === event.code));
         const action = owner && Object.keys(expMenuCommands).find(a => expKeys(owner)[a] === event.code);
         if (owner) expMenu.keyboardOwner = owner;
+        if (owner || event.code === "Tab") {
+          expMenu.device = "keyboard";
+          renderExpMenuClose();
+        }
         if (event.code === "Tab") {
           event.preventDefault();
           const buttons = [...(expMenu.town ? expeditionLoadoutPlayers : expeditionLoadoutPanel).querySelectorAll("button:enabled,input.volume-value")];
