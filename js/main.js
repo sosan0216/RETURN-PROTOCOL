@@ -122,6 +122,7 @@ expeditionLoadoutPanel.addEventListener("pointerdown",event=>{
   renderExpMenuClose();
 });
 const expeditionLoadoutPlayers = document.querySelector("#expeditionLoadoutPlayers");
+const refreshExpTutorialSpotlight = setupExpTutorialSpotlight();
 const rangeShopOpenButton = document.querySelector("#rangeShopOpen");
 const rangeShopPanel = document.querySelector("#rangeShopPanel");
 const rangeShopBalance = document.querySelector("#rangeShopBalance");
@@ -564,6 +565,8 @@ window.addEventListener("keydown", event => {
   if (game.state !== "expeditionLoadout") return;
   event.stopImmediatePropagation();
   if (expAtlas) {
+    expMenu.device = "keyboard";
+    refreshExpTutorialSpotlight();
     event.preventDefault();
     const bindings = expKeys(expAtlas.owner);
     const action = Object.keys(expMenuCommands).find(k => bindings[k] === event.code);

@@ -594,7 +594,7 @@ function renderExpSkills(root, player) {
   const gauge = expElement(header, "div", "xp-gauge", "EXP　" + progress.xp + " / " + expRequired(progress.level));
   expMeter(gauge, progress.xp, expRequired(progress.level));
   expElement(header, "strong", "exp-accent", progress.skillPoints + " SP");
-  if (progress.dodgeRequired) expElement(root, "p", "exp-skill exp-accent", expText(
+  if (progress.dodgeRequired) expElement(root, "p", "exp-skill exp-accent exp-tutorial-copy", expText(
     "アクティブスキルの「回避」を選び、最初の1 SPで解放＆装備してください。",
     "Select Dodge under Active Skill and spend your first SP to unlock and equip it."));
   expElement(root, "div", "xp-heading", expText("アクティブスキル","Active skill") +

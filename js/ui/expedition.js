@@ -246,6 +246,157 @@ function focusExpButton(button, highlight = false) {
   button.scrollIntoView({ block: "nearest" });
 }
 
+function setupExpTutorialSpotlight() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.id = "expTutorialSpotlight";
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.display = "none";
+  svg.innerHTML = '<defs><mask id="expTutorialMask"><rect width="100%" height="100%" fill="white"/><g fill="black"/></mask></defs>'
+    + '<rect width="100%" height="100%" fill="#020609" opacity=".72" mask="url(#expTutorialMask)"/><g class="exp-tutorial-arrows"/>';
+  document.body.append(svg);
+  const holes = svg.querySelector("mask g");
+  const arrows = svg.querySelector(".exp-tutorial-arrows");
+  const prompt = expElement(document.body, "div", "exp-tutorial-next");
+  prompt.hidden = true;
+  prompt.setAttribute("role", "status");
+  let frame = null;
+
+  function showNextButton(root, atlas, roomMarker, regions) {
+    const focused = document.activeElement;
+    const buttons = [...root.querySelectorAll("button.exp-tutorial-glow:enabled")].filter(button =>
+      !button.closest("[inert]") && button.getClientRects().length && getComputedStyle(button).visibility === "visible");
+    const pageButton = buttons.find(button => button.matches(".exp-nav[data-step]"));
+    const button = pageButton || (buttons.includes(focused) ? focused : buttons[0]);
+    if (!button && !roomMarker) return;
+    const pad = expMenu.device === "gamepad";
+    const keys = pad ? expPad(atlas?.owner ?? expMenu.padOwner) : expKeys(atlas?.owner ?? expMenu.keyboardOwner);
+    const name = roomMarker ? t(expeditionRoom(atlas.guideTarget).nameKey) : button === expMenuClose
+      ? expText("メニューを閉じる", "Close menu")
+      : pageButton ? root.querySelector(".exp-dots .exp-tutorial-glow").getAttribute("aria-label")
+      : (button.dataset.tutorialLabel || button.getAttribute("aria-label") || button.querySelector("strong")?.textContent || button.textContent).trim();
+    let control = "";
+    if (expMenu.device !== "touch") {
+      if (roomMarker && pad) control = expText("左スティックで選択 → ", "Select with left stick → ") + expBindingLabel(keys.confirm);
+      else if (pageButton) control = expBindingLabel(keys[pageButton.dataset.step === "1" ? "nextPage" : "prevPage"]);
+      else if (button === expMenuClose) control = expBindingLabel(pad ? keys.cancel : keys.pause);
+      else if (!roomMarker && button === focused) control = expBindingLabel(keys.confirm);
+      else if (!roomMarker && pad) control = expText("方向入力で選択 → ", "Select with direction → ") + expBindingLabel(keys.confirm);
+      else if (!roomMarker) control = "Tab → " + expBindingLabel(keys.confirm);
+    }
+    const label = expText("次：", "Next: ") + name + (control ? "  [" + control + "]" : "");
+    if (prompt.textContent !== label) prompt.textContent = label;
+    prompt.hidden = false;
+    const {width, height} = prompt.getBoundingClientRect();
+    const bounds = (button ?? atlas.canvas).getBoundingClientRect();
+    const center = (bounds.left + bounds.right - width)/2;
+    const candidates = [[center, bounds.top-height-9], [center, bounds.bottom+9],
+      [8, 8], [svg.clientWidth-width-8, 8],
+      [8, svg.clientHeight-height-8], [svg.clientWidth-width-8, svg.clientHeight-height-8]];
+    const position = candidates.map(([x,y]) => [clamp(x, 4, svg.clientWidth-width-4), clamp(y, 4, svg.clientHeight-height-4)])
+      .find(([x,y]) => regions.every(region => x+width < region.left || x > region.right
+        || y+height < region.top || y > region.bottom));
+    if (!position) {
+      prompt.hidden = true;
+      return;
+    }
+    prompt.style.left = position[0] + "px";
+    prompt.style.top = position[1] + "px";
+  }
+
+  function addTarget(targets, bounds, clip) {
+    const left = Math.max(3, bounds.left - 3, clip?.left ?? 0);
+    const top = Math.max(3, bounds.top - 3, clip?.top ?? 0);
+    const right = Math.min(svg.clientWidth - 3, bounds.right + 3, clip?.right ?? Infinity);
+    const bottom = Math.min(svg.clientHeight - 3, bounds.bottom + 3, clip?.bottom ?? Infinity);
+    if (right - left >= 8 && bottom - top >= 8) targets.push({left, top, right, bottom});
+  }
+
+  function drawArrow(target, targets) {
+    const {left, top, right, bottom} = target;
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
+    const candidates = [[x,top-6,90,top], [right+6,y,180,svg.clientWidth-right],
+      [left-6,y,0,left], [x,bottom+6,-90,svg.clientHeight-bottom]];
+    const arrow = candidates.find(([ax, ay, angle, space]) => {
+      if (space < 32) return false;
+      const horizontal = angle % 180 === 0;
+      const dx = horizontal ? (angle === 0 ? -24 : 24) : 0;
+      const dy = horizontal ? 0 : (angle === 90 ? -24 : 24);
+      const marginX = horizontal ? 1 : 11, marginY = horizontal ? 11 : 1;
+      return targets.every(other => other === target
+        || Math.max(ax, ax + dx) + marginX < other.left
+        || Math.min(ax, ax + dx) - marginX > other.right
+        || Math.max(ay, ay + dy) + marginY < other.top
+        || Math.min(ay, ay + dy) - marginY > other.bottom);
+    });
+    if (!arrow) return;
+    const [ax, ay, angle] = arrow;
+    const path = document.createElementNS(svgNS, "path");
+    path.setAttribute("d", "M 0 0 L -11 -9 V -4 H -24 V 4 H -11 V 9 Z");
+    path.setAttribute("transform", `translate(${ax} ${ay}) rotate(${angle})`);
+    arrows.append(path);
+  }
+
+  const update = () => {
+    frame = null;
+    const atlas = expAtlas;
+    const root = atlas?.root ?? expeditionLoadoutPanel;
+    const elements = root.querySelectorAll(".exp-tutorial-glow, .exp-tutorial-copy");
+    const roomMarker = atlas && !atlas.target && atlas.rooms.get(atlas.guideTarget);
+    prompt.hidden = true;
+    if (game.state !== "expeditionLoadout" || (!root.querySelector(".exp-tutorial-glow") && !roomMarker) || !root.getClientRects().length) {
+      svg.style.display = "none";
+      return;
+    }
+    svg.style.display = "";
+    const targets = [];
+    const copy = [];
+    const clip = (atlas?.root ?? expeditionLoadoutPlayers).getBoundingClientRect();
+    for (const element of elements) {
+      if (!element.getClientRects().length || getComputedStyle(element).visibility !== "visible") continue;
+      const regions = element.classList.contains("exp-tutorial-copy") ? copy : targets;
+      addTarget(regions, element.getBoundingClientRect(), atlas || expeditionLoadoutPlayers.contains(element) ? clip : null);
+    }
+    if (roomMarker) {
+      const canvas = atlas.canvas.getBoundingClientRect();
+      const x = canvas.left + canvas.width/2 + (roomMarker[0] - atlas.x)*atlas.zoom;
+      const y = canvas.top + canvas.height/2 + (roomMarker[1] - atlas.y)*atlas.zoom;
+      const rx = 75*atlas.zoom, ry = 39*atlas.zoom;
+      addTarget(targets, {left:x-rx, right:x+rx, top:y-ry, bottom:y+ry}, {
+        left: Math.max(canvas.left, clip.left), right: Math.min(canvas.right, clip.right),
+        top: Math.max(canvas.top, clip.top), bottom: Math.min(canvas.bottom, clip.bottom)
+      });
+    }
+    holes.replaceChildren();
+    arrows.replaceChildren();
+    const visibleRegions = [...targets, ...copy];
+    for (const target of visibleRegions) {
+      const hole = document.createElementNS(svgNS, "rect");
+      hole.setAttribute("x", target.left);
+      hole.setAttribute("y", target.top);
+      hole.setAttribute("width", target.right - target.left);
+      hole.setAttribute("height", target.bottom - target.top);
+      hole.setAttribute("rx", 6);
+      holes.append(hole);
+    }
+    for (const target of targets) drawArrow(target, visibleRegions);
+    if (targets.length) {
+      const indicators = [...arrows.children].map(arrow => arrow.getBoundingClientRect());
+      showNextButton(root, atlas, roomMarker, [...visibleRegions, ...indicators]);
+    } else svg.style.display = "none";
+  };
+  const refresh = () => {
+    if (frame === null) frame = requestAnimationFrame(update);
+  };
+  const mutations = new MutationObserver(refresh);
+  mutations.observe(expeditionLoadoutPanel, {subtree:true, childList:true, attributes:true, attributeFilter:["class","hidden"]});
+  document.addEventListener("focusin", refresh);
+  window.addEventListener("scroll", refresh, {capture:true, passive:true});
+  window.addEventListener("resize", refresh);
+  return refresh;
+}
+
 function expWeaponImage(button, id) {
   const image = expElement(button, "canvas", "");
   image.width = 600;
@@ -280,7 +431,7 @@ function renderExpEquipment(root, player) {
   const data = player.expeditionLoadout;
   const pistolLesson = !game.expedition.story.tutorialDone && game.expedition.currentRoomId === "arms" && trainingStep(player) === 4;
   const needsTrainingSlot = expMenu.trainingSlotOwner !== player.id || expMenu.slot !== 0;
-  if (pistolLesson) expElement(root,"div","xp-heading",expText("WEAPON 01 を選択 → 下のピストルを装備","Select WEAPON 01 → Equip the pistol below"));
+  if (pistolLesson) expElement(root,"div","xp-heading exp-tutorial-copy",expText("WEAPON 01 を選択 → 下のピストルを装備","Select WEAPON 01 → Equip the pistol below"));
   const locked = player.dead || game.expedition.combatLocked || trainingStep(player)<4 || (trainingStep(player)<9 && (game.expedition.currentRoomId!=="arms" || expMenu.slot!==0));
   const slots = expElement(root, "div", "exp-row");
   data.slots.forEach((id, i) => {
@@ -293,7 +444,10 @@ function renderExpEquipment(root, player) {
       if (first) focusExpButton(first, true);
     }, "exp-slot");
     button.setAttribute("aria-pressed", selected);
-    if (pistolLesson && needsTrainingSlot && i === 0) button.classList.add("exp-tutorial-glow");
+    if (pistolLesson && needsTrainingSlot && i === 0) {
+      button.classList.add("exp-tutorial-glow");
+      button.dataset.tutorialLabel = "WEAPON 01";
+    }
     const weapon = expeditionWeapon(player, id);
     const magazine = weapon?.magazine;
     const ammo = !id ? "" : magazine ? expeditionAmmo(player, id) + "/" + magazine : "∞";
@@ -481,7 +635,7 @@ function renderExpeditionLoadout(firstSpGuide = false) {
     const hint = page === 1
       ? expText("回避が未解放のプレイヤーを選んでください。", "Select the player who still needs to unlock Dodge.")
       : expText("スキルツリーのページに切り替えてください。", "Switch to the Skill Tree page.");
-    expElement(root, "div", "xp-heading exp-accent", names + " · " + hint);
+    expElement(root, "div", "xp-heading exp-accent exp-tutorial-copy", names + " · " + hint);
   }
   if (!expMenu.store && page !== 2 && game.players.length > 1) {
     const row = expElement(root, "div", "exp-row");
@@ -505,6 +659,7 @@ function renderExpeditionLoadout(firstSpGuide = false) {
       || panel.querySelector('.exp-dots button[aria-current="true"]'));
     return;
   }
+  if (guideDodge) return focusExpButton(panel.querySelector(".exp-dots .exp-tutorial-glow"));
   const preferred = expMenu.store ? ".xp-offer" : ".exp-slot[aria-pressed=true], .xp-node[aria-pressed=true], .exp-action";
   focusExpButton(root.querySelector("button.exp-tutorial-glow") || root.querySelector(preferred)
     || root.querySelector("button") || panel.querySelector(".exp-title"));
@@ -565,16 +720,16 @@ function showFirstSpGuide() {
 }
 
 function renderFirstSpGuide(root) {
-  expElement(root, "div", "xp-heading exp-accent", expText("スキルポイントを獲得！", "Skill points earned!"));
-  expElement(root, "div", "exp-line", game.players.map(p =>
+  expElement(root, "div", "xp-heading exp-accent exp-tutorial-copy", expText("スキルポイントを獲得！", "Skill points earned!"));
+  expElement(root, "div", "exp-line exp-tutorial-copy", game.players.map(p =>
     "P" + p.id + "　" + p.expeditionProgress.skillPoints + " SP").join("　 /　 "));
-  expElement(root, "div", "exp-skill", expText(
+  expElement(root, "div", "exp-skill exp-tutorial-copy", expText(
     "レベルが上がるたびに1 SPを獲得します。戦闘が終わったら、メニューの「スキルツリー」で最大HPなどを強化したり、新しいスキルを解放したりできます。",
     "Each level gives you 1 SP. Outside combat, open Skill Tree in the menu to upgrade stats such as max HP or unlock new skills."));
-  expElement(root, "div", "exp-skill", expText(
+  expElement(root, "div", "exp-skill exp-tutorial-copy", expText(
     "使わなかったSPは残ります。今は温存して、あとで好きな強化を選べます。",
     "Unspent SP stays with you. You can save it for later and choose an upgrade when you're ready."));
-  if (game.players.length > 1) expElement(root, "div", "exp-skill", expText(
+  if (game.players.length > 1) expElement(root, "div", "exp-skill exp-tutorial-copy", expText(
     "SPはプレイヤーごとに管理されます。P1・P2を選んで強化できます。",
     "Each player has their own SP. Select P1 or P2 before upgrading."));
   const row = expElement(root, "div", "exp-row");
@@ -654,6 +809,7 @@ function pollExpMenuPads(seed = false) {
     if (expAtlas && (pad.moveX || pad.moveY)) {
       for (const cmd of ["up","down","left","right"]) inputs[cmd] = false;
       if (!expAtlas.waitForNeutral) {
+        expMenu.device = "gamepad";
         expAtlas.x += pad.moveX * 5 / expAtlas.zoom;
         expAtlas.y += pad.moveY * 5 / expAtlas.zoom;
         expAtlas.aimAtCenter();
@@ -666,8 +822,11 @@ function pollExpMenuPads(seed = false) {
     const command = Object.keys(inputs).find(key => inputs[key] && !old[key]);
     if (command) {
       expMenu.padOwner = owner?.id || 1;
-      if (expAtlas) return expAtlas.command(command);
       expMenu.device = "gamepad";
+      if (expAtlas) {
+        refreshExpTutorialSpotlight();
+        return expAtlas.command(command);
+      }
       renderExpMenuClose();
       navigateExpMenu(command);
       if (game.state !== "expeditionLoadout") return;
@@ -1074,6 +1233,7 @@ function updateExpMinimap(s,touchVisible) {
 function paintExpMap() {
   const a = expAtlas;
   if (!a) return;
+  if (a.guideTarget) refreshExpTutorialSpotlight();
   const s = game.expedition, c = a.canvas, w = c.clientWidth, h = c.clientHeight;
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   c.width = w*ratio; c.height = h*ratio;
@@ -1196,6 +1356,7 @@ function discardExpMap() {
   expAtlas.dispose?.();
   expAtlas.root.remove();
   expAtlas = null;
+  refreshExpTutorialSpotlight();
 }
 
 function closeExpMap() {
@@ -1212,6 +1373,10 @@ function openExpMap(player) {
   root.id = "expAtlas";
   root.setAttribute("role","dialog");
   root.setAttribute("aria-modal","true");
+  root.addEventListener("pointerdown", event => {
+    expMenu.device = event.pointerType === "touch" ? "touch" : "keyboard";
+    refreshExpTutorialSpotlight();
+  });
   const a = expAtlas = { root, owner: player.id, rooms: exploredPositions(s), zoom: 1, x:0, y:0 };
   const guideTravel = !s.story.gate && trainingTravelAllowed("fork");
   const bar = expElement(root,"div","atlas-bar");
@@ -1237,7 +1402,7 @@ function openExpMap(player) {
   };
   const choice = expElement(root,"div","atlas-bar atlas-choice");
   if (canTravel) expButton(choice,"‹",() => cycle(-1));
-  a.prompt = expElement(choice,"span","",dodgePending ? expText("スキルツリーで回避を解放すると移動できます","Unlock Dodge in the Skill Tree to travel")
+  a.prompt = expElement(choice,"span","exp-tutorial-copy",dodgePending ? expText("スキルツリーで回避を解放すると移動できます","Unlock Dodge in the Skill Tree to travel")
     : canTravel && !s.story.gate ? (guideTravel ? expText("分岐地点を選択","Select Junction") : expText("訓練中は移動不可","Travel locked during training")) : canTravel ? expText("移動先を選択","Select destination")
     : s.combatLocked ? expText("戦闘中は移動不可","Travel locked in combat")
     : expText("移動操作はP1のみ","Only P1 can initiate travel"));
@@ -1258,7 +1423,7 @@ function openExpMap(player) {
       expBindingLabel(expPad(a.owner).confirm) + expText(" 選択"," Select") :
       expText("部屋を中央に合わせる","Center a room");
   };
-  expElement(root,"div","atlas-key",expText("Lスティックで中央に合わせて決定　ドラッグ・矢印で移動　タップ / Tab・十字で選択",
+  expElement(root,"div","atlas-key exp-tutorial-copy",expText("Lスティックで中央に合わせて決定　ドラッグ・矢印で移動　タップ / Tab・十字で選択",
     "Center with left stick and confirm · Drag / arrows to pan · Tap / Tab / D-pad"));
   a.zoom = Math.min(1,Math.max(.65,canvas.clientWidth/640));
   focusExpMap(guideTravel ? "fork" : s.currentRoomId);

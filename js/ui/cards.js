@@ -210,8 +210,8 @@ function openExpCardTownGuide() {
   const title = expText("街のカードショップ", "The town's Card Shop");
   panel.removeAttribute("aria-labelledby");
   panel.setAttribute("aria-label", title);
-  expElement(root, "div", "town-title", title);
-  expElement(root, "div", "town-copy", expText(
+  expElement(root, "div", "town-title exp-tutorial-copy", title);
+  expElement(root, "div", "town-copy exp-tutorial-copy", expText(
     "街にはカードショップがあります。カードを装備することで、戦闘スタイルを大きく変えることができます。探索に出る前に立ち寄ってみましょう。",
     "There's a Card Shop in town. Equipping cards can change how you fight. Stop by before heading out to explore."));
   const row = expElement(root, "div", "exp-row");
@@ -628,8 +628,9 @@ function renderExpCardShopGuide(footer, highlight) {
   const [jaTitle, enTitle, jaCopy, enCopy] = expCardShopLessons[page];
   highlight.classList.add("exp-card-guide-highlight", "exp-tutorial-glow");
   const guide = expElement(footer, "section", "exp-card-walkthrough");
-  expElement(guide, "strong", "", (page + 1) + " / " + expCardShopLessons.length + " · " + expText(jaTitle, enTitle));
-  expElement(guide, "p", "", expText(jaCopy, enCopy)).setAttribute("aria-live", "polite");
+  const copy = expElement(guide, "div", "exp-tutorial-copy");
+  expElement(copy, "strong", "", (page + 1) + " / " + expCardShopLessons.length + " · " + expText(jaTitle, enTitle));
+  expElement(copy, "p", "", expText(jaCopy, enCopy)).setAttribute("aria-live", "polite");
   const controls = expElement(guide, "div", "exp-card-guide-controls");
   const last = page === expCardShopLessons.length - 1;
   if (last) controls.append(highlight);
