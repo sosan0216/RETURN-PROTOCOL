@@ -1,4 +1,4 @@
-# RETURN PROTOCOL Ver.1.2
+# RETURN PROTOCOL Ver.1.2.1
 
 HTML Canvas で動作する、1〜2人協力プレイ対応の見下ろし型シューティングゲームです。
 
@@ -952,7 +952,17 @@ PHASE 6.6では、収入スキルを各段階＋15%、Lv.10で2.5倍に更新し
 - 公開候補で全6モードの起動・基本操作、EXPEDITIONの全6探索順、地下訓練からNEXUS・REVENANT・剣の取得までを自動確認。リフレクト・サバイバルはソロ・協力でWAVE 9まで、TIME ATTACKはv9と旧記録v1～8の保持を確認しました。
 - EXPEDITIONのv11セーブは全6枠、カード実装前のセーブ、NG+でのカード解放と強化の引き継ぎを確認しました。全52枚・167段階のカードと全41実績の回帰試験も実施しました。
 - ローカル静的HTTPのサブパスと `index.html` 直接起動で確認しました。実機のコントローラーとスマートフォン、エコー配置改善後の見え方、音の聴感、GitHub Pagesの公開URLでの動作は未確認です。
-- スマートフォン実機でのタッチ操作不能の再発確認は公開後に行います。メニュー、ショップ、ファストトラベルからの復帰と、複数の指で操作中のキャンセルを確認します。公開後に不具合が確認された場合はVer.1.2.1で修正します。
+- Ver.1.2公開後、カードショップから戻った際の操作不能が実機で報告されました。Ver.1.2.1では復帰処理を修正し、通常のエリア移動ではスティックを倒したまま進めるようにしました。スマートフォン実機での修正版の再確認は未実施です。
+
+### Ver.1.2.1 リリースノート（日本語）
+
+- タッチ操作で、通常のエリア移動後もスティックを押し続けて移動できます。
+- タッチ操作でカードショップを開いた際にHUDの描画が止まり、閉店後も移動や射撃ができなくなる不具合を修正しました。
+
+### Ver.1.2.1 release notes (English)
+
+- Keep holding the touch stick to move continuously through area transitions.
+- Fixed a HUD error that could freeze movement and combat after opening the Card Shop with touch controls.
 
 ### Ver.1.2 リリースノート（日本語）
 

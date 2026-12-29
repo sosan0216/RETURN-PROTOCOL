@@ -2177,7 +2177,8 @@ function drawExpProgressHud() {
     for (const p of game.players) {
       const site = !p.dead && nearExpSite(p);
       if (!site) continue;
-      const key = (touch && p===touchPlayer()) ? (site.kind==="npc" ? expText("話す","Talk") : "USE")
+      const usesTouch = p.controlType === "touch" || (touch && p === touchPlayer());
+      const key = usesTouch ? (site.kind==="npc" ? expText("話す","Talk") : "USE")
         : expBindingLabel(expBindings[p.controlType]["p" + p.id].interact);
       status = (room.solids ? "P"+p.id+"  " : "") + key + " · " + expSiteLabel(site);
       break;

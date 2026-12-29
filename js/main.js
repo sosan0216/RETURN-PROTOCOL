@@ -269,7 +269,7 @@ window.addEventListener("touchcancel", () => {
   resetMobileTouchInput();
   expAtlas?.cancelDrag?.();
 }, true);
-window.addEventListener("blur",resetMobileTouchInput);
+window.addEventListener("blur",() => resetMobileTouchInput());
 touchPortrait.addEventListener("change",()=>{
   resetMobileTouchInput();
   updateMobileTouchUI();

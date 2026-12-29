@@ -862,8 +862,8 @@ const touchActionLatches = {
   reload: "expeditionReloadDown", grenade: "expeditionGrenadeDown", interact: "expeditionInteractDown"
 };
 
-function resetMobileTouchInput() {
-  if (mobileTouchState.movePointerId !== null) resetTouchStick();
+function resetMobileTouchInput(keepStick = false) {
+  if (!keepStick && mobileTouchState.movePointerId !== null) resetTouchStick();
   mobileTouchState.actions.clear();
   const player = mobileTouchPlayer();
   if (player) {
@@ -1056,9 +1056,9 @@ function pressKeyboardAutoAim(player, code) {
   if (!player.autoAimLatched) player.autoAimSelection = null;
 }
 
-function resetExpeditionTouchInput() {
+function resetExpeditionTouchInput(keepStick = false) {
   expeditionTouchEpoch++;
-  resetMobileTouchInput();
+  resetMobileTouchInput(keepStick);
 }
 
 function resetExpInput() {

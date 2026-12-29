@@ -1330,7 +1330,8 @@ function safeExpeditionEntry(room, entryId, playerIndex) {
 function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   const room = expeditionRoom(roomId);
   if (!room || !game.expedition || !Object.hasOwn(room.entries, entryId)) return false;
-  resetExpeditionTouchInput();
+  // A continuous walk through a door keeps its stick; menu, load and retry still reset it.
+  resetExpeditionTouchInput(!restoring && mobileTouchInputActive());
   const s = game.expedition;
   const cardGuide = s.story.cardGuide;
   const firstCardShopArrival = !restoring && roomId === "hub" && entryId === "home"
