@@ -278,18 +278,22 @@ function renderExpWeaponStats(root, weapon) {
 
 function renderExpEquipment(root, player) {
   const data = player.expeditionLoadout;
-  if (trainingStep(player)===4 && game.expedition.currentRoomId==="arms") expElement(root,"div","xp-heading",expText("WEAPON 01 を選択 → 下のピストルを装備","Select WEAPON 01 → Equip the pistol below"));
+  const pistolLesson = !game.expedition.story.tutorialDone && game.expedition.currentRoomId === "arms" && trainingStep(player) === 4;
+  const needsTrainingSlot = expMenu.trainingSlotOwner !== player.id || expMenu.slot !== 0;
+  if (pistolLesson) expElement(root,"div","xp-heading",expText("WEAPON 01 を選択 → 下のピストルを装備","Select WEAPON 01 → Equip the pistol below"));
   const locked = player.dead || game.expedition.combatLocked || trainingStep(player)<4 || (trainingStep(player)<9 && (game.expedition.currentRoomId!=="arms" || expMenu.slot!==0));
   const slots = expElement(root, "div", "exp-row");
   data.slots.forEach((id, i) => {
     const selected = i === expMenu.slot;
     const button = expButton(slots, "", () => {
       expMenu.slot = i;
+      if (pistolLesson && i === 0) expMenu.trainingSlotOwner = player.id;
       renderExpeditionLoadout();
       const first = root.querySelector(".exp-card[aria-disabled=false]");
       if (first) focusExpButton(first, true);
     }, "exp-slot");
     button.setAttribute("aria-pressed", selected);
+    if (pistolLesson && needsTrainingSlot && i === 0) button.classList.add("exp-tutorial-glow");
     const weapon = expeditionWeapon(player, id);
     const magazine = weapon?.magazine;
     const ammo = !id ? "" : magazine ? expeditionAmmo(player, id) + "/" + magazine : "∞";
@@ -321,6 +325,7 @@ function renderExpEquipment(root, player) {
     expWeaponImage(button, id);
     expElement(button, "small", "exp-line", expWeaponDamageText(expeditionWeapon(player, id)));
     button.setAttribute("aria-disabled", locked || slot !== -1);
+    if (pistolLesson && !needsTrainingSlot && id === "pistol" && !locked && slot === -1) button.classList.add("exp-tutorial-glow");
     if (slot !== -1) {
       button.classList.add("exp-equipped");
       expElement(button, "small", "", expText("装備中 ", "Equipped ") + (slot + 1));
@@ -431,6 +436,11 @@ function renderExpeditionLoadout(firstSpGuide = false) {
   const page = expMenu.page;
   const names = expMenu.store ? expStorePages() : expText(["装備・ステータス", "スキルツリー", "システム"], ["Equipment & Stats", "Skill Tree", "System"]);
   const panel = expeditionLoadoutPanel;
+  const pending = dodgeTutorialPlayers();
+  const guideDodge = !expMenu.store && !game.expedition.combatLocked && pending.length > 0;
+  const guidePistol = !expMenu.store && page === 0 && game.expedition.currentRoomId === "arms"
+    && !game.expedition.story.tutorialDone;
+  expMenuClose.classList.remove("exp-tutorial-glow");
   panel.querySelector(".exp-title").disabled = false;
   panel.querySelector(".exp-title small").textContent = expMenu.store ? expSiteLabel({storeId: expMenu.store}) : "EXPEDITION MENU";
   panel.querySelector("#expeditionLoadoutTitle").textContent = (page + 1) + " / " + names.length + "　" + names[page];
@@ -438,6 +448,7 @@ function renderExpeditionLoadout(firstSpGuide = false) {
     button.onclick = () => changeExpPage(Number(button.dataset.step));
   });
   panel.querySelectorAll(".exp-dots button").forEach((button, i) => {
+    button.classList.toggle("exp-tutorial-glow", i === 1 && page !== 1 && guideDodge);
     button.style.display = i < names.length ? "" : "none";
     if (i >= names.length) return;
     button.title = names[i];
@@ -453,13 +464,18 @@ function renderExpeditionLoadout(firstSpGuide = false) {
   panel.querySelector('.exp-nav[data-step="1"]').textContent = expBindingLabel(pad.nextPage) + " ›";
   panel.querySelector(".exp-foot").textContent = pair(kb) + "・" + pair(pad) + expText(" — ページ切り替え", " — Change page");
   panel.querySelectorAll(".exp-nav[data-step]").forEach(b => b.style.visibility = names.length > 1 ? "" : "hidden");
+  panel.querySelectorAll(".exp-nav[data-step]").forEach(button => {
+    button.classList.toggle("exp-tutorial-glow", guideDodge && page !== 1 && Number(button.dataset.step) === 1 - page);
+  });
   if (names.length === 1) panel.querySelector(".exp-foot").textContent = expText("消耗品を選択", "Choose supplies");
   root.replaceChildren();
   root.scrollTop = 0;
   if (firstSpGuide === true) return renderFirstSpGuide(root);
   const player = game.players[expMenu.player];
-  const pending = dodgeTutorialPlayers();
-  if (!expMenu.store && !game.expedition.combatLocked && pending.length
+  if (guidePistol && game.players.every(p => trainingStep(p) === 7)) {
+    expMenuClose.classList.add("exp-tutorial-glow");
+  }
+  if (guideDodge
     && (page !== 1 || !player.expeditionProgress.dodgeRequired)) {
     const names = pending.map(p => "P" + p.id).join(" / ");
     const hint = page === 1
@@ -470,23 +486,28 @@ function renderExpeditionLoadout(firstSpGuide = false) {
   if (!expMenu.store && page !== 2 && game.players.length > 1) {
     const row = expElement(root, "div", "exp-row");
     game.players.forEach((p, i) => {
-      expButton(row, "P" + p.id, () => {
+      const button = expButton(row, "P" + p.id, () => {
         expMenu.player = i;
         expMenu.slot = p.expeditionLoadout.activeSlot;
         renderExpeditionLoadout();
-      }, "exp-nav").setAttribute("aria-pressed", i === expMenu.player);
+      }, "exp-nav");
+      button.setAttribute("aria-pressed", i === expMenu.player);
+      if (page === 1 && guideDodge && !pending.includes(player) && pending.includes(p)) button.classList.add("exp-tutorial-glow");
+      if (guidePistol && trainingStep(player) === 7 && trainingStep(p) === 4) button.classList.add("exp-tutorial-glow");
     });
   }
   if (expMenu.store) renderExpStore(root, player);
   else [renderExpEquipment, renderExpSkills, renderExpSystem][page](root, player);
   if (!expMenu.store && page === 0) renderEquippedExpCards(root, player);
-  if (!expMenu.store && page === 1 && pending.length && !game.expedition.combatLocked) {
-    focusExpButton(root.querySelector('.exp-nav[aria-pressed="true"]')
+  if (page === 1 && guideDodge) {
+    focusExpButton(root.querySelector('button.exp-tutorial-glow')
+      || root.querySelector('.exp-nav[aria-pressed="true"]')
       || panel.querySelector('.exp-dots button[aria-current="true"]'));
     return;
   }
   const preferred = expMenu.store ? ".xp-offer" : ".exp-slot[aria-pressed=true], .xp-node[aria-pressed=true], .exp-action";
-  focusExpButton(root.querySelector(preferred) || root.querySelector("button") || panel.querySelector(".exp-title"));
+  focusExpButton(root.querySelector("button.exp-tutorial-glow") || root.querySelector(preferred)
+    || root.querySelector("button") || panel.querySelector(".exp-title"));
 }
 
 function renderExpMenuClose() {
@@ -559,7 +580,7 @@ function renderFirstSpGuide(root) {
   const row = expElement(root, "div", "exp-row");
   const later = expButton(row, expText("今は使わずに戻る","Keep SP and resume"),
     closeExpeditionLoadout, "exp-action exp-accent");
-  expButton(row, expText("スキルツリーを見る","View skill tree"), renderExpeditionLoadout, "exp-action");
+  expButton(row, expText("スキルツリーを見る","View skill tree"), renderExpeditionLoadout, "exp-action exp-tutorial-glow");
   focusExpButton(later, true);
 }
 
@@ -578,7 +599,7 @@ function openExpeditionLoadout(shop = false, customPanel = false, guideOwner = n
   const owner = guideOwner || game.players.find(p => p.id === expMenu.openedBy) || game.players[0];
   Object.assign(expMenu, { page: guideOwner ? 1 : 0, player: owner.id - 1, slot: owner.expeditionLoadout.activeSlot, detail: "",
     device: expMenu.openedWith || owner.controlType, openedWith: null,
-    store: shop || null, selection: null, receipt: null, skill: "hp", modWeapon: expeditionWeaponId(owner),
+    store: shop || null, selection: null, receipt: null, skill: "hp", modWeapon: expeditionWeaponId(owner), trainingSlotOwner: null,
     keyboardOwner: owner.controlType === "keyboard" ? owner.id : game.players.find(p => p.controlType === "keyboard")?.id || 1,
     padOwner: owner.controlType === "gamepad" ? owner.id : game.players.find(p => p.controlType === "gamepad")?.id || 1,
     openedBy: null });
@@ -597,6 +618,7 @@ function closeExpeditionLoadout() {
   if (expMenu.town === "cardGuide") finishExpCardTownGuide();
   if (expMenu.store === "cards") closeExpCardShop();
   expeditionLoadoutPanel.classList.remove("in-store", "card-shop");
+  expMenuClose.classList.remove("exp-tutorial-glow");
   if (expMenu.town) {
     expMenu.town=null;
     expeditionLoadoutPanel.classList.remove("town-panel","npc","mirror");
@@ -1101,8 +1123,9 @@ function paintExpMap() {
   for (const [id,[x,y]] of a.rooms) {
     const room = expeditionRoom(id), here = id === s.currentRoomId;
     g.fillStyle = here ? "#204154" : "#192936";
-    g.strokeStyle = id === (a.hover || a.target) ? "#ffce80" : here ? "#79D6EC" : "#405365";
-    g.lineWidth = here ? 3 : 2;
+    const guided = a.guideTarget === id && !a.target;
+    g.strokeStyle = guided ? "#a2f4ff" : id === (a.hover || a.target) ? "#ffce80" : here ? "#79D6EC" : "#405365";
+    g.lineWidth = guided ? 4 : here ? 3 : 2;
     g.beginPath(); g.roundRect(x-75,y-39,150,78,8); g.fill(); g.stroke();
     if(room.bossId && (room.terrain||!s.story.legacy)){
       // Keep the inner focus/current-room stroke independent from the boss border.
@@ -1164,6 +1187,7 @@ function chooseExpTravel(id) {
   focusExpMap(id);
   a.prompt.textContent = t(target.nameKey) + expText("へ移動しますか？", " · Travel here?");
   a.go.disabled = false;
+  a.go.classList.toggle("exp-tutorial-glow", a.guideTarget === id);
   a.go.focus({preventScroll:true});
 }
 
@@ -1205,6 +1229,7 @@ function openExpMap(player) {
   if (routeAdvice) expElement(root,"div","atlas-key",routeAdvice);
   const dodgePending = !s.combatLocked && dodgeTutorialPlayers().length > 0;
   const canTravel = !s.combatLocked && a.owner === 1 && !dodgePending;
+  a.guideTarget = guideTravel && canTravel ? "fork" : null;
   const cycle = step => {
     const ids = [...a.rooms.keys()].filter(trainingTravelAllowed);
     if (!ids.length) return;
@@ -1227,6 +1252,7 @@ function openExpMap(player) {
     a.aiming = true;
     a.target = null;
     a.go.disabled = true;
+    a.go.classList.remove("exp-tutorial-glow");
     a.hover = [...a.rooms].find(([id, [x,y]]) => trainingTravelAllowed(id) && Math.abs(x-a.x)<75 && Math.abs(y-a.y)<39)?.[0];
     a.prompt.textContent = a.hover ? t(expeditionRoom(a.hover).nameKey) + "  ·  " +
       expBindingLabel(expPad(a.owner).confirm) + expText(" 選択"," Select") :

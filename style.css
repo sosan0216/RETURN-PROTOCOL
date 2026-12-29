@@ -1130,6 +1130,16 @@ dialog.exp-files:not([open]) { display: none; }
 .exp-card-guide-controls button { min-height: 34px; }
 .exp-card-guide-highlight { outline: 2px solid #79d6ec; outline-offset: -2px; border-radius: 5px; }
 .exp-card-guide-controls button.exp-card-guide-highlight:disabled { opacity: 1; color: #a2f4ff; }
+.exp-window .exp-tutorial-glow, #expAtlas button.exp-tutorial-glow {
+  box-shadow: inset 0 0 0 2px #a2f4ff, inset 0 0 14px #54dbff50;
+  animation: exp-tutorial-glow 1.6s ease-in-out infinite alternate;
+}
+@keyframes exp-tutorial-glow {
+  to { box-shadow: inset 0 0 0 2px #79d6ec, inset 0 0 22px #54dbff95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exp-window .exp-tutorial-glow, #expAtlas button.exp-tutorial-glow { animation: none; }
+}
 .exp-row.exp-card-header { display: flex; align-items: center; justify-content: space-between; }
 .card-shop .exp-title small { color: #79d6ec; font-size: .76em; }
 .exp-card-party { display: flex; gap: 4px; }

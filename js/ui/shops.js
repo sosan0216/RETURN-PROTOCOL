@@ -611,6 +611,7 @@ function renderExpSkills(root, player) {
     }, "xp-active" + (progress.dodgeRequired && id === "dodge" ? " exp-accent" : ""));
     button.setAttribute("aria-pressed",equipped);
     button.disabled = locked || short || (!!progress.dodgeRequired && id !== "dodge");
+    if (!button.disabled && progress.dodgeRequired && id === "dodge") button.classList.add("exp-tutorial-glow");
     expElement(button,"strong","",expText(...skill.name));
     expElement(button,"small",equipped ? "exp-accent" : "",equipped ? expText("装備中","Equipped")
       : owned ? expText("装備","Equip") : expText("解放＆装備 ","Unlock & equip ") + skill.cost + " SP");

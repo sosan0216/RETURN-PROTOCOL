@@ -741,10 +741,16 @@ function framePlayers() {
   const active = game.players.filter((p) => !p.dead);
   const focusX = active.length ? active.reduce((sum, p) => sum + p.x, 0) / active.length : WORLD.width / 2;
   const focusY = active.length ? active.reduce((sum, p) => sum + p.y, 0) / active.length : WORLD.height / 2;
-  const underground = game.mode==="expedition" && expeditionRoom()?.walls;
+  const room = game.mode === "expedition" ? expeditionRoom() : null;
+  const underground = room?.walls;
   const inset = underground ? Math.min(mobileTouchInputActive()?132:84+active.length*24,viewHeight*.39) : 0;
-  const settlement = game.mode==="expedition" && expeditionRoom()?.solids;
-  const baseScale = settlement ? Math.min(viewWidth/(expeditionRoom().id==="home"?1020:1310),viewHeight/(expeditionRoom().id==="hub"?1000:920),1.2) : underground ? Math.min(viewWidth/1100,(viewHeight-inset)/1000,1.15)
+  const tutorial = underground && !game.expedition.race && (!game.expedition.story.tutorialDone
+    || (room.id === "ladder" && !game.expedition.roomStates.home.visited));
+  const gameplayHeight = viewHeight - inset;
+  const settlement = room?.solids;
+  const baseScale = settlement ? Math.min(viewWidth/(room.id==="home"?1020:1310),viewHeight/(room.id==="hub"?1000:920),1.2)
+    : tutorial ? Math.min(viewWidth / 850, gameplayHeight / 780, 1.15)
+    : underground ? Math.min(viewWidth / 1100, gameplayHeight / 1000, 1.15)
     : Math.min(viewWidth / 920, viewHeight / 620, 1.15);
   let targetScale = baseScale;
   if (active.length > 1) {
@@ -754,16 +760,16 @@ function framePlayers() {
     targetScale = Math.min(
       baseScale,
       (viewWidth - edgePadding * 2) / Math.max(1, playerSpanX),
-      (viewHeight - edgePadding * 2) / Math.max(1, playerSpanY)
+      ((tutorial ? gameplayHeight : viewHeight) - edgePadding * 2) / Math.max(1, playerSpanY)
     );
   }
   scale = targetScale < scale ? targetScale : scale + (targetScale - scale) * 0.12;
   const halfW = viewWidth / scale / 2;
-  const halfH = viewHeight / scale / 2;
+  const halfH = (tutorial ? gameplayHeight : viewHeight) / scale / 2;
   game.camera.x = halfW >= WORLD.width / 2 ? WORLD.width / 2 : clamp(focusX, halfW, WORLD.width - halfW);
   game.camera.y = halfH >= WORLD.height / 2 ? WORLD.height / 2 : clamp(focusY, halfH, WORLD.height - halfH);
   if (settlement) {
-    if (expeditionRoom().id==="home") {
+    if (room.id==="home") {
       game.camera.x=800;game.camera.y=470;
     } else {
       // Allow extra space beyond the boundary at the north and south gates.

@@ -215,7 +215,7 @@ function openExpCardTownGuide() {
     "街にはカードショップがあります。カードを装備することで、戦闘スタイルを大きく変えることができます。探索に出る前に立ち寄ってみましょう。",
     "There's a Card Shop in town. Equipping cards can change how you fight. Stop by before heading out to explore."));
   const row = expElement(root, "div", "exp-row");
-  const next = expButton(row, expText("街へ進む", "Continue"), closeExpeditionLoadout, "exp-action exp-accent");
+  const next = expButton(row, expText("街へ進む", "Continue"), closeExpeditionLoadout, "exp-action exp-accent exp-tutorial-glow");
   next.dataset.expCardGuideAction = "";
   focusExpButton(next, true);
   pollExpMenuPads(true);
@@ -626,7 +626,7 @@ function renderExpCardShop(focusKey, scrollToTabs = false) {
 function renderExpCardShopGuide(footer, highlight) {
   const page = expCardShop.guidePage;
   const [jaTitle, enTitle, jaCopy, enCopy] = expCardShopLessons[page];
-  highlight.classList.add("exp-card-guide-highlight");
+  highlight.classList.add("exp-card-guide-highlight", "exp-tutorial-glow");
   const guide = expElement(footer, "section", "exp-card-walkthrough");
   expElement(guide, "strong", "", (page + 1) + " / " + expCardShopLessons.length + " · " + expText(jaTitle, enTitle));
   expElement(guide, "p", "", expText(jaCopy, enCopy)).setAttribute("aria-live", "polite");
@@ -651,7 +651,7 @@ function renderExpCardShopGuide(footer, highlight) {
   };
   if (page) action(expText("前へ", "Previous"), () => change(-1));
   const next = action(last ? expText("カードショップへ", "Open collection") : expText("次へ", "Next"),
-    last ? finish : () => change(1), "exp-action exp-accent");
+    last ? finish : () => change(1), "exp-action exp-accent exp-tutorial-glow");
   action(expText("説明をスキップ", "Skip guide"), finish);
   expeditionLoadoutPlayers.scrollTop = 0;
   if (page === 1) highlight.scrollIntoView({block:"start"});
