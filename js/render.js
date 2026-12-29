@@ -47,6 +47,12 @@ function drawExpeditionGrenades() {
     ctx.save();
     ctx.translate(grenade.x, grenade.y);
     const warning = grenade.fuse < 0.36;
+    if (grenade.gravity && grenade.fuse <= grenade.gravity.duration) {
+      ctx.strokeStyle = "#a6aaff99";
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, grenade.gravity.radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.strokeStyle = warning ? "#ffac70" : color;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -56,7 +62,7 @@ function drawExpeditionGrenades() {
       ctx.save();
       ctx.globalAlpha = warning ? 0.35 + 0.25 * Math.sin(grenade.fuse * 44) : grenade.bounce * 5;
       ctx.beginPath();
-      ctx.arc(0, 0, warning ? EXPEDITION_GRENADE.radius : 32 - grenade.bounce * 150, 0, Math.PI * 2);
+      ctx.arc(0, 0, warning ? (grenade.radius ?? EXPEDITION_GRENADE.radius) : 32 - grenade.bounce * 150, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = "#ff885522";
       ctx.fill();
@@ -76,6 +82,122 @@ function drawExpeditionGrenades() {
     ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+}
+
+function drawExpeditionEchoes() {
+  for (const player of game.players) {
+    const echoes = expeditionCards.echoActors(player);
+    if (!echoes) continue;
+    for (const echo of echoes) {
+      ctx.save();
+      ctx.translate(echo.x, echo.y);
+      ctx.globalAlpha = .65;
+      ctx.lineWidth = 2;
+      ctx.fillStyle = "#171b42";
+      ctx.strokeStyle = player.id === 1 ? "#dac2ff" : "#94b4ff";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(0, 0, player.radius + 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(0, -7); ctx.lineTo(6, 0); ctx.lineTo(0, 7);
+      ctx.closePath(); ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function drawExpeditionPassiveCards() {
+  if (game.expedition.victory) return;
+  ctx.save();
+  for (const player of game.players) {
+    const state = expeditionCards.passiveActors(player);
+    if (!state) continue;
+    const color = player.id === 1 ? "#9cf4cb" : "#98c5ff";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    if (expeditionCards.shieldStatus(player)?.ready) {
+      ctx.globalAlpha = .75;
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.radius + 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    const { drone, orbitals } = state;
+    if (drone) {
+      ctx.fillStyle = "#142b35";
+      ctx.fillRect(drone.x - 7, drone.y - 5, 14, 10);
+      ctx.strokeRect(drone.x - 7, drone.y - 5, 14, 10);
+      ctx.fillStyle = color;
+      ctx.fillRect(drone.x - 2, drone.y - 1, 4, 2);
+    }
+    if (orbitals) {
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      for (const orbital of orbitals) {
+        ctx.beginPath(); ctx.arc(orbital.x, orbital.y, 6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+    }
+  }
+  ctx.restore();
+}
+
+function drawExpeditionParryShockwaves() {
+  const waves = game.expedition?.parryShockwaves;
+  if (!waves?.length) return;
+  const spec = EXPEDITION_PARRY_SHOCKWAVE;
+  ctx.save();
+  for (const wave of waves) {
+    const fade = clamp(wave.life / spec.duration, 0, 1);
+    const radius = wave.radius * (1 - .75 * fade * fade);
+    if (wave.grandShock) {
+      drawGrandShockwave(wave, radius, fade);
+      continue;
+    }
+    ctx.strokeStyle = wave.playerId === 1 ? "#8fffe9" : "#b4d9ff";
+    ctx.lineWidth = 2 + 3 * fade;
+    ctx.globalAlpha = .82 * fade;
+    ctx.beginPath();
+    ctx.arc(wave.x, wave.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = .42 * fade;
+    ctx.beginPath();
+    ctx.arc(wave.x, wave.y, radius * .78, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawGrandShockwave(wave, radius, fade) {
+  const level = wave.grandShock;
+  const color = wave.playerId === 1 ? "#ffe0a3" : "#c6ceff";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = .24 * fade;
+  ctx.beginPath();
+  ctx.arc(wave.x, wave.y, wave.radius - .5, 0, 2 * Math.PI);
+  ctx.stroke();
+
+  ctx.lineWidth = 5 + level + 3 * fade;
+  ctx.globalAlpha = .76 * fade;
+  ctx.beginPath();
+  ctx.arc(wave.x, wave.y, Math.min(radius, wave.radius - ctx.lineWidth / 2), 0, 2 * Math.PI);
+  ctx.stroke();
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const count = 6 + level * 3;
+  const travel = 1 - fade;
+  ctx.lineWidth = 1.5;
+  ctx.globalAlpha = .56 * fade;
+  ctx.beginPath();
+  for (let index = 0; index < count; index++) {
+    const angle = 2 * Math.PI * index / count + wave.playerId * .19;
+    const end = (wave.radius - 1) * (.28 + .72 * travel) * (index % 2 ? .90 : 1);
+    const start = Math.max(0, end - 5 - level * 2);
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    ctx.moveTo(wave.x + dx * start, wave.y + dy * start);
+    ctx.lineTo(wave.x + dx * end, wave.y + dy * end);
+  }
+  ctx.stroke();
 }
 
 function drawExpeditionMeleeEffects() {
@@ -717,7 +839,7 @@ function drawStoreInterior(store) {
 
 function draw(dt) {
   ctx.clearRect(0, 0, viewWidth, viewHeight);
-  if (game.state==="expeditionLoadout" && expMenu.store) return drawStoreInterior(expMenu.store);
+  if (game.state==="expeditionLoadout" && expMenu.store && expMenu.store !== "cards") return drawStoreInterior(expMenu.store);
   cameraTransform(dt);
   ctx.save();
   ctx.translate(viewWidth / 2, viewHeight / 2);
@@ -729,9 +851,12 @@ function draw(dt) {
   drawBeams();
   drawBullets();
   drawEnemies();
+  if (game.expedition) drawExpeditionEchoes();
   if(game.expedition?.victory)drawCollapse(game.expedition);
   drawPlayers();
+  if (game.expedition) drawExpeditionPassiveCards();
   drawTouchLock();
+  drawExpeditionParryShockwaves();
   drawExpeditionMeleeEffects();
   drawParticles();
   drawDamageNumbers();
@@ -739,7 +864,7 @@ function draw(dt) {
   drawOffscreenEnemyIndicators();
   drawHud();
   if (game.expedition?.victory>0 && game.state==="playing")drawVictory(game.expedition.victory);
-  else if (game.expedition && game.state === "playing") {drawTrainingGuide();drawRegionHud()}
+  else if (game.expedition && game.state === "playing") {drawTrainingGuide();drawRegionHud();drawDodgeTutorial()}
 }
 
 function drawOffscreenEnemyIndicators() {
@@ -866,6 +991,10 @@ function drawSettlement(room) {
     glow(0,-77,78,color);
     if(b.storeId==="weapons") drawExpeditionWeaponIcon(ctx,"assault",L+37,-133,49);
     if(b.storeId==="items"){box(L+32,-150,10,32,color);box(L+21,-139,32,10,color)}
+    if(b.storeId==="cards") {
+      drawExpCardIcon(ctx,"power-grenade",L+24,-135,25);
+      drawExpCardIcon(ctx,"medic",R-29,-135,25);
+    }
     if(b.id==="home")poly(color,-13,-144,0,-157,13,-144,9,-144,9,-134,-9,-134,-9,-144);
     ctx.restore();
   }
@@ -902,7 +1031,8 @@ function drawSettlement(room) {
     poly("#77d9de",800,463,837,500,800,537,763,500);
     poly("#17313d",800,474,826,500,800,526,774,500);
     glow(800,500,102,"#76e8ee");
-    for(const b of TOWN_BUILDINGS)building(b);
+    for(const b of TOWN_BUILDINGS)building(b.id==="residence"
+      ? {...b,id:"cards",storeId:"cards",color:"#79d6ec"} : b);
     for(const [x,y] of TOWN_TREES)plant(x,y,1);
     for(const [x,y] of TOWN_LIGHTS) {
       disk(x,y,10,"#101b23");box(x-4,y-52,8,52,"#66818a");
@@ -910,6 +1040,13 @@ function drawSettlement(room) {
       glow(x,y-52,68,"#ffce79");
     }
     for(const [dir,g] of Object.entries(TOWN_GUIDES)) citizen(dir,g);
+    if (showExpCardShopMarker(game.expedition)) {
+      const shop = TOWN_BUILDINGS.find(building => building.id === "residence");
+      const x = shop.x, y = shop.y - shop.h - 26 + Math.sin(game.expedition.seconds * 5) * 5;
+      disk(x, y - 8, 26, "#102333");
+      box(x - 5, y - 23, 10, 20, "#a2f4ff", 2);
+      poly("#a2f4ff", x - 16, y - 8, x + 16, y - 8, x, y + 10);
+    }
     drawExpeditionDoors();
   } else {
     box(0,0,1600,1000,"#080f18");
@@ -1226,6 +1363,48 @@ function drawTrainingGuide() {
       ctx.fillStyle="#ffe585";ctx.fillRect(8,p.id*24,(w-16)*p.assistTime/ASSIST_HOLD_SECONDS,2);
     }
   }
+  ctx.restore();
+}
+
+function drawDodgeTutorial() {
+  const state = game.expedition;
+  if (state.combatLocked || state.victory) return;
+  const pending = dodgeTutorialPlayers();
+  if (!pending.length) return;
+
+  const menuKeys = pending.map(p => trainingKey(p, "pause"));
+  const menuKey = menuKeys.every(key => key === menuKeys[0])
+    ? menuKeys[0]
+    : pending.map((p, i) => `P${p.id} ${menuKeys[i]}`).join(" / ");
+  const playerLabel = game.players.length > 1 ? pending.map(p => `P${p.id}`).join(" / ") + " · " : "";
+  const landscapeTouch = mobileTouchInputActive() && viewWidth > viewHeight;
+  const width = Math.min(590, landscapeTouch ? viewWidth * 0.60 : viewWidth - 24);
+  const titleSize = Math.min(34, Math.floor(width / 14));
+  const textSize = Math.min(22, Math.floor(width / 20));
+  const padding = Math.min(22, Math.floor(width / 30));
+  const titleLine = titleSize + 6;
+  const textLine = textSize + 10;
+  const height = padding * 2 + titleLine + 2 * textLine;
+
+  ctx.save();
+  ctx.translate((viewWidth - width) / 2, (viewHeight - height) / 2);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width, height, 12);
+  ctx.fillStyle = "#08141ff5";
+  ctx.fill();
+  ctx.strokeStyle = "#70dfec";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `bold ${titleSize}px Segoe UI,sans-serif`;
+  ctx.fillStyle = "#a4f5ff";
+  ctx.fillText(playerLabel + expText("回避を解放しよう", "Unlock Dodge"), width / 2, padding + titleLine / 2, width - 2 * padding);
+  ctx.font = `${textSize}px Segoe UI,sans-serif`;
+  ctx.fillStyle = "#f2fbff";
+  ctx.fillText(expText(`${menuKey} でメニューを開く`, `Open the menu with ${menuKey}`), width / 2, padding + titleLine + textLine / 2, width - 2 * padding);
+  ctx.fillStyle = "#ffe0a0";
+  ctx.fillText(expText("スキルツリー → 回避（1 SP）", "Skill Tree → Dodge (1 SP)"), width / 2, padding + titleLine + textLine * 1.5, width - 2 * padding);
   ctx.restore();
 }
 
@@ -1722,6 +1901,19 @@ function drawAirstrikeWarnings() {
 
 function drawBullets() {
   for (const bullet of game.bullets) {
+    if ((bullet.parryBurst || bullet.cardShot && bullet.launchDelay <= 0) && Number.isFinite(bullet.previousX)) {
+      const dx = bullet.previousX - bullet.x, dy = bullet.previousY - bullet.y;
+      const length = Math.hypot(dx, dy);
+      if (length > 1) {
+        const trail = Math.min(length, 24) / length;
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = bullet.color;
+        ctx.lineWidth = Math.max(2, bullet.radius * .9);
+        ctx.beginPath(); ctx.moveTo(bullet.x + dx * trail, bullet.y + dy * trail);
+        ctx.lineTo(bullet.x, bullet.y); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
     if (bullet.launchDelay > 0) {
       ctx.globalAlpha = Math.floor(performance.now() / 90) % 2 === 0 ? 0.95 : 0.28;
       ctx.strokeStyle = "#e9edff";
@@ -1761,9 +1953,37 @@ function drawBeams() {
 
 function drawParticles() {
   for (const particle of game.particles) {
-    if (particle.blastRadius) {
+    if (particle.chainPoints) {
+      const points = particle.chainPoints;
+      const first = points[0];
+      ctx.save();
+      ctx.globalAlpha = particle.life / particle.maxLife;
+      ctx.strokeStyle = "#a9c8ff";
+      ctx.shadowColor = "#96abff";
+      ctx.shadowBlur = 9;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(first.x, first.y);
+      for (let i = 1; i < points.length; i++) {
+        const previous = points[i - 1], point = points[i];
+        ctx.lineTo((previous.x + point.x) / 2 - (point.y - previous.y) * .12,
+          (previous.y + point.y) / 2 + (point.x - previous.x) * .12);
+        ctx.lineTo(point.x, point.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    } else if (particle.impactRadius) {
       const fade = particle.life / particle.maxLife;
-      const radius = particle.blastRadius * (1 - 0.8 * fade ** 4);
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = "#82eaff38";
+      ctx.strokeStyle = "#a3efff";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(particle.x, particle.y, particle.impactRadius * (1 - .65 * fade), 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    } else if (particle.blastRadius) {
+      const fade = particle.life / particle.maxLife;
+      const radius = particle.fixedRadius ? particle.blastRadius : particle.blastRadius * (1 - 0.8 * fade ** 4);
       ctx.save();
       ctx.translate(particle.x, particle.y);
       ctx.globalAlpha = fade;
@@ -1821,6 +2041,7 @@ function drawExpeditionWeaponHud(controlsHeight) {
     if (underground && !loadout.owned.length) return;
     const weaponId = expeditionWeaponId(player);
     const weapon = expeditionWeapon(player);
+    const grenadeCapacity = expeditionCards.supplyCapacity(player, "grenade");
     const nextId = loadout.slots[(loadout.activeSlot + 1) % 2];
     const bottom = player.id === 2 || viewWidth < 520 ? controlsHeight : 0;
     const top = Math.max(70, viewHeight - cardHeight - Math.max(compact ? 5 : 44, bottom));
@@ -1829,6 +2050,9 @@ function drawExpeditionWeaponHud(controlsHeight) {
     ctx.fillRect(x, top, cardWidth, cardHeight);
     ctx.strokeStyle = player.id === 1 ? "#72e6d088" : "#6eafff88";
     ctx.strokeRect(x, top, cardWidth, cardHeight);
+    game.expedition.cards?.loadouts[player.id - 1].forEach((id, slot) => {
+      if (id) drawExpCardIcon(ctx, id, x + 11 + 20 * slot, top - 11, 17);
+    });
     if (compact) {
       drawExpeditionWeaponIcon(ctx, weaponId, x + 32, top + 24, 54);
       drawExpeditionWeaponIcon(ctx, nextId, x + cardWidth - 25, top + 23, 36, 0.72);
@@ -1838,7 +2062,7 @@ function drawExpeditionWeaponHud(controlsHeight) {
       const width = cardWidth - 110;
       ctx.fillText("P" + player.id + "  " + t(weapon?.nameKey || "exp.loadout.empty"), x + 62, top + 18, width);
       const ammo = !weapon ? "—" : weapon.magazine === null ? "∞" : expeditionAmmo(player) + "/" + weapon.magazine;
-      ctx.fillText(ammo + (game.expedition.grenadesUnlocked ? "    G " + loadout.grenades : ""), x + 62, top + 35, width);
+      ctx.fillText(ammo + (game.expedition.grenadesUnlocked ? "    G " + loadout.grenades + "/" + grenadeCapacity : ""), x + 62, top + 35, width);
       if (loadout.reloads[weaponId] && weapon?.reload) {
         ctx.fillStyle = "#ffcf79";
         ctx.fillRect(x + 62, top + 41, width * clamp(1 - loadout.reloads[weaponId] / weapon.reload, 0, 1), 3);
@@ -1856,7 +2080,8 @@ function drawExpeditionWeaponHud(controlsHeight) {
     ctx.fillText(`P${player.id}  ${weapon ? t(weapon.nameKey) : t("exp.loadout.empty")}`, textX, top + 21, textWidth);
     ctx.fillStyle = "#f1f6fc";
     ctx.font = "800 13px Segoe UI, sans-serif";
-    const grenadeText = game.expedition.grenadesUnlocked ? "  " + t("exp.hud.grenade", { count: loadout.grenades }) : "";
+    const grenadeText = game.expedition.grenadesUnlocked ? "  " + t("exp.hud.grenade", {
+      count: loadout.grenades, capacity: grenadeCapacity }) : "";
     ctx.fillText(ammoText + grenadeText, textX, top + 39, textWidth);
     if (loadout.reloads[weaponId] && weapon) {
       const ratio = 1 - loadout.reloads[weaponId] / Math.max(0.01, weapon.reload);
@@ -1985,14 +2210,55 @@ function drawExpProgressHud() {
   ctx.fillStyle = "#ffce80";
   ctx.fillText("COIN  " + state.wallet.hundredths / 100, width - 8, 15, width * .24);
   const span = width / game.players.length;
+  const skillStatuses = game.players.map(player => expeditionCards.skillStatus(player));
+  const shieldStatuses = game.players.map(player => expeditionCards.shieldStatus(player));
+  const cardStatuses = game.players.map((player, index) => {
+    const parry = expeditionCards.parryStatus(player);
+    const weapon = expeditionCards.weaponStatus(player);
+    const labels = [];
+    if (parry.charged) labels.push(expText("✦ チャージ準備完了", "✦ Charge ready"));
+    if (parry.adrenaline) labels.push(expText("アドレナリン ", "Adrenaline ") + parry.adrenaline.toFixed(1) + "s");
+    if (weapon?.tactical) labels.push(expText("装填強化 ", "Tactical ") + weapon.tactical.toFixed(1) + "s");
+    if (weapon?.last) labels.push(expText("最終弾 ×", "Last shot ×") + weapon.lastMultiplier);
+    if (weapon?.swapCharged) labels.push(expText("切替強化 ×2", "Swap shot ×2"));
+    else if (weapon?.swapCooldown > 1e-9) labels.push(expText("切替CT ", "Swap CD ") + weapon.swapCooldown.toFixed(1) + "s");
+    else if (weapon?.swapReady) labels.push(expText("切替で強化", "Swap to charge"));
+    const { afterburner } = skillStatuses[index];
+    if (afterburner > 1e-9) labels.push(expText("アフターバーナー ", "Afterburner ") + afterburner.toFixed(1) + "s");
+    const shield = shieldStatuses[index];
+    if (shield) labels.push(shield.ready ? expText("シールド準備完了", "Shield ready")
+      : expText("シールド充填 ", "Shield charging ") + shield.charge.toFixed(1) + "/" + shield.total + "s");
+    const supply = expeditionCards.supplyStatus(player);
+    if (supply.emergency) labels.push(expText("緊急処置 ", "Emergency Treatment ") + supply.emergency.toFixed(1) + "s");
+    if (supply.unyielding) labels.push(expText("不屈", "Unyielding"));
+    if (supply.recycled) labels.push(expText("リサイクル · 消費なし", "Recycle · Medkit kept"));
+    if (supply.grenadeSupplied) labels.push(expText("グレネード補充 ＋1", "Grenade supplied +1"));
+    return labels.join(" · ");
+  });
+  const statusHeight = cardStatuses.some(Boolean) ? 20 : 0;
+  if (statusHeight) {
+    ctx.fillStyle = "#101923ed";
+    ctx.fillRect(0, 62, width, statusHeight);
+  }
   game.players.forEach((p, i) => {
     const data = p.expeditionProgress;
     const left = span * i + 8;
+    const dual = skillStatuses[i].dual;
+    const active = dual ? expText("スキル ", "Skill ") + dual.stock + "/" + dual.capacity
+      + (dual.remaining > 0 ? " · " + dual.remaining.toFixed(1) + "s" : "")
+      : !p.activeSkill ? "" : p.activeCooldown > 0 ? p.activeCooldown.toFixed(1) + "s" : EXP_ACTIVES[p.activeSkill].label + " ✓";
     ctx.textAlign = "left";
     ctx.fillStyle = p.dead ? "#ff8792" : i ? "#93c4ff" : "#87efdb";
-    ctx.fillText("P" + p.id + "   Lv." + data.level + "   HP " + formatDamageAmount(Math.max(0,p.hp)) + "/" + p.maxHp +
-      "   HEAL " + p.healCharges + "   " + (p.dead ? "DOWN" : !p.activeSkill ? "" :
-        p.activeCooldown > 0 ? p.activeCooldown.toFixed(1) + "s" : EXP_ACTIVES[p.activeSkill].label + " ✓"), left, 34, span - 16);
+    ctx.fillText("P" + p.id + "   Lv." + data.level + "   HP " + formatDamageAmount(Math.max(0,p.hp)) + "/" + formatDamageAmount(p.maxHp) +
+      "   HEAL " + p.healCharges + "/" + expeditionCards.supplyCapacity(p, "heal") + "   " + (p.dead ? "DOWN" : active), left, 34, span - 16);
+    if (dual) {
+      const bar = Math.min(72, span * .26);
+      const right = left + span - 16 - bar;
+      ctx.fillStyle = "#405365";
+      ctx.fillRect(right, 39, bar, 3);
+      ctx.fillStyle = "#b5a4ff";
+      ctx.fillRect(right, 39, bar * clamp(1 - dual.remaining / dual.total, 0, 1), 3);
+    }
     const required = expRequired(data.level);
     ctx.font = "bold 10px Segoe UI, sans-serif";
     ctx.fillStyle = "#dceaf2";
@@ -2002,16 +2268,21 @@ function drawExpProgressHud() {
     ctx.fillRect(left + offset, 47, span - offset - 16, 5);
     ctx.fillStyle = "#79D6EC";
     ctx.fillRect(left + offset, 47, (span - offset - 16) * data.xp / required, 5);
+    if (cardStatuses[i]) {
+      ctx.fillStyle = "#ffda99";
+      ctx.fillText(cardStatuses[i], left, 76, span - 16);
+    }
     ctx.font = "bold 12px Segoe UI, sans-serif";
   });
-  if (game.state==="playing" && !state.combatLocked && !state.victory) {
+  if (game.state==="playing" && !state.combatLocked && !state.victory && !dodgeTutorialPlayers().length) {
     const advice = northRouteAdvice(state,room) || firstTripAdvice(state,room);
     if (advice) {
+      const visitShop = room.id === "hub" && expCardShopVisitRequired(state);
       ctx.fillStyle = "#101923ed";
-      ctx.fillRect(0,62,width,22);
-      ctx.textAlign = "center";
+      ctx.fillRect(0,62+statusHeight,visitShop ? Math.min(width, ctx.measureText(advice).width + 24) : width,22);
+      ctx.textAlign = visitShop ? "left" : "center";
       ctx.fillStyle = "#ffe0a0";
-      ctx.fillText(advice,width/2,77,width-16);
+      ctx.fillText(advice,visitShop ? 10 : width/2,77+statusHeight,width-16);
     }
   }
   ctx.restore();

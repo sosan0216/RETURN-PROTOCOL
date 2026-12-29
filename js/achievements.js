@@ -175,7 +175,7 @@ const achievements = (() => {
 
   function eligible() {
     const state = game.expedition;
-    return game.mode !== "expedition" || (!EXP_DEV && !state?.race?.invalid && !state?.story.achievementIneligible);
+    return game.mode !== "expedition" || (!EXP_DEV && !state?.lab && !state?.race?.invalid && !state?.story.achievementIneligible);
   }
 
   function playerProgress(progress) {
@@ -252,9 +252,12 @@ const achievements = (() => {
     beamAttempts.set(enemy, {});
   }
 
-  function parryBeam(enemy) {
+  function parryBeam(enemy, player) {
     const attempt = beamAttempts.get(enemy);
-    if (attempt) parry(attempt);
+    if (attempt) {
+      parry(attempt);
+      if (game.expedition?.lab && player) expTestLab.parry(player, attempt);
+    }
   }
 
   function bossEncounter(enemy, restoring) {

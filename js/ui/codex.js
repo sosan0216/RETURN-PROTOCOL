@@ -13,6 +13,7 @@ function expeditionCodexSeen() {
 }
 
 function recordExpeditionEncounters(enemies, defeated = []) {
+  if (game.expedition?.lab) return;
   const seen = expeditionCodexSeen();
   const count = seen.size;
   for (const id of defeated) if (Object.hasOwn(EXP_CODEX_BOSSES,id)) seen.add("boss-"+id);

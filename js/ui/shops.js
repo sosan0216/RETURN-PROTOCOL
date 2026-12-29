@@ -560,10 +560,11 @@ function expeditionSkillPreview(player,id) {
   const upgraded = {...player,expeditionProgress:{...progress,skills:{...progress.skills,[id]:progress.skills[id]+1}}};
   const chart = (value,unit,label=expText(...EXP_SKILLS[id].name)) => [[label,value(player),value(upgraded),unit]];
   switch (id) {
-    case "hp": return chart(p=>3+expBonus(p,id)," HP");
-    case "healing": return chart(p=>3*expFactor(p,id)," HP");
+    case "hp": return chart(expeditionCards.maxHp," HP");
+    case "healing": return chart(p=>3*expeditionCards.itemHealingFactor(p)," HP");
     case "parry": return chart(p=>CONTACT_PARRY_DAMAGE*expFactor(p,id),"");
-    case "grenadeDamage": return chart(p=>EXPEDITION_GRENADE.damage+expBonus(p,id),"");
+    case "grenadeDamage": return chart(p=>expeditionCards.grenadeProfile(p, EXPEDITION_GRENADE.radius,
+      EXPEDITION_GRENADE.damage + expBonus(p,id)).damage,"");
     case "income": return chart(p=>expFactor(p,id),"×");
     case "discount": return chart(p=>100+expBonus(p,id),"%",expText("支払率","Price multiplier"));
     case "cooldown": return chart(expSkillCooldown," s");
@@ -593,6 +594,9 @@ function renderExpSkills(root, player) {
   const gauge = expElement(header, "div", "xp-gauge", "EXP　" + progress.xp + " / " + expRequired(progress.level));
   expMeter(gauge, progress.xp, expRequired(progress.level));
   expElement(header, "strong", "exp-accent", progress.skillPoints + " SP");
+  if (progress.dodgeRequired) expElement(root, "p", "exp-skill exp-accent", expText(
+    "アクティブスキルの「回避」を選び、最初の1 SPで解放＆装備してください。",
+    "Select Dodge under Active Skill and spend your first SP to unlock and equip it."));
   expElement(root, "div", "xp-heading", expText("アクティブスキル","Active skill") +
     "　/　" + expText("再使用 ","Cooldown ") + expSkillCooldown(player).toFixed(1) + "s");
   const activeRow = expElement(root, "div", "exp-row");
@@ -604,7 +608,7 @@ function renderExpSkills(root, player) {
       if (!button.isConnected || !equipExpActive(player,id)) return;
       renderExpeditionLoadout();
       focusExpButton(root.querySelector(".xp-active[aria-pressed=true]"),true);
-    }, "xp-active");
+    }, "xp-active" + (progress.dodgeRequired && id === "dodge" ? " exp-accent" : ""));
     button.setAttribute("aria-pressed",equipped);
     button.disabled = locked || short || (!!progress.dodgeRequired && id !== "dodge");
     expElement(button,"strong","",expText(...skill.name));
@@ -664,13 +668,11 @@ function expStoreOffers(store, page, player) {
   page = store.pages[page];
   if (page === 0) return Object.entries(store.supplies).map(([key, price]) => {
     const heal = key === "heal";
-    const limit = heal ? 2 : EXPEDITION_GRENADE.capacity;
-    const count = p => heal ? p.healCharges : p.expeditionLoadout.grenades;
-    const recipients = game.players.filter(p=>count(p)<limit);
+    const recipients = game.players.filter(p=>canAddExpSupply(p, key));
     const unlock = !heal && !game.expedition.grenadesUnlocked;
     return { key, price, name: heal ? expText("回復アイテム","Medkit") : t("action.grenade"),
       note: (unlock ? expText("購入すると全員に解放　","Buy to unlock for the party · ") : "") +
-        game.players.map(p=>"P"+p.id+" "+count(p)+"/"+limit).join("　"),
+        game.players.map(p=>"P"+p.id+" "+expSupplyCount(p, key)+"/"+expeditionCards.supplyCapacity(p, key)).join("　"),
       blocked: unlock || recipients.length ? "" : "MAX",
       apply: () => {
         if (!heal) game.expedition.grenadesUnlocked = true;

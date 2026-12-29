@@ -4,6 +4,7 @@
 
 let normalTouchSizeSync = null;
 let touchLayoutVisibility = "";
+const AUTO_AIM_RANGE = 650;
 const expKeys = id => expBindings.keyboard["p" + id];
 const expPad = id => expBindings.gamepad["p" + id];
 
@@ -63,13 +64,16 @@ function touchPlayer() {
   return game.players[0];
 }
 
-function mobileTouchInputActive() {
+function mobileTouchPlayer() {
   const player = touchPlayer();
   const touchSelected = player?.controlType === "touch";
   const gamepadFallback = touchDevice && player?.controlType === "gamepad"
     && !readGamepad(player.gamepadSlot, player.id);
-  return (touchSelected || gamepadFallback) && game.state === "playing"
-    && !touchPortrait.matches;
+  return touchSelected || gamepadFallback ? player : null;
+}
+
+function mobileTouchInputActive() {
+  return !!mobileTouchPlayer() && game.state === "playing" && !touchPortrait.matches;
 }
 
 function expActionState(p) {
@@ -80,7 +84,7 @@ function expActionState(p) {
   const playable = game.state === "playing" && !p.dead && !s.victory;
   const free = playable && !s.drill;
   const practiceHeal = practicingHeal(p);
-  const needsHeal = p.hp < p.maxHp && (p.healCharges > 0 || practiceHeal);
+  const needsHeal = p.hp < p.maxHp && (p.healCharges > 0 || practiceHeal || (s.lab && expTestLab.assist("healing")));
   const site = free && !s.combatLocked && nearExpSite(p);
   const ally = free && expAlly(p);
   const needsReload = !!weapon && weapon.magazine !== null && !p.expeditionLoadout.reloads[weaponId]
@@ -90,9 +94,10 @@ function expActionState(p) {
   const doingFireLesson = !s.story.tutorialDone && s.currentRoomId === "arms" && step === 7;
   const equipping = !s.story.tutorialDone && s.currentRoomId === "arms" && (step === 3 || step === 4);
   const doingMapLesson = !s.story.gate && s.currentRoomId === "evade";
+  const dodgeLesson = free && !s.combatLocked && dodgeTutorialPlayers().length > 0;
   return {
-    skill: free && !!p.activeSkill && p.activeCooldown <= 0 && (s.story.tutorialDone || step >= 13),
-    grenade: free && s.grenadesUnlocked && p.expeditionLoadout.grenades > 0,
+    skill: free && !!p.activeSkill && expeditionCards.skillReady(p) && (s.story.tutorialDone || step >= 13),
+    grenade: free && s.grenadesUnlocked && (p.expeditionLoadout.grenades > 0 || (s.lab && expTestLab.assist("grenades"))),
     heal: free && needsHeal,
     reload: free && needsReload,
     fire: free && !!weapon && (s.story.tutorialDone || step >= 7),
@@ -101,7 +106,7 @@ function expActionState(p) {
     map: free && expMapUnlocked(),
     weapon: free && p.expeditionLoadout.slots.every(Boolean),
     interact: ally || site,
-    pause: !s.victory && s.ownedWeapons.length > 0,
+    pause: !s.victory && (s.ownedWeapons.length > 0 || dodgeLesson),
     cues: {
       heal: needsHeal,
       reload: needsReload && expeditionAmmo(p) === 0,
@@ -110,18 +115,15 @@ function expActionState(p) {
       parry: playable && expParryCue(p),
       map: doingMapLesson && p.id === 1,
       interact: !!(ally || site),
-      pause: equipping
+      pause: equipping || dodgeLesson
     },
     ally, site
   };
 }
 
 function updateMobileTouchUI() {
-  const player = touchPlayer();
-  const touchSelected = player?.controlType === "touch";
-  const gamepadFallback = touchDevice && player?.controlType === "gamepad"
-    && !readGamepad(player.gamepadSlot, player.id);
-  const visible = !!player && (touchSelected || gamepadFallback) && game.state === "playing";
+  const player = mobileTouchPlayer();
+  const visible = !!player && game.state === "playing";
   const layoutChanged = visible && !mobileTouch.classList.contains("is-active");
   mobileTouch.classList.toggle("exp-touch", game.mode === "expedition");
   mobileTouch.classList.toggle("is-active", visible);
@@ -154,16 +156,21 @@ function updateMobileTouchUI() {
   touchHealButton.hidden = !player || (player.healCharges <= 0 && !practicingHeal(player))
     || !!(expedition && (player.dead || expedition.victory || expedition.drill));
   touchSkillButton.hidden = !player || (expedition ? !state?.skill : !player.activeSkill);
+  for (const [button, pointerId] of mobileTouchState.buttonPointers) {
+    if (button.hidden || button.disabled) finishTouchButton(button, pointerId);
+  }
   for (const button of [touchHealButton,touchReloadButton,touchFireButton,touchParryButton,touchMapButton,touchInteractButton,touchPauseButton]) {
     const action = button.dataset.touchLayout;
     button.classList.toggle("is-cued", !button.hidden && !!state?.cues[action]);
   }
-  touchHealCount.textContent = player && practicingHeal(player) ? "+1" : player ? `×${player.healCharges}` : "×0";
+  touchHealCount.textContent = player && practicingHeal(player) ? "+1"
+    : !player ? "×0"
+    : expedition ? player.healCharges + "/" + expeditionCards.supplyCapacity(player, "heal") : `×${player.healCharges}`;
   const skillLabels = { autoParry: "AUTO", dodge: "DODGE", armor: "ARMOR" };
   touchSkillButton.textContent = skillLabels[player?.activeSkill] || "SKILL";
   touchFireButton.textContent = player?.upgrades.beam > 0 ? "BEAM" : "FIRE";
   if (player?.expeditionLoadout) {
-    touchGrenadeButton.textContent = `G${player.expeditionLoadout.grenades}`;
+    touchGrenadeButton.textContent = `G${player.expeditionLoadout.grenades}/${expeditionCards.supplyCapacity(player, "grenade")}`;
   }
   const layoutVisibility = touchLayoutElements.map(element => element.hidden ? "0" : "1").join("");
   if (visible && (layoutChanged || layoutVisibility !== touchLayoutVisibility)) applyMobileTouchLayout();
@@ -216,6 +223,31 @@ function formatKeyCode(code) {
   return code;
 }
 
+function autoAimUsesToggle(player) {
+  return autoAimModes[player.controlType]?.[player.id - 1] === "toggle";
+}
+
+function autoAimModePicker(parent, modes, device, id, onChange) {
+  const row = expElement(parent, "div", "key-config-row");
+  const label = expElement(row, "span", "", expText("自動照準の操作", "Auto aim activation"));
+  const updateLabel = () => {
+    const toggle = modes[device][id - 1] === "toggle";
+    button.textContent = toggle ? expText("切り替え", "Toggle") : expText("長押し", "Hold");
+    button.setAttribute("aria-label", "P" + id + " · " + label.textContent + " · " + button.textContent);
+  };
+  const button = expButton(row, "", () => {
+    modes[device][id - 1] = modes[device][id - 1] === "hold" ? "toggle" : "hold";
+    if (modes === autoAimModes) {
+      saveAutoAimModes();
+      updateActivePlayerPreset();
+    }
+    updateLabel();
+    onChange?.();
+  }, "secondary-button");
+  button.dataset.aimMode = device + "-" + id;
+  updateLabel();
+}
+
 function renderKeyConfig() {
   keyConfigPlayers.replaceChildren();
   for (const playerId of [1, 2]) {
@@ -224,6 +256,7 @@ function renderKeyConfig() {
     const heading = document.createElement("h3");
     heading.textContent = `P${playerId}`;
     section.append(heading);
+    autoAimModePicker(section, autoAimModes, "keyboard", playerId);
     for (const action of KEY_ACTIONS) {
       if (expOnlyActions.includes(action.id) || (playerId === 1 && action.id.startsWith("aim") && action.id !== "aim")) continue;
       const row = document.createElement("label");
@@ -241,6 +274,8 @@ function renderKeyConfig() {
     addStandardReset(section, () => {
       keyCapture = null;
       keyBindings[`p${playerId}`] = copyKeyBindings(DEFAULT_KEY_BINDINGS[`p${playerId}`]);
+      autoAimModes.keyboard[playerId - 1] = "hold";
+      saveAutoAimModes();
       renderKeyConfig();
       keyConfigStatus.textContent = t("controls.resetDone");
     });
@@ -256,6 +291,7 @@ function renderGamepadConfig() {
     const heading = document.createElement("h3");
     heading.textContent = `P${playerId}`;
     section.append(heading);
+    autoAimModePicker(section, autoAimModes, "gamepad", playerId);
     for (const action of GAMEPAD_ACTIONS) {
       if (expOnlyActions.includes(action.id)) continue;
       const row = document.createElement("div");
@@ -273,6 +309,8 @@ function renderGamepadConfig() {
     addStandardReset(section, () => {
       gamepadCapture = null;
       gamepadBindings[`p${playerId}`] = copyKeyBindings(DEFAULT_GAMEPAD_BINDINGS[`p${playerId}`]);
+      autoAimModes.gamepad[playerId - 1] = "hold";
+      saveAutoAimModes();
       renderGamepadConfig();
       gamepadConfigStatus.textContent = t("controls.resetDone");
     });
@@ -432,16 +470,22 @@ function expDeviceName(device) {
     touch: expText("タッチ配置","Touch layout") }[device];
 }
 
-function expAimHelp(device, id) {
+function expAimHelp(device, id, aimModes = autoAimModes) {
   if (device === "touch") return expText("スティックで移動。照準が合うと自動射撃。敵をタップして照準を固定。同じ敵か空白をタップで自動照準に戻ります。W ⇄ で武器切替。ボタンをドラッグして配置します。", "Move with the stick. Fire automatically on target. Tap an enemy to lock on. Tap it again or tap empty ground for auto aim. W ⇄ switches weapons. Drag buttons to position them.");
   const manual = device === "gamepad" ? expText("左スティックで移動、右スティックで照準。", "Move with the left stick and aim with the right stick.")
     : id === 1 ? expText("マウスで照準。", "Aim with the mouse.") : expText("照準は4方向のキーで操作。","Use the four aim keys.");
-  return manual + expText("照準補助を長押しすると近くの敵を狙います。"," Hold Aim assist to lock onto a nearby enemy.");
+  const activation = aimModes[device]?.[id - 1] === "toggle"
+    ? expText(" 照準補助を押すたびにオン・オフ。", " Press Aim assist to toggle it.")
+    : expText(" 照準補助を長押しすると近くの敵を狙います。", " Hold Aim assist to lock onto a nearby enemy.");
+  const selection = device === "gamepad" ? expText(" 自動照準中は右スティックで敵を選択。", " Flick the right stick to select a target.")
+    : id === 1 ? expText(" 自動照準中は敵をクリックして選択。", " Click an enemy to select it while auto aim is active.")
+      : expText(" 自動照準中は照準キーで敵を選択。", " Use the aim keys to select a target while auto aim is active.");
+  return manual + activation + selection;
 }
 
 function openExpConfig(device, player = 1, focusAction = null) {
   resetExpInput();
-  Object.assign(expInputs, { player, device, draft: copyKeyBindings(expBindings), capture: null });
+  Object.assign(expInputs, { player, device, draft: copyKeyBindings(expBindings), aimModes: cleanAutoAimModes(autoAimModes), capture: null });
   expConfig.showModal();
   renderExpConfig(focusAction);
   pollExpConfig(true);
@@ -451,7 +495,7 @@ function finishExpConfig(save) {
   if (save) {
     const name = getPlayerDisplayName();
     const previous = playerPresets[name];
-    playerPresets[name] = currentPreset(expInputs.draft);
+    playerPresets[name] = currentPreset(expInputs.draft, expInputs.aimModes);
     if (!persistPlayerPresets()) {
       if (previous) playerPresets[name] = previous;
       else delete playerPresets[name];
@@ -459,6 +503,16 @@ function finishExpConfig(save) {
       return;
     }
     expBindings = expInputs.draft;
+    for (const p of game.players) {
+      if (expInputs.aimModes[p.controlType]?.[p.id - 1] !== autoAimModes[p.controlType]?.[p.id - 1]) {
+        p.autoAimLatched = false;
+        p.autoAimSelection = null;
+      }
+    }
+    autoAimModes = expInputs.aimModes;
+    saveAutoAimModes();
+    renderKeyConfig();
+    renderGamepadConfig();
     applyMobileTouchLayout();
     activePresetName = name;
     refreshPlayerPresetOptions(name);
@@ -537,7 +591,13 @@ function renderExpConfig(focusAction, message = "") {
     expButton(devices, expDeviceName(kind), () => { expInputs.device = kind; renderExpConfig(); }, "").setAttribute("aria-pressed", device === kind);
   }
   const list = expElement(expConfig, "div", "binding-list");
-  expElement(list, "div", "binding-note", expAimHelp(device, player) + " " + expText("※ 施設の近くでインタラクト。仲間のそばで3秒長押しすると蘇生。マップから探索済みの部屋へ移動できます。","* Interact near sites. Hold for 3s near a downed ally to revive. Travel via the map."));
+  const note = expElement(list, "div", "binding-note");
+  const updateNote = () => {
+    note.textContent = expAimHelp(device, player, expInputs.aimModes) + " "
+      + expText("※ 施設の近くでインタラクト。仲間のそばで3秒長押しすると蘇生。マップから探索済みの部屋へ移動できます。","* Interact near sites. Hold for 3s near a downed ally to revive. Travel via the map.");
+  };
+  updateNote();
+  if (device !== "touch") autoAimModePicker(list, expInputs.aimModes, device, player, updateNote);
   if (device === "touch") expTouchEditor(list, bindings);
   else for (const menuGroup of [false, true]) {
     expElement(list, "h3", "", menuGroup ? expText("メニュー","Menu") : expText("移動・戦闘","Movement & combat"));
@@ -564,6 +624,7 @@ function renderExpConfig(focusAction, message = "") {
   const foot = expElement(expConfig, "div", "exp-row");
   expButton(foot, expText("この設定を初期化","Reset this tab"), () => {
     draft[device][p] = copyKeyBindings(expDefaults[device][p]);
+    if (device !== "touch") expInputs.aimModes[device][player - 1] = "hold";
     renderExpConfig(null, expText("初期値に戻しました。保存すると反映されます。","Defaults restored. Save to apply."));
   }, "");
   expButton(foot, expText("キャンセル","Cancel"), cancelExpEdit, "binding-cancel");
@@ -790,15 +851,24 @@ function resetTouchStick() {
 }
 
 function releaseTouchCapture(element,pointerId) {
-  if (pointerId === null) return;
+  if (pointerId == null) return;
   try {
     if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
   } catch {}
 }
 
+const touchActionLatches = {
+  heal: "touchHealDown", parry: "touchParryDown", vault: "touchVaultDown", skill: "skillKeyDown",
+  reload: "expeditionReloadDown", grenade: "expeditionGrenadeDown", interact: "expeditionInteractDown"
+};
+
 function resetMobileTouchInput() {
   if (mobileTouchState.movePointerId !== null) resetTouchStick();
   mobileTouchState.actions.clear();
+  const player = mobileTouchPlayer();
+  if (player) {
+    for (const latch of Object.values(touchActionLatches)) player[latch] = false;
+  }
   if (!mobileTouchState.buttonPointers.size) return;
   const pointers = [...mobileTouchState.buttonPointers];
   mobileTouchState.buttonPointers.clear();
@@ -835,8 +905,12 @@ function finishTouchStick(event) {
 function finishTouchButton(button,pointerId) {
   if (mobileTouchState.buttonPointers.get(button) !== pointerId) return;
   mobileTouchState.buttonPointers.delete(button);
-  mobileTouchState.actions.delete(button.dataset.touchAction);
+  const action = button.dataset.touchAction;
+  mobileTouchState.actions.delete(action);
+  const player = mobileTouchPlayer();
+  if (player && touchActionLatches[action]) player[touchActionLatches[action]] = false;
   button.classList.remove("is-pressed");
+  releaseTouchCapture(button, pointerId);
 }
 
 function finishTouchPointer(event) {
@@ -846,7 +920,64 @@ function finishTouchPointer(event) {
   }
 }
 
-let touchStartedInExpeditionPlay = false;
+let expeditionTouchEpoch = 0;
+let expeditionMousePressedAt = -Infinity;
+const expeditionTouchPresses = new Map();
+const expeditionTouchReleases = new Map();
+
+function expeditionTouchSurface() {
+  return expFiles ?? expAtlas ?? (expConfig.open ? expConfig : game.state);
+}
+
+function beginExpeditionTouch(event) {
+  if (event.pointerType !== "touch") {
+    expeditionMousePressedAt = performance.now();
+    return;
+  }
+  if (game.mode !== "expedition") return;
+  expeditionTouchReleases.delete(event.pointerId);
+  expeditionTouchPresses.set(event.pointerId, { epoch: expeditionTouchEpoch, surface: expeditionTouchSurface(),
+    x: event.clientX, y: event.clientY });
+}
+
+function endExpeditionTouch(event) {
+  const press = expeditionTouchPresses.get(event.pointerId);
+  if (!press) return;
+  expeditionTouchPresses.delete(event.pointerId);
+  if (expeditionTouchReleases.size >= 8) expeditionTouchReleases.delete(expeditionTouchReleases.keys().next().value);
+  expeditionTouchReleases.set(event.pointerId, { ...press, x: event.clientX, y: event.clientY,
+    cancelled: event.type === "pointercancel", time: performance.now() });
+}
+
+function cancelExpeditionTouches() {
+  for (const [pointerId, press] of expeditionTouchPresses) {
+    endExpeditionTouch({ pointerId, type: "pointercancel", clientX: press.x, clientY: press.y });
+  }
+}
+
+function blockStaleExpeditionTouchClick(event) {
+  if (game.mode !== "expedition" || !event.detail || (event.pointerType && event.pointerType !== "touch")) return;
+  const now = performance.now();
+  for (const [id, release] of expeditionTouchReleases) {
+    if (now - release.time > 700) expeditionTouchReleases.delete(id);
+  }
+  let id = event.pointerId;
+  let press = expeditionTouchReleases.get(id) ?? expeditionTouchPresses.get(id);
+  if (!press && !event.pointerType && event.sourceCapabilities?.firesTouchEvents !== false) {
+    // Some browsers dispatch a MouseEvent for touch clicks and omit the pointer ID.
+    for (const [pointerId, release] of expeditionTouchReleases) {
+      if (release.time >= expeditionMousePressedAt && Math.hypot(release.x - event.clientX, release.y - event.clientY) <= 18) {
+        id = pointerId;
+        press = release;
+      }
+    }
+  }
+  if (!press) return;
+  expeditionTouchReleases.delete(id);
+  if (!press.cancelled && press.epoch === expeditionTouchEpoch && press.surface === expeditionTouchSurface()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
 const finishTouchLayoutDrag = (event) => {
   if (!touchLayoutDrag || touchLayoutDrag.pointerId !== event.pointerId) return;
   touchLayoutDrag = null;
@@ -878,13 +1009,56 @@ function pressExpInput(code) {
   }
   keys.add(code);
   for (const p of game.players) {
-    if (p.controlType === "keyboard" && expKeys(p.id).parry === code) triggerParry(p);
+    if (p.controlType !== "keyboard" || p.dead) continue;
+    pressKeyboardAutoAim(p, code);
+    if (expKeys(p.id).parry === code) triggerParry(p);
   }
 }
 function validTouchTarget(p,e){
   return e!==p && !e.dead && e.hp>0 &&
     Math.abs(e.x-game.camera.x)*scale<=viewWidth/2+e.radius*scale &&
     Math.abs(e.y-game.camera.y)*scale<=viewHeight/2+e.radius*scale;
+}
+
+function aimTargetAtPointer(player, event, range = Infinity) {
+  // Use CSS pixels consistently with the touch target picker.
+  const rect = canvas.getBoundingClientRect();
+  const x = event.clientX - rect.left - rect.width / 2, y = event.clientY - rect.top - rect.height / 2;
+  const zoomX = scale * rect.width / viewWidth, zoomY = scale * rect.height / viewHeight;
+  let best = null, score = Infinity;
+  for (const target of game.mode === "duel" ? game.players : game.enemies) {
+    if (!validTouchTarget(player, target) || Math.hypot(target.x - player.x, target.y - player.y) >= range) continue;
+    const distance = Math.hypot(x - (target.x - game.camera.x) * zoomX, y - (target.y - game.camera.y) * zoomY);
+    const radius = target.radius * zoomX;
+    if (distance > Math.max(23, radius + 6)) continue;
+    const priority = distance + (distance > radius ? 1000 : 0);
+    if (priority < score) { best = target; score = priority; }
+  }
+  return best;
+}
+
+function keyboardAutoAimBinding(player, code) {
+  if (game.mode === "expedition") return code === expKeys(player.id).autoAim;
+  const bindings = getPlayerKeyBindings(player.id);
+  return code === bindings.aim || (code === "Mouse2" && player.id === 1 && legacyMouseFallback(bindings, code));
+}
+
+function keyboardAutoAimActive(player) {
+  if (autoAimUsesToggle(player)) return player.autoAimLatched;
+  if (game.mode === "expedition") return keys.has(expKeys(player.id).autoAim);
+  return keys.has(getPlayerKeyBindings(player.id).aim)
+    || (mouse.rightDown && keyboardAutoAimBinding(player, "Mouse2"));
+}
+
+function pressKeyboardAutoAim(player, code) {
+  if (!autoAimUsesToggle(player) || !keyboardAutoAimBinding(player, code)) return;
+  player.autoAimLatched = !player.autoAimLatched;
+  if (!player.autoAimLatched) player.autoAimSelection = null;
+}
+
+function resetExpeditionTouchInput() {
+  expeditionTouchEpoch++;
+  resetMobileTouchInput();
 }
 
 function resetExpInput() {
@@ -895,7 +1069,7 @@ function resetExpInput() {
   }
   keys.clear();
   mouse.down = mouse.rightDown = false;
-  resetMobileTouchInput();
+  resetExpeditionTouchInput();
 }
 
 function resetStandardGameplayInput() {
@@ -937,6 +1111,7 @@ function pressStandardInput(code) {
   }
   keys.add(code);
   for (const player of players) {
+    pressKeyboardAutoAim(player, code);
     if (getPlayerKeyBindings(player.id).parry === code) triggerParry(player);
   }
 }
@@ -1009,7 +1184,7 @@ function readGamepad(playerIndex, playerId = 1) {
   const expedition = game.mode === "expedition" && (game.state === "playing" || game.state === "expeditionLoadout" || game.state === "achievements");
   const bindings = expedition ? expPad(playerId) : getPlayerGamepadBindings(playerId);
   const axis = (value) => Math.abs(value) < 0.16 ? 0 : value;
-  const suppressAxes = expedition && game.state === "playing" && achievements.suppressAxes(pad);
+  const suppressAxes = expedition && game.state === "playing" && (expCardShopSuppressAxes(pad) || achievements.suppressAxes(pad));
   const axes = suppressAxes ? [] : pad.axes;
   const pressed = (action, analog = false) => {
     const button = pad.buttons[bindings[action]];
@@ -1296,6 +1471,7 @@ function playerInput(player, dt) {
   }
 
   const direction = normalize(moveX, moveY);
+  const beforeSkillX = player.x, beforeSkillY = player.y;
   if (skillDown && !player.skillKeyDown) activateSkill(player, direction);
   player.skillKeyDown = skillDown;
   const vaultKey = getPlayerKeyBindings(player.id).vault;
@@ -1311,14 +1487,21 @@ function playerInput(player, dt) {
     game.gamepads.set(`vault-${pad.index}`, false);
   }
   const move = touchInput ? {x:moveX,y:moveY} : direction;
-  moveEntity(player, move.x * player.speed * dt, move.y * player.speed * dt, player.radius);
+  const x = player.x, y = player.y;
+  const speed = game.mode === "expedition" ? expeditionCards.movementSpeed(player) : player.speed;
+  moveEntity(player, move.x * speed * dt, move.y * speed * dt, player.radius);
+  if (game.mode === "expedition") {
+    expeditionCards.trackMotion(player, dt, Math.hypot(moveX, moveY), Math.hypot(player.x - x, player.y - y),
+      x !== beforeSkillX || y !== beforeSkillY);
+  }
 
   player.fireCooldown = Math.max(0, player.fireCooldown - dt);
   player.beamDamageCooldown = Math.max(0, player.beamDamageCooldown - dt);
   player.parryTimer = Math.max(0, player.parryTimer - dt);
   player.parryLock = Math.max(0, player.parryLock - dt);
   player.invulnerable = Math.max(0, player.invulnerable - dt);
-  player.activeCooldown = Math.max(0, player.activeCooldown - dt);
+  if (game.mode === "expedition") expeditionCards.updateSkillCooldown(player, dt);
+  else player.activeCooldown = Math.max(0, player.activeCooldown - dt);
   player.activeParryTimer = Math.max(0, player.activeParryTimer - dt);
   if (game.mode !== "expedition") player.armorPulse = Math.max(0, player.armorPulse - dt);
   player.vaultCooldown = Math.max(0, player.vaultCooldown - dt);

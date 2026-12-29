@@ -22,6 +22,7 @@ function applyLanguage() {
   syncTitlePlayerBadge();
   normalTouchSizeSync?.();
   updateFullscreenButton();
+  if (game.mode === "expedition" && game.state === "lost" && !game.expedition?.race) renderExpeditionDefeatHint();
 }
 
 function initializeLanguage() {
@@ -203,13 +204,11 @@ function renderRankingPanel() {
 }
 
 function updateGameOverPanel() {
-  const visible = game.state === "won" || (game.state === "lost" && !game.expedition?.race);
+  const visible = !game.expedition?.lab && (game.state === "won" || (game.state === "lost" && !game.expedition?.race));
   const wasHidden = gameOverPanel.classList.contains("hidden");
   gameOverPanel.classList.toggle("hidden", !visible);
+  renderExpeditionDefeatHint();
   if (!visible) return;
-  const bossTip = game.mode === "expedition" && game.state === "lost" ? expeditionDefeatTip() : "";
-  expDefeatTip.hidden = !bossTip;
-  if (bossTip) expDefeatTip.textContent = bossTip;
   if (wasHidden) {
     playSfx(game.state === "won" ? "win" : "lose");
     recordFinishedRun();
@@ -391,10 +390,12 @@ function updateTitleControlGuide() {
     return expText("移動 ", "Move ") + keys + " · " + expText("照準 ", "Aim ") + aim;
   };
   document.getElementById("guideKeyboard").textContent = ids.map(id =>
-    "P" + id + " " + move(id) + " · " + controlHelpLine(mode, id, "keyboard", actions)).join("\n");
+    "P" + id + " " + move(id) + " · " + controlHelpLine(mode, id, "keyboard", actions)
+      + "\n" + expAimHelp("keyboard", id)).join("\n");
   const padLines = ids.map(id => controlHelpLine(mode, id, "gamepad", actions));
   document.getElementById("guideGamepad").textContent = t("menu.controls.4") + "\n" +
-    (new Set(padLines).size === 1 ? padLines[0] : padLines.map((line, index) => "P" + ids[index] + " " + line).join("\n"));
+    (new Set(padLines).size === 1 ? padLines[0] : padLines.map((line, index) => "P" + ids[index] + " " + line).join("\n"))
+    + "\n" + ids.map(id => (ids.length > 1 ? "P" + id + " · " : "") + expAimHelp("gamepad", id)).join("\n");
 }
 
 function setupTitleDialogs() {

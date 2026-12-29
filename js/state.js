@@ -50,6 +50,7 @@ const game = {
 let nextPlayerShotId = 1;
 let keyBindings = JSON.parse(JSON.stringify(DEFAULT_KEY_BINDINGS));
 let gamepadBindings = JSON.parse(JSON.stringify(DEFAULT_GAMEPAD_BINDINGS));
+let autoAimModes;
 let touchLayout = JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT));
 const expInputs = { player: 1, device: "keyboard", capture: null, pads: new Set() };
 let playerPresets = Object.create(null);

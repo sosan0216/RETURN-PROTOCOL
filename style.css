@@ -511,6 +511,29 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
   margin-top: 20px;
 }
 
+.exp-defeat-tip {
+  padding: 9px 12px;
+  border: 1px solid #405365;
+  border-left: 3px solid #79d6ec;
+  border-radius: 7px;
+  background: #192936;
+  overflow-wrap: anywhere;
+}
+.exp-defeat-tip h2 { margin: 0 0 4px; color: #a2eaf6; font-size: .83rem; }
+.exp-defeat-tip strong { font-size: .98rem; }
+.exp-defeat-tip p { margin: 3px 0 0; color: #c6d5e3; font-size: .9rem; line-height: 1.45; }
+@media (max-height: 450px) {
+  #gameOverPanel:has(.exp-defeat-tip:not([hidden])) { padding: 6px; }
+  .game-over-card:has(.exp-defeat-tip:not([hidden])) {
+    padding: 10px 14px; max-height: calc(100dvh - 12px); overflow-y: auto;
+  }
+  .game-over-card:has(.exp-defeat-tip:not([hidden])) h1 { font-size: 1.55rem; }
+  .game-over-card:has(.exp-defeat-tip:not([hidden])) .intro { margin: 6px 0 8px; }
+  .exp-defeat-tip { padding-block: 5px; }
+  .exp-defeat-tip:not([hidden]) + .pause-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .exp-defeat-tip:not([hidden]) + .pause-actions button { min-height: 38px; padding: 5px; }
+}
+
 .secondary-button {
   border: 1px solid #4c617b;
   color: #eef5ff;
@@ -856,6 +879,28 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
 
 .hidden { display: none; }
 
+#expTestLab {
+  width: min(96vw, 860px); max-height: 95dvh; padding: 12px; color: #e3f6ff;
+  --line: #405365; --gap: 6px; gap: 8px;
+}
+#expTestLab:not([open]), #expTestLabHud[hidden] { display: none; }
+#expTestLab::backdrop { background: #050914c9; }
+#expTestLab h2, #expTestLab h3, #expTestLab p { margin: 3px 0; }
+#expTestLab .exp-lab-body { overflow: auto; min-height: 0; padding: 3px; overscroll-behavior: contain; }
+#expTestLab .exp-lab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 8px; }
+#expTestLab .exp-lab-field { display: grid; gap: 3px; min-width: 0; }
+#expTestLab .exp-lab-field select, #expTestLab .exp-lab-field input { width: 100%; min-width: 0; min-height: 32px; }
+#expTestLab .exp-lab-checks { display: flex; flex-wrap: wrap; gap: 5px; }
+#expTestLab .exp-lab-checks button { flex: 0 1 auto; }
+#expTestLab .exp-lab-footer { flex: none; border-top: 1px solid #405365; padding-top: 6px; }
+#expTestLab textarea { width: 100%; min-height: 80px; }
+#expTestLabHud {
+  position: fixed; top: 90px; right: 8px; z-index: 5; display: flex; align-items: center;
+  flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: 82vw; padding: 4px;
+  background: #101923ea; color: #a2f4ff; border-radius: 6px; font-size: 12px;
+}
+#expTestLabHud button { min-height: 34px; padding: 4px 8px; }
+
 @media (max-width: 500px) {
   .card { padding: 22px; }
   .settings { grid-template-columns: 1fr; }
@@ -1067,6 +1112,97 @@ dialog.exp-files:not([open]) { display: none; }
 }
 #achievementToast small { color: var(--achievement-color); }
 #achievementToast.is-visible { opacity: 1; }
+
+#expeditionLoadoutPanel.card-shop { background: #050b13df; }
+#expeditionLoadoutPanel.card-shop .exp-window { width: min(98vw, 1050px); }
+.card-shop .exp-head > .exp-nav, .card-shop .exp-head-end > .exp-nav,
+.card-shop .exp-dots { display: none; }
+.card-shop .exp-title:disabled { opacity: 1; color: #d9f7ff; cursor: default; }
+.card-shop #expeditionLoadoutPlayers { overscroll-behavior: contain; padding-block: 8px; }
+.card-shop .exp-foot { display: grid; justify-content: stretch; gap: 3px; padding-block: 5px; }
+.exp-card-walkthrough {
+  background: #192936; border: 1px solid #405365; border-left: 3px solid #79d6ec;
+  border-radius: 7px; padding: clamp(4px, 1vh, 10px); text-align: start;
+}
+.exp-card-walkthrough strong { color: #a2f4ff; }
+.exp-card-walkthrough p { margin: 3px 0 5px; line-height: 1.35; overflow-wrap: anywhere; }
+.exp-card-guide-controls { display: flex; flex-wrap: wrap; gap: 5px; }
+.exp-card-guide-controls button { min-height: 34px; }
+.exp-card-guide-highlight { outline: 2px solid #79d6ec; outline-offset: -2px; border-radius: 5px; }
+.exp-card-guide-controls button.exp-card-guide-highlight:disabled { opacity: 1; color: #a2f4ff; }
+.exp-row.exp-card-header { display: flex; align-items: center; justify-content: space-between; }
+.card-shop .exp-title small { color: #79d6ec; font-size: .76em; }
+.exp-card-party { display: flex; gap: 4px; }
+.exp-card-party button { min-width: 40px; }
+.exp-card-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.exp-card-read[hidden] { display: none; }
+.exp-card-read .exp-card-hint { grid-column: 1/-1; margin: 0; }
+.exp-card-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-block: 6px; }
+.exp-card-tabs button { min-height: 38px; overflow-wrap: anywhere; }
+.exp-card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 25%); gap: 8px; align-items: start; }
+.exp-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.exp-window .exp-card-slot, .exp-window .exp-card-tile, .exp-card-locked, .exp-card-detail {
+  display: grid; align-content: start; justify-items: start; gap: 4px; min-width: 0;
+  text-align: left; padding: 7px; background: #192936; border: 1px solid #405365; border-radius: 7px;
+  overflow-wrap: anywhere; line-height: 1.28;
+}
+.exp-window .exp-card-tile { min-height: 99px; }
+.exp-card-tile-heading { display: flex; gap: 6px; align-items: center; width: 100%; }
+.exp-card-tile-heading strong, .exp-card-tile-heading small { display: block; }
+.exp-card-tile-heading > span { min-width: 0; }
+.exp-window .exp-card-icon { width: 32px; height: 32px; flex: none; }
+.exp-card-short, .exp-card-detail p { color: #d8e5f1; font-size: .94em; }
+.exp-card-flag, .exp-card-category, .exp-card-guide { color: #bbcedb; }
+.exp-card-guide { font-size: max(10px, .94em); }
+.exp-card-locked { min-height: 89px; place-items: center; align-content: center; opacity: .68; }
+.exp-card-detail { position: sticky; top: 0; z-index: 1; background: #182734; }
+.exp-card-detail p, .exp-card-hint { margin: 2px 0; }
+.exp-card-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.exp-card-actions button { min-height: 36px; }
+.exp-card-actions button:first-child:enabled { background: #245364; border-color: #79d6ec; }
+.exp-card-actions button:disabled { opacity: .48; }
+.exp-card-collection-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.exp-card-level { color: #a2e2f0; }
+.exp-card-upgrade-heading, .exp-card-upgrade-status, .exp-card-upgrade-price, .exp-card-loss {
+  margin: 6px 0; overflow-wrap: anywhere;
+}
+.exp-card-upgrade-price { color: #a2f4ff; }
+.exp-card-loss { color: #ffcf79; }
+.exp-card-stages button { min-height: 42px; }
+.exp-card-stages button[data-level-status="applied"] { background: #245364; }
+.exp-card-stages button[data-level-status="purchased"] small { color: #a2e2f0; }
+.exp-card-stages button[data-level-status="locked"] small { color: #bbcedb; }
+.exp-card-comparison { display: grid; grid-template-columns: 1fr; gap: 6px; margin-block: 8px; }
+.exp-card-comparison:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.exp-card-comparison .exp-card-detail { position: static; max-height: none; overflow: visible; }
+.exp-card-upgrade-actions button { min-height: 40px; }
+@media (max-width: 385px) {
+  .exp-card-comparison:has(> :nth-child(2)) { grid-template-columns: 1fr; }
+}
+#expCardSetNotice {
+  position: fixed; z-index: 29; top: 90px; left: 50%; transform: translateX(-50%);
+  display: grid; gap: 4px; padding: 10px 18px; width: max-content; max-width: min(320px, 72vw);
+  background: #101923f5; border: 1px solid #79d6ec; border-radius: 8px; color: #e8f5ff;
+  text-align: center; pointer-events: none; box-shadow: 0 8px 20px #0008;
+}
+#expCardSetNotice[hidden] { display: none; }
+#expCardSetNotice small { color: #79d6ec; }
+@media (max-width: 660px) {
+  .exp-card-body { grid-template-columns: minmax(0, 1fr); }
+  .exp-card-detail { order: -1; max-height: 24dvh; overflow: auto; }
+  .exp-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .exp-window .exp-card-icon { width: 26px; height: 26px; }
+  .exp-card-tabs button { font-size: .85em; }
+}
+@media (max-width: 340px) {
+  .exp-card-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 450px) {
+  .card-shop .exp-head { padding-block: 2px; }
+  .card-shop .exp-head .exp-fullscreen { min-height: 31px; }
+  .exp-card-actions button { min-height: 32px; }
+  #expCardSetNotice { top: 72px; }
+}
 @media (max-height: 420px) {
   .achievement-panel { gap: 5px; padding: 7px 10px; }
   .achievement-header h2 { font-size: 18px; }

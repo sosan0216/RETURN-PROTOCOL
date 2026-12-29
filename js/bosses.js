@@ -162,6 +162,7 @@ function runFinalPattern(b,p,dt){
 }
 function beginVictory(enemy){
   const s=game.expedition,id=enemy.bossId;
+  for (const player of game.players) expeditionCards.cancelSkillEffects(player);
   game.bullets=[];game.beams=[];s.grenades=[];s.meleeEffects=[];
   if (s.race) {
     s.raceVictoryPending = true;
@@ -782,9 +783,9 @@ function updateBeamBoss(enemy, target, dt) {
   if (parryHit) {
     drawReflectedBeam(segments, parryHit, beamWidth);
     if (enemy.beamParryCooldown <= 0) {
-      achievements.parryBeam(enemy);
+      achievements.parryBeam(enemy, parryHit.player);
       playSfx("parry", parryHit.player.id);
-      damageEnemy(enemy, 3 + (game.mode === "shield" ? parryHit.player.upgrades.beam * 0.5 : 0));
+      damageEnemy(enemy, 3 + (game.mode === "shield" ? parryHit.player.upgrades.beam * 0.5 : 0), null, null, parryHit.player.id, "parryDamage");
       burst(parryHit.player.x, parryHit.player.y, "#fff08a", 8);
       enemy.beamParryCooldown = 0.24;
     }
@@ -859,9 +860,9 @@ function updateMirrorBeam(enemy, target, dt) {
   if (parryHit) {
     drawReflectedBeam(parrySegments, parryHit, beamWidth);
     if (enemy.beamParryCooldown <= 0) {
-      achievements.parryBeam(enemy);
+      achievements.parryBeam(enemy, parryHit.player);
       playSfx("parry", parryHit.player.id);
-      damageEnemy(enemy, 3 + (game.mode === "shield" ? parryHit.player.upgrades.beam * 0.5 : 0));
+      damageEnemy(enemy, 3 + (game.mode === "shield" ? parryHit.player.upgrades.beam * 0.5 : 0), null, null, parryHit.player.id, "parryDamage");
       enemy.beamParryCooldown = 0.24;
     }
   } else if (hitPlayers.size > 0 && enemy.beamDamageCooldown <= 0) {

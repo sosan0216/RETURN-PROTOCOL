@@ -195,16 +195,8 @@ touchStick.addEventListener("pointerdown", (event) => {
   updateTouchStick(event);
 });
 touchStick.addEventListener("lostpointercapture",finishTouchStick);
-window.addEventListener("pointerdown",event=>{
-  touchStartedInExpeditionPlay = event.pointerType === "touch" && game.mode === "expedition" && mobileTouchInputActive();
-},true);
-window.addEventListener("click",event=>{
-  // A touch already in progress can release over a menu that opened during gameplay.
-  if (!touchStartedInExpeditionPlay || !event.detail
-    || (game.state !== "expeditionLoadout" && game.state !== "achievements")) return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
-},true);
+window.addEventListener("pointerdown", beginExpeditionTouch, true);
+window.addEventListener("click", blockStaleExpeditionTouchClick, true);
 
 mobileTouch.querySelectorAll("[data-touch-action]").forEach((button) => {
   const action = button.dataset.touchAction;
@@ -268,8 +260,15 @@ gameOverContinueButton.addEventListener("click", () => {
 });
 gameOverMenuButton.addEventListener("click", returnToMenu);
 window.addEventListener("pointermove", updateTouchStick);
-window.addEventListener("pointerup",finishTouchPointer,true);
-window.addEventListener("pointercancel",finishTouchPointer,true);
+for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, event => {
+  endExpeditionTouch(event);
+  finishTouchPointer(event);
+}, true);
+window.addEventListener("touchcancel", () => {
+  cancelExpeditionTouches();
+  resetMobileTouchInput();
+  expAtlas?.cancelDrag?.();
+}, true);
 window.addEventListener("blur",resetMobileTouchInput);
 touchPortrait.addEventListener("change",()=>{
   resetMobileTouchInput();
@@ -304,6 +303,7 @@ TARGET_HP_PRESETS.forEach((preset) => {
 });
 initializeLanguage();
 initializePlayerDisplayName();
+autoAimModes = loadAutoAimModes();
 playerPresets = loadPlayerPresets();
 refreshPlayerPresetOptions();
 const initialPlayerName = normalizePlayerName(playerNameInput.value);
@@ -314,6 +314,7 @@ renderGamepadConfig();
 renderTouchPreview();
 updateModeOptions();
 setupTitleDialogs();
+expTestLab.initialize();
 
 checkpointStartModeSelect.addEventListener("change", () => {
   if (gameModeSelect.value === "expedition") updateModeOptions();
@@ -500,19 +501,7 @@ canvas.addEventListener("pointerdown",event=>{
   event.preventDefault();
   const p=touchPlayer();
   if(!p||p.dead||game.expedition?.victory>0)return;
-  // Test in CSS pixels so small targets remain selectable when co-op zooms out.
-  const rect=canvas.getBoundingClientRect();
-  const x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;
-  const zoom=scale*rect.width/viewWidth;
-  let best=null,score=Infinity;
-  for(const e of game.mode==="duel"?game.players:game.enemies){
-    if(!validTouchTarget(p,e))continue;
-    const dist=Math.hypot(x-(e.x-game.camera.x)*zoom,y-(e.y-game.camera.y)*scale*rect.height/viewHeight);
-    const radius=e.radius*zoom;
-    if(dist>Math.max(23,radius+6))continue;
-    const priority=dist+(dist>radius?1000:0);
-    if(priority<score){best=e;score=priority}
-  }
+  const best = aimTargetAtPointer(p, event);
   p.touchTarget=best===p.touchTarget?null:best;
 });
 canvas.addEventListener("pointermove", (event) => {
@@ -524,10 +513,17 @@ canvas.addEventListener("mousedown", (event) => {
   if (game.state !== "playing" || event.sourceCapabilities?.firesTouchEvents) return;
   event.preventDefault();
   const code = "Mouse" + event.button;
-  if (game.mode === "expedition") return pressExpInput(code);
-  pressStandardInput(code);
-  if (event.button === 0) mouse.down = true;
-  if (event.button === 2) mouse.rightDown = true;
+  if (game.mode === "expedition") pressExpInput(code);
+  else {
+    pressStandardInput(code);
+    if (event.button === 0) mouse.down = true;
+    if (event.button === 2) mouse.rightDown = true;
+  }
+  if (event.button !== 0 || game.state !== "playing" || game.expedition?.victory > 0) return;
+  const player = game.players[0];
+  if (!player || player.controlType !== "keyboard" || player.dead || !keyboardAutoAimActive(player)) return;
+  const target = aimTargetAtPointer(player, event, AUTO_AIM_RANGE);
+  player.autoAimSelection = target === player.autoAimSelection ? null : target;
 });
 window.addEventListener("mouseup", (event) => {
   keys.delete("Mouse" + event.button);
@@ -576,7 +572,8 @@ window.addEventListener("keydown", event => {
     if (cmd && (!event.repeat || ["left","right","up","down"].includes(cmd))) expAtlas.command(cmd, true);
     return;
   }
-  const owners = (expMenu.store || expMenu.town) ? [game.players[expMenu.player].id] :
+  const owners = expMenu.store === "cards" || expMenu.town === "cardGuide" ? [expMenu.keyboardOwner] :
+    (expMenu.store || expMenu.town) ? [game.players[expMenu.player].id] :
     [expMenu.keyboardOwner, ...game.players.filter(p => p.controlType === "keyboard").map(p => p.id)];
   const owner = owners.find(id => (expMenu.store && expKeys(id).interact === event.code)
     || Object.keys(expMenuCommands).some(a => expKeys(id)[a] === event.code));
@@ -590,6 +587,14 @@ window.addEventListener("keydown", event => {
   if (event.code === "Tab") {
     event.preventDefault();
     const buttons = [...(expMenu.town ? expeditionLoadoutPlayers : expeditionLoadoutPanel).querySelectorAll("button:enabled,input.volume-value")];
+    if (expMenu.store === "cards") {
+      const visible = buttons.filter(button => button.getClientRects().length && !button.closest("[inert]")
+        && (!expCardShop?.pendingUpgrade || ["cancel-upgrade", "confirm-upgrade"].includes(button.dataset.cardFocus)));
+      const index = visible.indexOf(document.activeElement);
+      focusExpButton(visible[(index < 0 ? (event.shiftKey ? visible.length - 1 : 0)
+        : (index + (event.shiftKey ? -1 : 1) + visible.length) % visible.length)], true);
+      return;
+    }
     const index = buttons.indexOf(document.activeElement);
     focusExpButton(buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length], true);
   } else {
@@ -610,17 +615,27 @@ window.addEventListener("pointerdown",e=>{
 window.addEventListener("resize",paintExpMap);
 window.addEventListener("blur",()=>{
   expeditionBlurred=true;
-  if(game.mode==="expedition"&&game.state==="playing")resetExpInput();
+  if(game.mode==="expedition") {
+    cancelExpeditionTouches();
+    resetExpInput();
+    expAtlas?.cancelDrag?.();
+  }
 });
-window.addEventListener("focus",()=>{expeditionBlurred=false});
-window.addEventListener("pageshow",()=>{expeditionBlurred=false});
+function restoreExpeditionFocus() {
+  if (document.hidden) return;
+  expeditionBlurred = false;
+  updateMobileTouchUI();
+}
+window.addEventListener("focus",restoreExpeditionFocus);
+window.addEventListener("pageshow",restoreExpeditionFocus);
 document.addEventListener("visibilitychange",()=>{
   if (document.hidden) {
-    if(game.mode==="expedition")resetExpInput();
-  } else {
-    expeditionBlurred=false;
-    updateMobileTouchUI();
-  }
+    if(game.mode==="expedition") {
+      cancelExpeditionTouches();
+      resetExpInput();
+      expAtlas?.cancelDrag?.();
+    }
+  } else restoreExpeditionFocus();
 });
 for (const event of ["pointerdown","keydown"]) window.addEventListener(event,()=>{
   // Touch browsers can deliver new input without sending a matching window focus event.

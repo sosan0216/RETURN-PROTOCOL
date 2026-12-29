@@ -21,7 +21,17 @@ function expAutoParryDuration(player) {
 
 function expSkillCooldown(player) {
   const cooldown = 5 * expFactor(player, "cooldown");
-  return player.activeSkill === "autoParry" ? Math.max(cooldown, expAutoParryDuration(player) + 1.5) : cooldown;
+  const base = player.activeSkill === "autoParry"
+    ? Math.max(cooldown, expAutoParryDuration(player) + 1.5) * (expeditionCards.parryModifiers(player)?.cooldown ?? 1)
+    : cooldown;
+  return base * expeditionCards.skillCooldownMultiplier(player);
+}
+
+function expSkillDuration(player) {
+  if (player.activeSkill === "autoParry") return expAutoParryDuration(player);
+  if (player.activeSkill === "armor") return armorDuration(player);
+  if (player.activeSkill === "dodge") return .25 * expFactor(player, "duration");
+  return 0;
 }
 
 function armorRadius(player) {
@@ -46,9 +56,13 @@ function equipExpActive(player, id) {
   if (player.activeSkill !== id) {
     player.activeParryTimer = 0;
     player.armorPulse = 0;
+    expeditionCards.cancelSkillEffects(player);
   }
   player.activeSkill = progress.equipped = id;
-  if (id === "dodge") delete progress.dodgeRequired;
+  if (id === "dodge" && progress.dodgeRequired) {
+    delete progress.dodgeRequired;
+    game.expedition.story.spGuide = "shown";
+  }
   if (changed) markFirstTripPrepared();
   saveExpRun();
   return true;
@@ -56,6 +70,11 @@ function equipExpActive(player, id) {
 
 function createExpProgress() {
   return { level: 1, xp: 0, skillPoints: 0, unlocked: [], equipped: null, skills: Object.fromEntries(Object.keys(EXP_SKILLS).map(id => [id, 0])) };
+}
+
+function dodgeTutorialPlayers() {
+  if (!game.expedition || game.expedition.race) return [];
+  return game.players.filter(p => !p.dead && p.expeditionProgress?.dodgeRequired);
 }
 
 function expBonus(player, id) {
@@ -109,8 +128,9 @@ function improveExpSkill(player, id) {
   progress.skillPoints -= skill.cost;
   progress.skills[id]++;
   if (id === "hp") {
-    player.maxHp = 3 + expBonus(player, id);
-    if (!player.dead) player.hp = Math.min(player.maxHp, player.hp + skill.step);
+    const previous = player.maxHp;
+    player.maxHp = expeditionCards.maxHp(player);
+    if (!player.dead) player.hp = Math.min(player.maxHp, player.hp + (player.maxHp - previous));
   }
   markFirstTripPrepared();
   achievements.playerProgress(progress);
@@ -118,8 +138,19 @@ function improveExpSkill(player, id) {
   return true;
 }
 
-function healExpPlayer(player, base) {
-  player.hp = Math.min(player.maxHp, Math.round((player.hp + base * expFactor(player, "healing")) * 100) / 100);
+function healExpPlayer(player, base, medkit = false) {
+  const before = player.hp;
+  const factor = medkit ? expeditionCards.itemHealingFactor(player) : expFactor(player, "healing");
+  player.hp = Math.min(player.maxHp, Math.round((player.hp + base * factor) * 100) / 100);
+  if (game.expedition?.lab) expTestLab.health(player, "healed", player.hp - before);
+}
+
+function expSupplyCount(player, kind) {
+  return kind === "heal" ? player.healCharges : player.expeditionLoadout.grenades;
+}
+
+function canAddExpSupply(player, kind, amount = 1) {
+  return amount === 0 || expSupplyCount(player, kind) + amount <= expeditionCards.supplyCapacity(player, kind);
 }
 function runScale(run){
   const n=Math.min(run.loop,RUN_SCALE.cap);
@@ -149,13 +180,17 @@ function nextCycle(record,count){
   s.weaponUpgrades = weaponUpgrades;
   s.grenadesUnlocked = old.grenadesUnlocked || savedGrenadeStock(record);
   s.ownedWeapons = old.ownedWeapons.filter(id => id !== "sword");
-  for (const { loadout } of players) {
+  s.cards = expeditionCards.nextCycle(old);
+  for (const player of players) {
+    delete player.hp;
+    const { loadout } = player;
     const { activeSlot, slots } = loadout;
     const otherSlot = 1 - activeSlot;
     if (slots[activeSlot] === "sword" && slots[otherSlot] && slots[otherSlot] !== "sword") {
       loadout.activeSlot = otherSlot;
     }
     loadout.slots = slots.map(id => id === "sword" ? null : id);
+    player.skillCharge = expeditionCards.skillChargeForSlots(player.skillCharge, s.cards.loadouts[player.id - 1]);
   }
   s.initialCount=count;
   s.run={base:old.run.base,loop:old.run.loop+1,deaths:0};
@@ -208,6 +243,8 @@ function createExpeditionState() {
     exitContacts: {},
     grenades: [],
     meleeEffects: [],
+    parryShockwaves: [],
+    parryShockwaveReadyAt: [0, 0],
     roomStates: Object.fromEntries(EXPEDITION_ROOMS.map((room) => [room.id, {
       visited: false, cleared: false
     }]))
@@ -215,6 +252,7 @@ function createExpeditionState() {
 }
 
 function expeditionRoom(roomId = game.expedition?.currentRoomId) {
+  if (roomId === "test-lab") return game.expedition?.lab?.room ?? null;
   return EXPEDITION_ROOMS.find((room) => room.id === roomId) || null;
 }
 
@@ -222,8 +260,16 @@ function expeditionRoutesCleared() {
   return EXP_REGIONS.every(route=>game.expedition.bosses.includes(route));
 }
 
+function expCardShopVisitRequired(state) {
+  const guide = state.story.cardGuide;
+  return !state.race && !state.run.loop && !state.routeOrder.length
+    && (guide?.town === "showing" || guide?.town === "done") && !guide.shopDone;
+}
+
 function expeditionExitOpen(room, direction) {
-  if (!room || game.expedition.combatLocked || !room.exits[direction] || lessonLocked(room,direction)) return false;
+  if (!room || game.expedition.combatLocked || !room.exits[direction] || lessonLocked(room,direction)
+    || dodgeTutorialPlayers().length) return false;
+  if (room.id === "hub" && expCardShopVisitRequired(game.expedition)) return false;
   const {gate,roomId}=room.exits[direction];
   if (gate && !game.expedition.openLocks.includes(gate)) return false;
   const destination = expeditionRoom(roomId);
@@ -248,9 +294,13 @@ function expRespawnPoint() {
 // Only a failed encounter rolls back supplies. Reviving a partner is not a wipe.
 function markCombatSupplies(s,restoring=false){
   const prior=restoring?s.combatSupplies:null;
-  s.combatSupplies=game.players.map((p,i)=>prior?.[i]??{
-    heal:p.healCharges,grenades:p.expeditionLoadout.grenades
+  s.combatSupplies=game.players.map((p,i)=>{
+    const stock = prior?.[i] ?? {heal:p.healCharges, grenades:p.expeditionLoadout.grenades};
+    return expeditionCards.limitedSupplies(s.cards?.loadouts[i], stock.heal, stock.grenades, s.cards, p.id);
   });
+  if (s.absentPartner && prior?.[1]) {
+    s.combatSupplies.push(expeditionCards.limitedSupplies(s.cards?.loadouts[1], prior[1].heal, prior[1].grenades, s.cards, 2));
+  }
 }
 function restoreCombatSupplies(s){
   game.players.forEach((p,i)=>{
@@ -258,6 +308,7 @@ function restoreCombatSupplies(s){
     if(!stock)return;
     p.healCharges=stock.heal;
     p.expeditionLoadout.grenades=stock.grenades;
+    expeditionCards.clampPlayerSupplies(p);
   });
   s.combatSupplies=null;
 }
@@ -267,13 +318,14 @@ function savedGrenadeStock(saved) {
     || !!saved.shared.combatSupplies?.some(stock => stock.grenades > 0);
 }
 
-function startExpedition(saved,destination=null) {
+function startExpedition(saved,destination=null,lab=null) {
+  discardExpMap();
   game.expedition = createExpeditionState();
   const s = game.expedition;
+  if (lab) s.lab = lab;
   if (saved) {
     for (const k of expSharedFields) s[k] = saved.shared[k];
     s.grenadesUnlocked = !!s.grenadesUnlocked || savedGrenadeStock(saved);
-    if (game.players.length === 1) s.absentPartner = saved.players[1];
   } else {
     s.initialCount = game.players.length;
     s.rewards = assignExpRewards(true);
@@ -283,6 +335,17 @@ function startExpedition(saved,destination=null) {
   if(saved?.race)s.race=saved.race;
   if(!saved&&checkpointStartModeSelect.value==="hard")s.run.base="hard";
   if(!saved&&checkpointStartModeSelect.value==="race")startRace(s);
+  if (s.race) delete s.cards;
+  else s.cards = expeditionCards.restore(s);
+  initializeExpCardGuide(s, saved);
+  let suppliesTrimmed = false;
+  if (game.players.length === 1 && saved?.players[1]) {
+    const partner = saved.players[1];
+    const stock = expeditionCards.limitedSupplies(s.cards?.loadouts[1], partner.healCharges, partner.loadout.grenades, s.cards, 2);
+    suppliesTrimmed = stock.heal < partner.healCharges || stock.grenades < partner.loadout.grenades;
+    s.absentPartner = { ...partner, healCharges: stock.heal, loadout: { ...partner.loadout, grenades: stock.grenades },
+      skillCharge: expeditionCards.skillChargeForSlots(partner.skillCharge, s.cards?.loadouts[1]) };
+  }
   s.scale=runScale(s.run);
   game.deaths=s.run.deaths;
   s.finalUnlocked=expeditionRoutesCleared();
@@ -295,11 +358,17 @@ function startExpedition(saved,destination=null) {
     p.level>1 || p.skillPoints>0 || p.unlocked?.some(id=>id!=="dodge") || Object.values(p.skills).some(Boolean))) {
     s.story.spGuide="shown";
   }
+  const survivingPlayer = game.players.some(p => saved?.players[p.id - 1]?.hp !== 0);
   for (const p of game.players) {
     const prior = saved?.players[p.id - 1];
     p.expName = prior?.name ?? (p.id === 1 ? normalizePlayerName(playerNameInput.value) : "P2");
     p.expeditionProgress = prior?.progress ?? createExpProgress();
-    p.hp = p.maxHp = 3 + expBonus(p, "hp");
+    p.hp = p.maxHp = expeditionCards.maxHp(p);
+    if (!s.race && prior?.hp !== undefined) {
+      // A party loaded without a standing ally needs the same minimum HP as a revive.
+      p.dead = prior.hp === 0 && survivingPlayer;
+      p.hp = prior.hp === 0 && !survivingPlayer ? p.maxHp / 3 : Math.min(prior.hp, p.maxHp);
+    }
     if (prior) {
       p.healCharges = prior.healCharges;
       Object.assign(p.expeditionLoadout, prior.loadout);
@@ -309,6 +378,7 @@ function startExpedition(saved,destination=null) {
       p.expeditionProgress.equipped = "dodge";
     }
     p.activeSkill = p.expeditionProgress.equipped;
+    expeditionCards.restoreSkillCharge(p, prior?.skillCharge);
     const l = p.expeditionLoadout;
     l.owned = s.ownedWeapons;
     if (!prior) {
@@ -317,6 +387,7 @@ function startExpedition(saved,destination=null) {
     if(!saved&&s.race){
       l.slots=["pistol","shotgun"];p.expeditionProgress.xp=10;p.healCharges=1;l.grenades=0;
     }
+    suppliesTrimmed = expeditionCards.clampPlayerSupplies(p) || suppliesTrimmed;
     const missedEquipLesson = p.id===2 && saved?.count===1 && trainingStep(p)<5;
     if (p.id === 2 && saved && saved.count === 1) {
       s.story.lessons[1] = Math.max(s.story.lessons[0],s.story.lessons[1]);
@@ -331,6 +402,8 @@ function startExpedition(saved,destination=null) {
   }
   resetExpInput();
   enterExpeditionRoom(s.currentRoomId, s.entryId, { restoring: true });
+  if (suppliesTrimmed && !s.race && !s.lab) fieldNotice(expText(
+    "所持上限を超えた消耗品を整理しました。", "Supplies above the carry limits were removed."));
   if(s.race&&!saved)s.race.start=performance.now();
 }
 
@@ -343,7 +416,7 @@ function expeditionWeaponId(player) {
   return player.expeditionLoadout?.slots[player.expeditionLoadout.activeSlot] || null;
 }
 
-function expeditionWeapon(player, id = expeditionWeaponId(player), upgrades = game.expedition?.weaponUpgrades) {
+function expeditionWeapon(player, id = expeditionWeaponId(player), upgrades = game.expedition?.weaponUpgrades, shotDelay = 0) {
   if (!id) return null;
   const base = EXPEDITION_WEAPONS[id];
   const levels = upgrades?.[id] || {};
@@ -357,7 +430,7 @@ function expeditionWeapon(player, id = expeditionWeaponId(player), upgrades = ga
   if (base.pierces) weapon.pierces += bonus("pierce");
   if (base.splashRadius) weapon.splashRadius += bonus("blastRadius");
   if (base.range) weapon.range += bonus("range");
-  return weapon;
+  return expeditionCards.weaponStats(weapon, player, shotDelay);
 }
 
 function expeditionAmmo(player, id = expeditionWeaponId(player)) {
@@ -379,12 +452,15 @@ function equipExpeditionWeapon(player, slot, id) {
 function switchExpeditionWeapon(player, targetSlot) {
   const loadout = player.expeditionLoadout;
   if (player.dead || !loadout?.slots[targetSlot] || targetSlot === loadout.activeSlot) return false;
+  const previous = loadout.slots[loadout.activeSlot];
   loadout.activeSlot = targetSlot;
+  if (previous && previous !== loadout.slots[targetSlot]) expeditionCards.weaponSwitched(player);
   playSfx("grenadeRoll", player.id);
   return true;
 }
 
 function beginExpeditionReload(player) {
+  if (game.expedition?.lab && expTestLab.assist("reload")) return false;
   const id = expeditionWeaponId(player);
   const weapon = expeditionWeapon(player);
   const loadout = player.expeditionLoadout;
@@ -404,19 +480,30 @@ function updateExpeditionWeaponState(player, dt, fire) {
     ? Math.max(loadout.cooldowns[firingId] || 0, loadout.reloads[firingId] || 0) : dt;
   loadout.firingWeapon = firingId;
   for (const id of Object.keys(loadout.cooldowns)) loadout.cooldowns[id] = Math.max(0, loadout.cooldowns[id] - dt);
+  const shotDelay = Math.min(wait, dt);
+  let reloadBeforeShot = -1, reloadAfterShot = -1;
   for (const id of Object.keys(loadout.reloads)) {
+    const completedAt = clamp(loadout.reloads[id], 0, dt);
     loadout.reloads[id] -= dt;
     if (loadout.reloads[id] > 1e-9) continue;
     loadout.ammo[id] = expeditionWeapon(player, id).magazine;
     delete loadout.reloads[id];
+    // An off-slot reload can finish later than this frame's shot.
+    if (completedAt <= shotDelay + 1e-9) reloadBeforeShot = Math.max(reloadBeforeShot, completedAt);
+    else reloadAfterShot = Math.max(reloadAfterShot, completedAt);
   }
-  if (firingId && wait <= dt + 1e-9) fireExpeditionWeapon(player, Math.min(wait, dt), dt);
+  if (reloadBeforeShot >= 0) expeditionCards.reloadCompleted(player, reloadBeforeShot);
+  if (firingId && wait <= dt + 1e-9) fireExpeditionWeapon(player, shotDelay, dt);
+  if (reloadAfterShot >= 0) expeditionCards.reloadCompleted(player, reloadAfterShot);
 }
 
-function expeditionBlast(player, x, y, radius, damage, targets = game.enemies) {
+function expeditionBlast(player, x, y, radius, damage, targets = game.enemies, chainAttack = null, labDamage = "normal") {
   burst(x, y, player.id === 1 ? "#72e6d0" : "#6eafff", 18);
   for (const enemy of targets) {
-    if (enemy.hp > 0 && Math.hypot(enemy.x - x, enemy.y - y) <= radius + enemy.radius) damageEnemy(enemy, damage,null,{x,y});
+    if (enemy.hp > 0 && Math.hypot(enemy.x - x, enemy.y - y) <= radius + enemy.radius) {
+      const dealt = damageEnemy(enemy, damage, null, { x, y, ownerPlayerId: player.id, labDamage });
+      if (chainAttack) expeditionCards.chainHit(chainAttack, enemy, dealt);
+    }
   }
 }
 
@@ -425,6 +512,7 @@ function updateExpeditionGrenades(dt) {
   const active = [];
   for (const grenade of game.expedition.grenades) {
     const spec = EXPEDITION_GRENADE;
+    const beforeFuse = grenade.fuse;
     grenade.fuse -= dt;
     grenade.bounce = Math.max(0, grenade.bounce - dt);
     const travel = Math.min(grenade.remainingDistance, grenade.speed * dt);
@@ -446,9 +534,19 @@ function updateExpeditionGrenades(dt) {
     }
     grenade.remainingDistance -= travel;
     grenade.angle += travel / spec.rollRadius * grenade.spin;
+    if (grenade.gravity) expeditionCards.pullGrenadeTargets(grenade,
+      Math.min(beforeFuse, grenade.gravity.duration) - Math.max(0, grenade.fuse));
     if (grenade.fuse <= 0) {
       const owner = game.players.find((player) => player.id === grenade.ownerPlayerId);
-      if (owner) expeditionBlast(owner, grenade.x, grenade.y, EXPEDITION_GRENADE.radius, grenade.damage);
+      if (owner) {
+        // Snapshot targets before the main hit can spawn children.
+        const targets = grenade.cluster ? [...game.enemies] : game.enemies;
+        expeditionBlast(owner, grenade.x, grenade.y, grenade.radius ?? spec.radius, grenade.damage, targets, null, "grenade");
+        if (grenade.wideRadiusBonus || grenade.demolisherRadiusBonus) game.particles.push({
+          x: grenade.x, y: grenade.y, vx: 0, vy: 0, life: 0.26, maxLife: 0.26, blastRadius: grenade.radius, fixedRadius: true
+        });
+        if (grenade.cluster && !game.expedition.victory) expeditionCards.clusterBlast(owner, grenade, targets);
+      }
       playSfx("grenade", grenade.ownerPlayerId);
     } else active.push(grenade);
   }
@@ -461,13 +559,67 @@ function updateExpeditionMeleeEffects(dt) {
   game.expedition.meleeEffects = game.expedition.meleeEffects.filter((effect) => effect.life > 0);
 }
 
+function queueExpeditionParryShockwave(player, source) {
+  const s = game.expedition;
+  if (game.mode !== "expedition" || !s || (s.race && (s.race.ruleVersion ?? LEGACY_RACE_RULE_VERSION) < 9)
+    || s.drill || s.victory || player.dead || game.state !== "playing") return;
+  const index = player.id - 1;
+  if (s.seconds + 1e-9 < s.parryShockwaveReadyAt[index]) return;
+  const spec = EXPEDITION_PARRY_SHOCKWAVE;
+  const card = expeditionCards.parryModifiers(player);
+  const interval = source === "manual" ? spec.manualInterval : spec.assistedInterval;
+  const cooldown = source === "sword" ? (card?.cooldown ?? 1) : 1;
+  s.parryShockwaveReadyAt[index] = s.seconds + interval * cooldown;
+  s.parryShockwaves.push({ x: player.x, y: player.y, playerId: player.id, ownerPlayerId: player.id,
+    radius: spec.radius * (card?.waveRadius ?? 1),
+    damage: expeditionCards.attackDamage(player, spec.damage * (card?.waveDamage ?? 1)), life: spec.duration, pending: true,
+    grandShock: card?.grandShock, labDamage: "parryDamage" });
+  if (card?.grandShock) playSfx("grandShockwave", player.id, card.grandShock);
+  else playSfx("parryShockwave", player.id);
+}
+
+function updateExpeditionParryShockwaves(dt) {
+  const s = game.expedition;
+  if (game.state === "lost") {
+    s.parryShockwaves.length = 0;
+    return;
+  }
+  if (!s.parryShockwaves.length) return;
+  const spec = EXPEDITION_PARRY_SHOCKWAVE;
+  for (const wave of s.parryShockwaves) {
+    if (!wave.pending) {
+      wave.life -= dt;
+      continue;
+    }
+    wave.pending = false;
+    if (s.victory) continue;
+    // Snapshot the targets so split enemies spawned by this hit cannot be hit again by the same wave.
+    for (const enemy of [...game.enemies]) {
+      if (s.victory) break;
+      if (enemy.hp <= 0 || enemy.training || enemy.type === "target") continue;
+      const dx = enemy.x - wave.x, dy = enemy.y - wave.y;
+      if (Math.hypot(dx, dy) > wave.radius + enemy.radius ||
+        !canMoveDirect(wave.x, wave.y, enemy.x, enemy.y, 2)) continue;
+      damageEnemy(enemy, wave.damage, null, wave);
+      if (enemy.hp <= 0 || enemy.type === "boss" || enemy.bossId) continue;
+      const direction = normalize(dx, dy);
+      moveEntity(enemy, direction.x * spec.knockback, direction.y * spec.knockback, enemy.radius);
+      enemy.pathTimer = 0;
+      enemy.pathGoalX = NaN;
+      enemy.stuckTimer = 0;
+    }
+  }
+  s.parryShockwaves = s.parryShockwaves.filter(wave => wave.life > 0);
+}
+
 function fireExpeditionWeapon(player, shotDelay = 0, dt = 0) {
-  const id = expeditionWeaponId(player), weapon = expeditionWeapon(player), loadout = player.expeditionLoadout;
+  const id = expeditionWeaponId(player), weapon = expeditionWeapon(player, id, undefined, shotDelay), loadout = player.expeditionLoadout;
   if (!game.expedition.story.tutorialDone && trainingStep(player)<7) return false;
   if (!weapon || !loadout || player.dead || loadout.reloads[id] > 0) return false;
   if ((loadout.cooldowns[id] || 0) > 1e-9) return false;
   const timeAfterShot = dt - shotDelay;
   let burstCount = weapon.burstCount || 1;
+  let lastShot = false;
   if (weapon.magazine !== null) {
     const ammo = expeditionAmmo(player, id);
     if (ammo <= 0) {
@@ -475,8 +627,11 @@ function fireExpeditionWeapon(player, shotDelay = 0, dt = 0) {
       return false;
     }
     burstCount = Math.min(burstCount, ammo);
-    loadout.ammo[id] = ammo - burstCount;
+    if (!game.expedition.lab || !expTestLab.assist("reload")) loadout.ammo[id] = ammo - burstCount;
+    lastShot = ammo === burstCount;
   }
+  const shotDamage = weapon.damage * expeditionCards.weaponAttackMultiplier(player, lastShot, shotDelay);
+  const chainAttack = expeditionCards.beginChainAttack(player);
   loadout.cooldowns[id] = weapon.interval - timeAfterShot;
   player.facing = player.aimAngle;
   if (id === "sword") {
@@ -489,7 +644,8 @@ function fireExpeditionWeapon(player, shotDelay = 0, dt = 0) {
       if (enemy.hp <= 0 || Math.hypot(dx, dy) > weapon.range + enemy.radius
         || Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) > weapon.arc / 2
         || !canMoveDirect(player.x, player.y, enemy.x, enemy.y, player.radius)) continue;
-      damageEnemy(enemy, weapon.damage,null,player);
+      const dealt = damageEnemy(enemy, shotDamage, null, player);
+      if (chainAttack) expeditionCards.chainHit(chainAttack, enemy, dealt);
       burst(enemy.x, enemy.y, color, 5);
     }
     playSfx("sword", player.id);
@@ -498,33 +654,49 @@ function fireExpeditionWeapon(player, shotDelay = 0, dt = 0) {
   playSfx(id === "laser" ? "beam" : id === "rocket" ? "grenade" : "shot", player.id);
   const pellets = weapon.pellets || 1;
   const spacing = pellets > 1 ? weapon.spread / (pellets - 1) : 0;
+  const shot = expeditionCards.shotProfile(player, id, shotDelay);
+  const createBullet = (angle, burstIndex, damage = shotDamage, attack = chainAttack) => ({
+    x: player.x + Math.cos(angle) * 20, y: player.y + Math.sin(angle) * 20,
+    vx: Math.cos(angle) * weapon.speed, vy: Math.sin(angle) * weapon.speed,
+    speed: weapon.speed, turnRate: 0, radius: weapon.radius, owner: "player", ownerPlayerId: player.id,
+    damage, life: weapon.life, homingTarget: null,
+    piercesRemaining: Math.max(0, (weapon.pierces || 0) - 1), ricochetsRemaining: 0, hitEnemies: [],
+    color: weapon.color || (player.id === 1 ? "#72e6d0" : "#6eafff"),
+    muzzleDistance: 20, splashRadius: weapon.splashRadius || 0,
+    launchDelay: shotDelay + burstIndex * (weapon.burstSpacing || 0),
+    ...(attack ? { chainAttack: attack } : {})
+  });
   for (let burstIndex = 0; burstIndex < burstCount; burstIndex++) {
     for (let pelletIndex = 0; pelletIndex < pellets; pelletIndex++) {
       const angle = player.aimAngle + (pelletIndex - (pellets - 1) / 2) * spacing;
-      game.bullets.push({
-        x: player.x + Math.cos(angle) * 20, y: player.y + Math.sin(angle) * 20,
-        vx: Math.cos(angle) * weapon.speed, vy: Math.sin(angle) * weapon.speed,
-        speed: weapon.speed, turnRate: 0, radius: weapon.radius, owner: "player", ownerPlayerId: player.id,
-        damage: weapon.damage, life: weapon.life, homingTarget: null,
-        piercesRemaining: Math.max(0, (weapon.pierces || 0) - 1), ricochetsRemaining: 0, hitEnemies: [],
-        color: weapon.color || (player.id === 1 ? "#72e6d0" : "#6eafff"),
-        muzzleDistance: 20, splashRadius: weapon.splashRadius || 0,
-        launchDelay: shotDelay + burstIndex * (weapon.burstSpacing || 0)
-      });
+      expeditionCards.spawnProjectiles(shot, player, angle, direction => createBullet(direction, burstIndex));
     }
   }
+  if (shot?.split) {
+    if (game.expedition.lab) expTestLab.activate(player, "split");
+    const angle = shot.effects.split.angle;
+    // The weapon's normal pellets and burst rounds carry the modifiers; extra Split rounds use base shot damage.
+    const splitBullet = direction => ({ ...createBullet(direction, 0, weapon.damage, null), labDamage: "card" });
+    expeditionCards.spawnProjectiles(shot, player, player.aimAngle - angle, splitBullet, true);
+    expeditionCards.spawnProjectiles(shot, player, player.aimAngle + angle, splitBullet, true);
+  }
+  if (game.expedition.lab && shot?.effects.twin) expTestLab.activate(player, "twin-shot");
   return true;
 }
 
 function useExpeditionGrenade(player) {
   const loadout = player.expeditionLoadout;
-  if (!game.expedition?.grenadesUnlocked || !loadout || player.dead || loadout.grenades<=0) return false;
-  loadout.grenades--;
+  const unlimited = game.expedition?.lab && expTestLab.assist("grenades");
+  if (!game.expedition?.grenadesUnlocked || !loadout || player.dead || (!unlimited && loadout.grenades<=0)) return false;
+  if (!unlimited) loadout.grenades--;
   saveExpRun();
+  const profile = expeditionCards.grenadeProfile(player, EXPEDITION_GRENADE.radius,
+    EXPEDITION_GRENADE.damage + expBonus(player, "grenadeDamage"));
+  if (game.expedition.lab && profile.gravity) expTestLab.activate(player, "gravity");
   game.expedition.grenades.push({
     x: player.x, y: player.y, fuse: EXPEDITION_GRENADE.fuse, bounce: 0,
     vx: Math.cos(player.aimAngle), vy: Math.sin(player.aimAngle), ownerPlayerId: player.id,
-    damage: EXPEDITION_GRENADE.damage + expBonus(player, "grenadeDamage"),
+    ...profile,
     remainingDistance: EXPEDITION_GRENADE.range,
     speed: EXPEDITION_GRENADE.rollSpeed,
     angle: 0, spin: player.id === 1 ? 1 : -1
@@ -533,10 +705,16 @@ function useExpeditionGrenade(player) {
   return true;
 }
 
+function markExpeditionTestGrants() {
+  const s = game.expedition;
+  s.testGrants = true;
+  s.story.achievementIneligible = true;
+  if (s.race) s.race.invalid = true;
+}
+
 function grantExpeditionTestWeapons() {
   if (!EXP_DEV || !game.expedition || game.expedition.combatLocked || expeditionRoom()?.id !== "hub") return;
-  game.expedition.story.achievementIneligible = true;
-  if(game.expedition.race)game.expedition.race.invalid=true;
+  markExpeditionTestGrants();
   game.expedition.grenadesUnlocked = true;
   for (const id of EXPEDITION_WEAPON_IDS) grantSharedWeapon(id);
   for (const player of game.players) {
@@ -545,7 +723,7 @@ function grantExpeditionTestWeapons() {
       const magazine = expeditionWeapon(player, id).magazine;
       if (magazine !== null) loadout.ammo[id] = magazine;
     }
-    loadout.grenades = EXPEDITION_GRENADE.capacity;
+    loadout.grenades = Math.max(loadout.grenades, expeditionCards.supplyCapacity(player, "grenade"));
   }
   renderExpeditionLoadout();
 }
@@ -567,6 +745,7 @@ function advanceLesson(p,step,next=step+1) {
 }
 
 function expMapUnlocked() {
+  if (game.expedition.lab) return false;
   const {story} = game.expedition;
   return story.tutorialDone || story.gate || trainingMin()>=13;
 }
@@ -584,6 +763,8 @@ function lessonLocked(room,dir) {
 
 function trainingTravelAllowed(id) {
   const s=game.expedition;
+  if (dodgeTutorialPlayers().length) return false;
+  if (expeditionRoom(id)?.route && expCardShopVisitRequired(s)) return false;
   if(["north_core","north_prep","north_boss"].includes(id)&&!s.openLocks.includes("dual"))return false;
   if(expeditionRoom(id)?.route==="north"&&!s.finalUnlocked)return false;
   if (id==="warden" && !s.story.tutorialDone && !s.bosses.includes("tutorial") && game.players.some(p=>!expeditionWeaponId(p))) return false;
@@ -621,8 +802,8 @@ function setupTrainingRoom(room) {
   for (const p of game.players) {
     p.lessonOrigin={x:p.x,y:p.y};
     p.assistTime=0;
-    if (practicingHeal(p)) p.hp=p.maxHp-1;
-    if (room.id==="ready" && !s.story.tutorialDone) p.hp=p.maxHp;
+    if (!p.dead && practicingHeal(p)) p.hp=p.maxHp-1;
+    if (!p.dead && room.id==="ready" && !s.story.tutorialDone) p.hp=p.maxHp;
     if (!s.story.tutorialDone) {
       // Preserve the saved lesson numbers while bypassing retired training steps.
       const step = trainingStep(p);
@@ -657,7 +838,8 @@ function collectTrainingItem(p,item) {
   const s=game.expedition;
   if (!item || Math.hypot(item.x-p.x,item.y-p.y)>58) return false;
   if (item.kind==="up") {
-    if (p.id!==1 || (!s.story.tutorialDone && (!s.story.shotgun || !s.bosses.includes("tutorial")))) return false;
+    if (p.id!==1 || dodgeTutorialPlayers().length
+      || (!s.story.tutorialDone && (!s.story.shotgun || !s.bosses.includes("tutorial")))) return false;
     if (!s.story.tutorialDone) achievements.award("tutorial");
     s.story.tutorialDone=true;
     s.story.tutorial=16;
@@ -802,7 +984,7 @@ function expTaken(site) {
 
 function rematchSite(){
   const s=game.expedition;
-  if(!s?.arena || s.combatLocked || s.victory || s.rematch)return;
+  if(!s?.arena || s.combatLocked || s.victory || s.rematch || dodgeTutorialPlayers().length)return;
   if(expeditionRoom().sites.some(site=>site.reward?.boss&&!expTaken(site)))return;
   if(trainingItem()?.kind==="shotgun")return;
   return s.arena;
@@ -890,12 +1072,15 @@ function interactExpSite(p) {
   if (site.kind === "trophy") return achievements.open(p);
   if(site.kind==="rematch")return chooseRematch(p,site);
   if (site.to) {
+    if (dodgeTutorialPlayers().length) return;
     if (p.id===1) enterExpeditionRoom(site.to,site.entry);
     else { s.message="exp.notice.playerOneLeads";s.messageTimer=1.5; }
     return;
   }
   if (site.kind==="npc" || site.kind==="mirror") return openTownPanel(p,site);
   if (site.storeId) {
+    if (site.storeId === "cards" && s.race) return fieldNotice(expText(
+      "TIME ATTACKではカードを使用できません。", "Cards are unavailable in TIME ATTACK."));
     expMenu.openedBy = p.id;
     return openExpeditionLoadout(site.storeId);
   }
@@ -933,7 +1118,7 @@ function collectExpReward(p,site) {
   const collected = (site.kind === "pickup" || site.kind==="key") ? s.pickups : s.chests;
   if (collected.includes(site.id)) return;
   const l = p.expeditionLoadout;
-  if (p.healCharges + (r.heal || 0) > 2 || l.grenades + (r.grenade || 0) > EXPEDITION_GRENADE.capacity) return;
+  if (!canAddExpSupply(p, "heal", r.heal ?? 0) || !canAddExpSupply(p, "grenade", r.grenade ?? 0)) return;
   collected.push(site.id);
   if (r.key && !s.fieldKeys.includes(r.key)) s.fieldKeys.push(r.key);
   s.wallet.hundredths += (r.coins || 0) * 100;
@@ -958,6 +1143,7 @@ function collectExpReward(p,site) {
 function reviveExpAlly(ally) {
   ally.dead = false;
   ally.hp = ally.maxHp / 3;
+  if (game.expedition?.lab) expTestLab.health(ally, "healed", ally.hp);
   ally.invulnerable = 1;
   burst(ally.x, ally.y, "#79D6EC", 20);
 }
@@ -1070,7 +1256,11 @@ function expeditionRoomDifficulty(room,tier) {
 }
 
 function expeditionEnemyCount(difficulty,extra) {
-  return Math.ceil((EXP_ENCOUNTERS[difficulty].roster.length+extra)
+  return expeditionScaledEnemyCount(EXP_ENCOUNTERS[difficulty].roster.length+extra);
+}
+
+function expeditionScaledEnemyCount(base) {
+  return Math.ceil(base
     * (game.players.length>1 ? 1.5 : 1) * game.expedition.scale.count-1e-8);
 }
 
@@ -1140,7 +1330,12 @@ function safeExpeditionEntry(room, entryId, playerIndex) {
 function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   const room = expeditionRoom(roomId);
   if (!room || !game.expedition || !Object.hasOwn(room.entries, entryId)) return false;
+  resetExpeditionTouchInput();
   const s = game.expedition;
+  const cardGuide = s.story.cardGuide;
+  const firstCardShopArrival = !restoring && roomId === "hub" && entryId === "home"
+    && s.currentRoomId === "home" && !s.roomStates.hub.visited && s.story.tutorialDone
+    && !s.race && !s.run.loop && cardGuide?.town === "pending";
   if (!restoring) {
     // On a non-adjacent jump there is no connecting door. Use the departure room's last entry.
     const previous = expeditionRoom();
@@ -1157,6 +1352,7 @@ function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   game.damageNumbers = [];
   game.expedition.grenades = [];
   game.expedition.meleeEffects = [];
+  s.parryShockwaves = [];
   game.expedition.currentRoomId = roomId;
   const firstTrip = firstTripStage(s);
   if (roomId === "hub" && firstTrip === "return") s.story.firstTrip = "prepare";
@@ -1166,14 +1362,22 @@ function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   s.promptContact=null;
   game.expedition.notice = "";
   for (const p of game.players) {
+    expeditionCards.resetMotion(p);
+    expeditionCards.resetParryEffects(p);
+    expeditionCards.resetWeaponEffects(p);
+    expeditionCards.cancelSkillEffects(p);
+    expeditionCards.clearPassiveEffects(p);
+    expeditionCards.clearSupplyEffects(p);
     p.reviveTime = 0;
-    p.aimTarget = p.autoAimTarget = p.touchTarget = null;
+    p.aimTarget = p.autoAimTarget = p.touchTarget = p.autoAimSelection = null;
   }
   game.expedition.message = "";
   game.expedition.messageTimer = 0;
   if (roomId === "hub") {
-    for (const p of game.players) p.hp=p.maxHp;
-    if(!restoring)Object.values(s.roomStates).forEach(resetRoomEnemies);
+    if (!restoring) {
+      for (const p of game.players) p.hp=p.maxHp;
+      Object.values(s.roomStates).forEach(resetRoomEnemies);
+    }
   }
   const roomState = game.expedition.roomStates[roomId];
   const firstVisit = !roomState.visited;
@@ -1183,6 +1387,7 @@ function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   // Old defeat saves can have a safe retreat with no swept flag.
   if(s.safeVisit && roomState.cleared)roomState.swept=true;
   setMapForWave(room.mapIndex * 3 + 1);
+  if (s.lab) { obstacles = room.labWalls; walkabilityCache.clear(); }
   if (room.kind==="boss" && !s.confirmedBosses.includes(room.route)) s.confirmedBosses.push(room.route);
   if (room.route) assignExpeditionTier(room.route);
   if (room.walls || room.solids || room.terrain) { obstacles = room.walls || room.solids || room.terrain; walkabilityCache.clear(); }
@@ -1194,7 +1399,8 @@ function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   s.rematch=null;
   const choices=(room.id==="warden"?["tutorial","hidden"]:[room.bossId]).filter(id=>id&&s.bosses.includes(id));
   s.arena=choices.length?{kind:"rematch",position:[800,500],choices}:null;
-  if(hiddenEncounter(roomId)){
+  if (s.lab) expTestLab.spawn(s.lab);
+  else if(hiddenEncounter(roomId)){
     s.story.duelAccepted=true;
     achievements.award("hidden-room");
     spawnRegionBoss({route:"hidden"});
@@ -1206,8 +1412,10 @@ function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   if(s.combatLocked)markCombatSupplies(s,restoring);
   else s.combatSupplies=null;
   recordExpeditionEncounters(game.enemies,s.bosses);
+  if (firstCardShopArrival) cardGuide.town = "showing";
   // Commit the transition (including first discovery), before the first combat tick.
-  saveExpRun();
+  if (!s.lab) saveExpRun();
+  if (roomId === "hub" && (firstCardShopArrival || restoring) && cardGuide?.town === "showing") openExpCardTownGuide();
   if (game.state === "playing") updateMobileTouchUI();
   return true;
 }
@@ -1223,7 +1431,7 @@ function expeditionExitDirection(player) {
 }
 
 function updateExpeditionTransitions() {
-  if (!game.expedition) return;
+  if (!game.expedition || dodgeTutorialPlayers().length) return;
   const room = expeditionRoom();
   const nextContacts = {};
   for (const player of game.players) {
@@ -1233,7 +1441,8 @@ function updateExpeditionTransitions() {
     nextContacts[player.id] = contact;
     if (!contact || game.expedition.exitContacts?.[player.id] === contact) continue;
     if (game.expedition.combatLocked || game.expedition.transitionLock > 0) continue;
-    if (room.id === "hub" && player.id === 1 && contact === "north" && !expeditionExitOpen(room, contact)) {
+    if (room.id === "hub" && player.id === 1 && contact === "north" && !expCardShopVisitRequired(game.expedition)
+      && !expeditionExitOpen(room, contact)) {
       game.expedition.notice = "";
       game.expedition.message = "exp.notice.northLocked";
       game.expedition.messageTimer = 1.8;
@@ -1266,6 +1475,7 @@ function updateExpeditionCombatState(dt) {
   for (const player of game.players) player.expLevelFlash = Math.max(0, player.expLevelFlash - dt);
   game.expedition.messageTimer = Math.max(0, game.expedition.messageTimer - dt);
   game.expedition.transitionLock = Math.max(0, game.expedition.transitionLock - dt);
+  if (game.expedition.lab) return;
   if (game.state !== "playing" || !game.expedition.combatLocked || game.enemies.some(e => e.hp > 0)) return;
   // A final projectile can kill the last enemy after updateEnemies has already run.
   game.enemies = [];
@@ -1294,23 +1504,49 @@ function updateExpeditionCombatState(dt) {
   burst(WORLD.width / 2, WORLD.height / 2, "#72e6d0", 14);
 }
 
-function expeditionWallDistance(x, y, dx, dy, radius, travel) {
+function expeditionWallDistance(x, y, dx, dy, radius, travel, contact) {
+  const epsilon = 1e-7;
   const min = 34 + radius, right = WORLD.width - min, bottom = WORLD.height - min;
-  if (x < min || y < min || x > right || y > bottom) return 0;
+  if (contact) contact.embedded = false;
+  if (x < min || y < min || x > right || y > bottom) {
+    if (contact) contact.embedded = true;
+    return 0;
+  }
   const wallX = dx ? ((dx > 0 ? right : min) - x) / dx : Infinity;
   const wallY = dy ? ((dy > 0 ? bottom : min) - y) / dy : Infinity;
   let closest = Math.min(wallX, wallY);
   if (closest > travel) closest = Infinity;
+  if (contact && closest < Infinity) {
+    contact.nx = wallX <= closest + epsilon ? -Math.sign(dx) : 0;
+    contact.ny = wallY <= closest + epsilon ? -Math.sign(dy) : 0;
+    contact.multiple = !!(contact.nx && contact.ny);
+  }
   for (const rect of obstacles) {
     const hit = rayRectDistance(x, y, dx, dy, rect, radius, 0);
-    if (!hit || hit.entry > travel || hit.entry >= closest) continue;
+    if (!hit || hit.entry > travel || (contact ? hit.entry > closest + epsilon : hit.entry >= closest)) continue;
     // The padded rectangle's corners are square. Test the rounded corners of the swept circle.
     const entryX = x + dx * hit.entry, entryY = y + dy * hit.entry;
     const cornerX = clamp(entryX, rect.x, rect.x + rect.w);
     const cornerY = clamp(entryY, rect.y, rect.y + rect.h);
     const distance = entryX === cornerX || entryY === cornerY ? hit.entry
       : rayCircleDistance(x, y, dx, dy, cornerX, cornerY, radius);
-    if (distance <= travel) closest = Math.min(closest, distance);
+    if (distance > travel) continue;
+    if (contact && distance <= closest + epsilon) {
+      const px = x + dx * distance, py = y + dy * distance;
+      const nx = px - clamp(px, rect.x, rect.x + rect.w);
+      const ny = py - clamp(py, rect.y, rect.y + rect.h);
+      const length = Math.hypot(nx, ny);
+      if (distance < closest - epsilon) {
+        contact.nx = length ? nx / length : 0;
+        contact.ny = length ? ny / length : 0;
+        contact.embedded = distance === 0 && length < radius - epsilon;
+        contact.multiple = false;
+      } else if (!length || contact.nx * nx + contact.ny * ny < length * (1 - epsilon)) {
+        // Reversing along the incoming path clears a simultaneous hit on different surfaces.
+        contact.multiple = true;
+      }
+    }
+    closest = Math.min(closest, distance);
   }
   return closest;
 }
@@ -1327,10 +1563,20 @@ function explodeExpeditionRocket(rocket) {
       return enemy.hp > 0 && distance <= splashRadius + enemy.radius
         && (distance === 0 || expeditionWallDistance(x, y, dx / distance, dy / distance, 0, distance) === Infinity);
     });
-    expeditionBlast(owner, x, y, splashRadius, rocket.damage, targets);
+    expeditionBlast(owner, x, y, splashRadius, rocket.damage, targets, rocket.chainAttack);
   }
   game.particles.push({ x, y, vx: 0, vy: 0, life: 0.36, maxLife: 0.36, blastRadius: splashRadius });
   burst(x, y, "#ffb467", 22);
+}
+
+function expeditionBulletHits(bullet, x, y, dx, dy, travel, wall) {
+  const hits = [];
+  for (const enemy of game.enemies) {
+    if (enemy.hp <= 0 || bullet.hitEnemies?.includes(enemy)) continue;
+    const distance = rayCircleDistance(x, y, dx, dy, enemy.x, enemy.y, bullet.radius + enemy.radius);
+    if (distance <= travel && distance < wall) hits.push({ enemy, distance });
+  }
+  return hits;
 }
 
 function updateExpeditionPlayerBullet(bullet, dt) {
@@ -1343,12 +1589,7 @@ function updateExpeditionPlayerBullet(bullet, dt) {
   const travelTime = Math.min(dt, bullet.life);
   const travel = muzzle + speed * travelTime;
   const wall = expeditionWallDistance(x, y, dx, dy, bullet.radius, travel);
-  const hits = [];
-  for (const enemy of game.enemies) {
-    if (enemy.hp <= 0 || bullet.hitEnemies?.includes(enemy)) continue;
-    const distance = rayCircleDistance(x, y, dx, dy, enemy.x, enemy.y, bullet.radius + enemy.radius);
-    if (distance <= travel && distance < wall) hits.push({ enemy, distance });
-  }
+  const hits = expeditionBulletHits(bullet, x, y, dx, dy, travel, wall);
   bullet.previousX = x;
   bullet.previousY = y;
   const impact = Math.min(wall, travel);

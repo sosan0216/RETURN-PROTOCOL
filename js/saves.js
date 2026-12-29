@@ -38,8 +38,25 @@ function copyKeyBindings(source = keyBindings) {
   return JSON.parse(JSON.stringify(source));
 }
 
+const AUTO_AIM_MODES_KEY = "returnProtocol.autoAimModes";
+
+function cleanAutoAimModes(saved) {
+  return Object.fromEntries(["keyboard", "gamepad"].map(device => [device,
+    [0, 1].map(i => saved?.[device]?.[i] === "toggle" ? "toggle" : "hold")]));
+}
+
+function loadAutoAimModes() {
+  try { return cleanAutoAimModes(JSON.parse(localStorage.getItem(AUTO_AIM_MODES_KEY))); }
+  catch { return cleanAutoAimModes(); }
+}
+
+function saveAutoAimModes() {
+  try { localStorage.setItem(AUTO_AIM_MODES_KEY, JSON.stringify(autoAimModes)); } catch {}
+}
+
 function cleanPlayerPreset(value) {
   const cleaned = {
+    autoAimModes: cleanAutoAimModes(value?.autoAimModes),
     expedition: cleanExpBindings(value?.expedition),
     keyBindings: copyKeyBindings(DEFAULT_KEY_BINDINGS),
     gamepadBindings: JSON.parse(JSON.stringify(DEFAULT_GAMEPAD_BINDINGS)),
@@ -110,9 +127,9 @@ function persistPlayerPresets() {
   }
 }
 
-function currentPreset(expedition = expBindings) {
+function currentPreset(expedition = expBindings, aimModes = autoAimModes) {
   return copyKeyBindings({ keyBindings, gamepadBindings, touchLayout,
-    controlTypes: normalDevices, expedition });
+    controlTypes: normalDevices, expedition, autoAimModes: aimModes });
 }
 
 function updateActivePlayerPreset() {
@@ -139,6 +156,7 @@ function loadPlayerPreset(name) {
   const clean = cleanPlayerPreset(preset);
   keyBindings = clean.keyBindings;
   gamepadBindings = clean.gamepadBindings;
+  autoAimModes = clean.autoAimModes;
   touchLayout = clean.touchLayout;
   normalDevices = clean.controlTypes;
   expBindings = clean.expedition;
@@ -229,7 +247,7 @@ function snapshotRunPlayer(player) {
 }
 
 function recordFinishedRun() {
-  if (game.rankingResultRecorded
+  if (game.expedition?.lab || game.rankingResultRecorded
     || !Object.prototype.hasOwnProperty.call(RANKING_MODE_LABELS, game.mode)) return;
   game.rankingResultRecorded = true;
   const result = {
@@ -402,7 +420,7 @@ function raceClock(ms){
 }
 function raceTime(r){return r.finish??Math.floor(performance.now()-r.start)}
 const LEGACY_RACE_RULE_VERSION = 1;
-const RACE_RULE_VERSION = 8;
+const RACE_RULE_VERSION = 9;
 function bestKey(count,version=RACE_RULE_VERSION){
   const prefix = EXP_SAVE_KEY+".best";
   return prefix+(version===LEGACY_RACE_RULE_VERSION?"":".v"+version)+"."+count;
@@ -416,7 +434,7 @@ function bestRace(count,version=RACE_RULE_VERSION){
 }
 function recordSplit(s,id){
   const r=s.race;
-  if(!r||r.finish!=null||![...EXP_REGIONS,"north"].includes(id))return;
+  if(s.lab||!r||r.finish!=null||![...EXP_REGIONS,"north"].includes(id))return;
   const ms=raceTime(r);
   r.splits.push({id,ms});
   if(id!=="north")return;
@@ -540,7 +558,7 @@ const expMigrations = {
   }
 };
 const expSharedFields = ["combatSupplies","run","fieldKeys","openLocks","confirmedBosses","grenadesUnlocked","wallet", "ownedWeapons", "weaponUpgrades", "routeOrder", "routeTiers", "finalUnlocked", "roomStates",
-  "initialCount", "rewards", "currentRoomId", "entryId", "retreat", "safeVisit", "bosses", "chests", "pickups", "story", "seconds"];
+  "initialCount", "rewards", "currentRoomId", "entryId", "retreat", "safeVisit", "bosses", "chests", "pickups", "story", "seconds", "cards"];
 const expSaveError = () => expText("保存できません。ブラウザーの設定・空き容量を確認してください。", "Cannot save. Check storage permissions and space.");
 
 function expSnapshot() {
@@ -554,20 +572,23 @@ function expSnapshot() {
     shared,
     players: game.players.map(p => {
       const { slots, activeSlot, ammo, grenades } = p.expeditionLoadout;
-      return { id: p.id, name: p.expName, progress: p.expeditionProgress, healCharges: p.healCharges,
-        loadout: { slots, activeSlot, ammo, grenades } };
+      // A wipe still respawns with the existing recovery rules.
+      const hp = !s.race && game.state !== "lost" ? (p.dead ? 0 : Math.max(0, p.hp)) : undefined;
+      return { id: p.id, name: p.expName, progress: p.expeditionProgress, healCharges: p.healCharges, hp,
+        loadout: { slots, activeSlot, ammo, grenades }, skillCharge: expeditionCards.skillChargeSnapshot(p) };
     }).concat(s.absentPartner ? [s.absentPartner] : []) };
 }
 
 function saveExpRun() {
   if (!game.expedition || game.mode !== "expedition") return false;
-  if(game.expedition.race)return false;
+  if(game.expedition.race||game.expedition.lab||game.expedition.testGrants)return false;
   game.expedition.saveFailed = !writeExpSlot(game.expedition.autoSlot);
   return !game.expedition.saveFailed;
 }
 
 function writeExpSlot(slot) {
-  if (!expSlotKeys[slot] || !game.expedition || game.expedition.race || (!autoSlots.includes(slot) && game.expedition.combatLocked)) return false;
+  if (!expSlotKeys[slot] || !game.expedition || game.expedition.race || game.expedition.lab || game.expedition.testGrants
+    || (!autoSlots.includes(slot) && game.expedition.combatLocked)) return false;
   try {
     localStorage.setItem(expSlotKeys[slot], JSON.stringify(expSnapshot()));
     return true;
@@ -595,7 +616,8 @@ function validExpSave(data) {
       return ids(assigned) && assigned.every(k => pool.includes(k));
     })
     || (s.combatSupplies!=null && (!Array.isArray(s.combatSupplies)||s.combatSupplies.length>2||
-      !s.combatSupplies.every(v=>n(v?.heal)&&v.heal<=2&&n(v.grenades)&&v.grenades<=EXPEDITION_GRENADE.capacity)))
+      !s.combatSupplies.every(v=>expeditionCards.validSupplyCount(v?.heal, "heal")
+        && expeditionCards.validSupplyCount(v?.grenades, "grenade"))))
     || (s.grenadesUnlocked !== undefined && !flag(s.grenadesUnlocked))
     || !["normal","hard"].includes(s.run?.base) || !n(s.run.loop) || !n(s.run.deaths)
     || !n(s.wallet.hundredths) || !Number.isFinite(s.seconds) || s.seconds < 0 || !flag(s.finalUnlocked)
@@ -611,6 +633,8 @@ function validExpSave(data) {
     || !ids(s.confirmedBosses) || !s.confirmedBosses.every(k=>Object.hasOwn(TOWN_GUIDES,k))
     || ![s.chests,s.pickups,s.bosses].every(ids) || !n(s.story.tutorial) || !Array.isArray(s.story.lessons) || s.story.lessons.length !== 2
     || (s.story.spGuide !== undefined && !["pending","dodgePending","shown"].includes(s.story.spGuide))
+    || (s.story.cardGuide !== undefined && (!obj(s.story.cardGuide)
+      || !["pending","showing","done","off"].includes(s.story.cardGuide.town) || !flag(s.story.cardGuide.shopDone)))
     || (s.story.firstTrip !== undefined && !["explore","return","prepare","depart","done"].includes(s.story.firstTrip))
     || (s.story.orientation !== undefined && (!Array.isArray(s.story.orientation) || s.story.orientation.length!==2
       || !s.story.orientation.every(v=>["aim","assist","heal"].includes(v))))
@@ -625,11 +649,13 @@ function validExpSave(data) {
         || (state.entryId != null && !Object.hasOwn(r.entries, state.entryId)) || !flag(state.visited) || !flag(state.cleared) || (state.cleared && !state.visited)
         || (state.visited && r.route && !s.routeTiers[r.route]);
     })) return false;
-  if (!validWeaponLevels(s.weaponUpgrades) || !ids(s.ownedWeapons)
+  if (!expeditionCards.validSave(s.cards) || !validWeaponLevels(s.weaponUpgrades) || !ids(s.ownedWeapons)
     || !s.ownedWeapons.every(id=>EXPEDITION_WEAPON_IDS.includes(id))
     || (!s.ownedWeapons.includes("pistol") && (s.ownedWeapons.length || s.story.lessons.some(step=>step>=3)))) return false;
-  return data.players.every(({ id, name, progress: p, healCharges, loadout: l }, i) =>
-    id === i + 1 && typeof name === "string" && n(healCharges) && healCharges <= 2
+  return data.players.every(({ id, name, progress: p, healCharges, loadout: l, skillCharge, hp }, i) =>
+    id === i + 1 && typeof name === "string" && expeditionCards.validSupplyCount(healCharges, "heal")
+    && (hp === undefined || (Number.isFinite(hp) && hp >= 0))
+    && expeditionCards.validSkillCharge(skillCharge, s.cards?.loadouts[i], s.cards, i + 1)
     && (p.color===undefined || (typeof p.color==="string" && /^#[0-9a-f]{6}$/i.test(p.color)))
     && n(p.level) && p.level > 0 && n(p.xp) && p.xp < expRequired(p.level) && n(p.skillPoints)
     && ((p.unlocked === undefined && p.equipped === undefined) ||
@@ -640,7 +666,7 @@ function validExpSave(data) {
     && obj(p.skills) && Object.entries(EXP_SKILLS).every(([k,v]) =>
       (k === "grenadeDamage" && !Object.hasOwn(p.skills, k)) || (n(p.skills[k]) && p.skills[k] <= v.max))
     && Array.isArray(l.slots) && l.slots.length === 2 && l.slots.every(k => k === null || s.ownedWeapons.includes(k))
-    && [0,1].includes(l.activeSlot) && n(l.grenades) && l.grenades <= EXPEDITION_GRENADE.capacity
+    && [0,1].includes(l.activeSlot) && expeditionCards.validSupplyCount(l.grenades, "grenade")
     && obj(l.ammo) && s.ownedWeapons.every(k => k === "sword" || (n(l.ammo[k])
       && l.ammo[k] <= expeditionWeapon({ expeditionProgress: p }, k, s.weaponUpgrades).magazine)));
 }
@@ -658,6 +684,13 @@ function readExpRun(slot = 0) {
       if (data.version !== old + 1) throw Error();
     }
     if (data.version !== EXP_SAVE_VERSION) return { exists: true, error: expText("未対応のセーブ形式", "Unsupported save version") };
+    const priorCards = data.shared.cards;
+    if (priorCards !== undefined) {
+      data.shared.cards = expeditionCards.restore(data.shared);
+      for (const [i, p] of data.players.entries()) {
+        p.skillCharge = expeditionCards.reconcileSavedSkillCharge(p.skillCharge, data.shared.cards.loadouts[i], data.shared.cards, i + 1);
+      }
+    }
     if (validExpSave(data)) {
       for (const { progress } of data.players) progress.skills.grenadeDamage ??= 0;
       return { exists:true, data:{...data,autoSlot:autoFor(slot)} };

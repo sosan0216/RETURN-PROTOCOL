@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>RETURN PROTOCOL Ver.1.1</title>
+  <title>RETURN PROTOCOL Ver.1.2</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <dialog id="expConfig" class="exp-window" aria-labelledby="expConfigTitle"></dialog>
+  <dialog id="expTestLab" class="exp-window" aria-labelledby="expTestLabTitle"></dialog>
+  <div id="expTestLabHud" hidden><output></output><button type="button">TEST LAB ⏸</button></div>
   <canvas id="game" aria-label="RETURN PROTOCOL ゲーム画面"></canvas>
 
   <div class="mobile-touch" id="mobileTouch" aria-label="タッチ操作">
@@ -37,6 +39,7 @@
 
   <section class="panel" id="menu">
     <header class="title-utility" aria-label="Title controls">
+      <button id="expTestLabOpen" class="secondary-button" type="button" hidden>EXPEDITION TEST LAB</button>
       <label><span data-i18n="label.language">言語 / Language</span>
           <select id="languageSelect" aria-label="Language">
             <option value="ja">日本語</option>
@@ -324,7 +327,11 @@
       <p class="eyebrow" id="gameOverEyebrow">RUN ENDED</p>
       <h1 id="gameOverTitle">SIGNAL LOST</h1>
       <p class="intro" id="gameOverMessage"></p>
-      <p class="intro" id="expDefeatTip" hidden></p>
+      <aside class="exp-defeat-tip" id="expDefeatTip" aria-labelledby="expDefeatTipLabel" hidden>
+        <h2 id="expDefeatTipLabel"><span aria-hidden="true">💡</span> <span data-i18n="gameOver.expHint">攻略ヒント</span></h2>
+        <strong></strong>
+        <p></p>
+      </aside>
       <div class="pause-actions">
         <button id="gameOverContinueButton" type="button">再開</button>
         <button class="secondary-button" id="gameOverMenuButton" type="button">タイトル画面へ戻る</button>
@@ -364,6 +371,7 @@
     </div>
   </dialog>
   <aside id="achievementToast" role="status" aria-live="polite" aria-atomic="true"></aside>
+  <aside id="expCardSetNotice" role="status" aria-live="polite" aria-atomic="true" hidden></aside>
 
   <script src="js/config.js"></script>
   <script src="js/data/texts.js"></script>
@@ -372,6 +380,7 @@
   <script src="js/data/items.js"></script>
   <script src="js/data/stages.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/saves.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/input.js"></script>
@@ -379,11 +388,13 @@
   <script src="js/ui/shops.js"></script>
   <script src="js/ui/codex.js"></script>
   <script src="js/ui/expedition.js"></script>
+  <script src="js/ui/cards.js"></script>
   <script src="js/bosses.js"></script>
   <script src="js/expedition.js"></script>
   <script src="js/render.js"></script>
   <script src="js/game.js"></script>
   <script src="js/achievements.js"></script>
+  <script src="js/test-lab.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

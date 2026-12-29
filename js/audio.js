@@ -83,7 +83,7 @@ function getAudioContext() {
   return audioState.context;
 }
 
-function playSfx(kind, playerId = 1) {
+function playSfx(kind, playerId = 1, strength = 1) {
   if (audioState.volume <= 0 || (kind !== "achievement" && game.expedition?.victory>0)) return;
   const context = getAudioContext();
   if (!context || !audioState.bus) return;
@@ -96,7 +96,7 @@ function playSfx(kind, playerId = 1) {
   if (cooldownKey) audioState[cooldownKey] = now;
 
   const pitch = playerId === 2 ? 1.12 : 1;
-  const tone = (frequency, endFrequency, duration, wave, level, delay = 0) => {
+  const tone = (frequency, endFrequency, duration, wave, level, delay = 0, attack = 0.015) => {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
     const start = now + delay;
@@ -107,14 +107,14 @@ function playSfx(kind, playerId = 1) {
       oscillator.frequency.exponentialRampToValueAtTime(Math.max(25, endFrequency), finish);
     }
     envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), start + Math.min(0.015, duration * 0.3));
+    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), start + Math.min(attack, duration * 0.3));
     envelope.gain.exponentialRampToValueAtTime(0.0001, finish);
     oscillator.connect(envelope);
     envelope.connect(audioState.bus);
     oscillator.start(start);
     oscillator.stop(finish + 0.02);
   };
-  const noise = (duration, level, lowpass, highpass = 80, delay = 0) => {
+  const noise = (duration, level, lowpass, highpass = 80, delay = 0, offset) => {
     const source = context.createBufferSource();
     const filter = context.createBiquadFilter();
     const envelope = context.createGain();
@@ -128,7 +128,7 @@ function playSfx(kind, playerId = 1) {
     source.connect(filter);
     filter.connect(envelope);
     envelope.connect(audioState.bus);
-    source.start(start, Math.random() * 0.12, duration);
+    source.start(start, offset ?? Math.random() * 0.12, duration);
     source.stop(start + duration + 0.02);
   };
 
@@ -168,10 +168,31 @@ function playSfx(kind, playerId = 1) {
       tone(392, 784, 0.4, "sine", 0.11, 0.12);
       break;
     case "parry":
+      if (game.mode === "expedition") {
+        // A sharp strike excites resonances with different decay times.
+        noise(.025, .095, 6600, 2300);
+        tone(154 * pitch, 83 * pitch, .12, "triangle", .12, 0, .002);
+        tone(1104 * pitch, 1104 * pitch, .56, "sine", .145, .003, .003);
+        tone(1120 * pitch, 1120 * pitch, .51, "sine", .078, .004, .004);
+        tone(1637 * pitch, 1637 * pitch, .38, "sine", .055, .002, .002);
+        tone(2471 * pitch, 2471 * pitch, .23, "sine", .042, 0, .002);
+        break;
+      }
       noise(0.16, 0.13, 7600, 2100);
       tone(680 * pitch, 1450 * pitch, 0.13, "triangle", 0.17);
       tone(1120 * pitch, 540 * pitch, 0.22, "sine", 0.1, 0.045);
       tone(1850, 930, 0.12, "square", 0.035, 0.01);
+      break;
+    case "parryShockwave":
+      tone(103 * pitch, 49 * pitch, .15, "sine", .11, .012, .004);
+      break;
+    case "grandShockwave":
+      tone(112 * pitch, 38 * pitch, .21 + strength * .025, "sine", .15, .008, .003);
+      tone(192 * pitch, 67 * pitch, .17, "triangle", .095, .006, .003);
+      tone((510 + 45 * strength) * pitch, 340 * pitch, .18, "sine", .05, .012, .003);
+      // A short metallic strike over the low thump. Use a deterministic offset so the effect
+      // cannot change combat RNG.
+      noise(.06, .055, 2900, 350, 0, .035);
       break;
     case "shield":
       noise(0.12, 0.1, 5200, 1500);

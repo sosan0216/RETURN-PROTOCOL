@@ -109,6 +109,9 @@ const ENEMY_SEPARATION_CELL = 192;
 
 const CONTACT_PARRY_DAMAGE = 2;
 const CONTACT_PARRY_KNOCKBACK = 22;
+const EXPEDITION_PARRY_SHOCKWAVE = {
+  radius: 88, damage: .75, knockback: 22, duration: .26, manualInterval: .48, assistedInterval: .75
+};
 const PARRY_WINDOW = .22;
 const PARRY_PROJECTILE_PADDING = 16;
 

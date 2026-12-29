@@ -63,6 +63,7 @@ const TOWN_TREES = [[211,240],[1389,240],[210,730],[1390,730],[662,146],[938,854
 const TOWN_LIGHTS = [[330,410],[1270,410],[330,585],[1270,585],[690,298],[910,298],[690,714],[910,714]];
 const EXP_HUB_SITES = [
   ...TOWN_BUILDINGS.filter(b=>b.storeId||b.to).map(b=>({...b,kind:b.storeId?"shop":"door",position:[b.x,b.y+18]})),
+  ...TOWN_BUILDINGS.filter(b=>b.id==="residence").map(b=>({...b,kind:"shop",storeId:"cards",position:[b.x,b.y+18]})),
   ...Object.entries(TOWN_GUIDES).map(([id,g])=>({id,kind:"npc",position:g.pos})),
   {id:"central",kind:"warp",position:[800,500]}
 ];
