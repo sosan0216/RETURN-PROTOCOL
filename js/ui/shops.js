@@ -676,7 +676,7 @@ function expStoreOffers(store, page, player) {
         game.players.map(p=>"P"+p.id+" "+expSupplyCount(p, key)+"/"+expeditionCards.supplyCapacity(p, key)).join("　"),
       blocked: unlock || recipients.length ? "" : "MAX",
       apply: () => {
-        if (!heal) game.expedition.grenadesUnlocked = true;
+        if (!heal) unlockExpeditionGrenades();
         for (const p of recipients) {
           if (heal) p.healCharges++;
           else p.expeditionLoadout.grenades++;

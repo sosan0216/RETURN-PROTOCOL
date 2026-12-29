@@ -180,31 +180,34 @@ const EXP_NARROW_EAST_ROOMS = ["east_crane","east_belt","east_cool"];
 const EXP_ROUTE_TIERS = ["early", "middle", "late", "final"];
 // Underground graph. Door coordinates share the normal transition and safe-entry rules.
 const UNDERGROUND = [
-  ["start","地下起動室","Awakening",{north:"arms"},[[420,340,160,55],[1020,340,160,55]]],
-  ["arms","射撃場","Firing range",{south:"start",north:"fork"},[[410,510,175,54],[1015,510,175,54]]],
-  ["fork","分岐地点","Junction",{south:"arms",north:"throw",west:"ready"},[[490,265,105,90],[490,660,105,90],[1010,300,120,400]]],
-  ["throw","訓練通路","Training passage",{south:"fork",north:"guard"},[[420,260,140,160],[1040,260,140,160]]],
-  ["guard","パリィ訓練室","Parry chamber",{south:"throw",north:"evade"},[[450,410,65,220],[1085,410,65,220]]],
-  ["evade","地図訓練室","Map chamber",{south:"guard"},[[410,280,90,90],[1100,280,90,90],[410,690,90,90],[1100,690,90,90]]],
-  ["ready","隔壁前","Antechamber",{east:"fork",north:"warden"},[[430,325,140,350],[1050,260,160,80]]],
-  ["warden","地下防衛区画","Warden arena",{south:"ready",north:"ladder"},[[230,210,100,130],[1270,210,100,130],[230,680,100,110],[1270,680,100,110]]],
-  ["ladder","自宅への梯子","Home access",{south:"warden"},[[530,180,70,440],[1000,180,70,440]]]
-].map(([id,ja,en,links,walls]) => {
+  ["ladder","中央通路1","Central Hall 1",[0,0],{north:"fork",west:"arms",east:"guard"},[[520,230,92,135],[988,230,92,135],[520,655,92,135],[988,655,92,135]]],
+  ["arms","射撃訓練室","Firing Range",[-1,0],{east:"ladder"},[[410,265,175,54],[1015,265,175,54]],"shooting"],
+  ["guard","パリィ訓練室","Parry Range",[1,0],{west:"ladder"},[[450,630,65,220],[1085,630,65,220]],"parry"],
+  ["fork","中央通路2","Central Hall 2",[0,-1],{south:"ladder",north:"ready",west:"throw",east:"evade"},[[465,235,135,92],[1000,235,135,92],[465,675,135,92],[1000,675,135,92]]],
+  ["throw","グレネード訓練室","Grenade Range",[-1,-1],{east:"fork"},[[410,280,130,125],[1040,280,130,125]],"grenade"],
+  ["evade","スキル訓練室","Skill Range",[1,-1],{west:"fork"},[[410,280,90,90],[1100,280,90,90],[410,690,90,90],[1100,690,90,90]],"skill"],
+  ["ready","ボス前準備室","Antechamber",[0,-2],{south:"fork",north:"warden"},[[430,325,140,350],[1050,260,160,80]]],
+  ["warden","地下防衛区画","Warden Arena",[0,-3],{south:"ready"},[[230,210,100,130],[1270,210,100,130],[230,680,100,110],[1270,680,100,110]]]
+].map(([id,ja,en,grid,links,walls,training]) => {
   const nameKey = "exp.under." + id;
   TRANSLATIONS.ja[nameKey] = ja;
   TRANSLATIONS.en[nameKey] = en;
   const reverse = { north:"south",south:"north",east:"west",west:"east" };
-  const entries = { north:{x:800,y:112}, south:{x:800,y:888}, east:{x:1488,y:500}, west:{x:112,y:500} };
-  if (id === "start") entries.spawn = {x:800,y:690};
-  if (id === "ladder") entries.surface = {x:800,y:550};
+  const ports = { north:{x:800,y:112}, south:{x:800,y:888}, east:{x:1488,y:500}, west:{x:112,y:500} };
+  const entries = Object.fromEntries(Object.keys(links).map(dir => [dir, ports[dir]]));
+  if (id === "ladder") entries.surface = {x:800,y:805};
+  let sites = [];
+  if (id === "ladder") sites = [{id:"return-home",kind:"door",position:[800,896],to:"home",entry:"stairs"}];
+  if (training) sites = [{id:"practice",kind:"training",position:[800,555]}];
+  if (id === "warden") sites = [{id:"boss-repeat",kind:"chest",position:[632,500],reward:{boss:"tutorial"}},
+    {id:"boss-hidden",kind:"chest",position:[800,500],reward:{boss:"hidden"}}];
   if (id !== "warden") {
     for (const x of [40,1240]) {
       if (links[x===40?"west":"east"]) walls.push([x,40,320,355],[x,605,320,355]);
       else walls.push([x,40,320,920]);
     }
   }
-  return { id,nameKey,entries,kind:"underground",mapIndex:0,bossId:id==="warden"?"tutorial":null,
-    sites:id==="warden"?[{id:"boss-repeat",kind:"chest",position:[632,500],reward:{boss:"tutorial"}},{id:"boss-hidden",kind:"chest",position:[800,500],reward:{boss:"hidden"}}]:[],
+  return { id,nameKey,entries,grid,training,sites,kind:"underground",mapIndex:0,bossId:id==="warden"?"tutorial":null,
     walls:walls.map(([x,y,w,h])=>({x,y,w,h})),
     exits:Object.fromEntries(Object.entries(links).map(([dir,roomId])=>[dir,{roomId,entryId:reverse[dir]}])) };
 });

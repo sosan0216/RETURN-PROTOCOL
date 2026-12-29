@@ -54,8 +54,9 @@ const expPadDefaults = { fire: 7, autoAim: 6, parry: 4, grenade: 5, reload: 2, i
 const expTouchDefaults = {
   stick: { x: .04, y: .93, size: 110 }, map: { x: .025, y: .05 }, pause: { x: .94, y: .025 },
   weapon: { x: .733, y: .38 }, grenade: { x: .853, y: .32, size: 120 }, heal: { x: .968, y: .50 },
-  interact: { x: .647, y: .94, size: 120 }, parry: { x: .786, y: .97, size: 120 },
-  skill: { x: .905, y: .98, size: 120 }, reload: { x: .59, y: .44 }, fire: { x: .50, y: .94 }
+  interact: { x: .647, y: .94, size: 120 }, parry: { x: .786, y: .97, size: 125 },
+  skill: { x: .905, y: .98, size: 125 }, reload: { x: .59, y: .44 },
+  fire: { x: .50, y: .94, size: 125, standardFire: true }
 };
 const expDefaults = {
   keyboard: {
@@ -123,5 +124,3 @@ const RUN_SCALE = {
   // HP, boss HP, population, attack rate. Additive from NG+1 through NG+7.
   plus:[1.25,1.35,1.1,1.1], step:[.35/6,.075,.025,.025], cap:7
 };
-
-const ASSIST_HOLD_SECONDS = .6;

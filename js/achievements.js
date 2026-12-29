@@ -14,7 +14,7 @@ const achievements = (() => {
     room.sites.filter(site => site.kind === "chest" && site.reward).map(site => site.id)));
   const skillLevels = Object.values(EXP_SKILLS).reduce((sum, skill) => sum + skill.max, 0);
   const definitions = [
-    ["tutorial", bronze, "⚑", "旅の始まり", "The Journey Begins", "地下チュートリアルをクリアする", "Complete the underground tutorial"],
+    ["tutorial", bronze, "⚑", "旅の始まり", "The Journey Begins", "初めてWARDENを撃破する", "Defeat WARDEN for the first time"],
     ["bastion", bronze, "▣", "鉄壁の崩壊", "The Iron Wall Falls", "BASTIONを撃破する", "Defeat BASTION"],
     ["phantom", bronze, "◇", "幻影を見破る者", "Through the Illusion", "PHANTOMを撃破する", "Defeat PHANTOM"],
     ["overseer", bronze, "✾", "支配の終焉", "End of Dominion", "OVERSEERを撃破する", "Defeat OVERSEER"],
@@ -231,7 +231,9 @@ const achievements = (() => {
     if (game.mode !== "expedition") return;
     const id = enemy.bossId;
     const shared = game.expedition;
-    if (Object.hasOwn(regions, id)) {
+    if (id === "tutorial" && !shared.rematch && !shared.bosses.includes(id)) {
+      unlock("tutorial");
+    } else if (Object.hasOwn(regions, id)) {
       unlock(regions[id]);
       if (encounter?.enemy === enemy && !encounter.damaged) unlock("flawless-region");
     } else if (id === "north") {
@@ -240,7 +242,7 @@ const achievements = (() => {
   }
 
   function parry(projectile) {
-    if (!eligible() || game.expedition?.drill || projectile?.training) return;
+    if (!eligible() || projectile?.training) return;
     if (projectile) {
       if (reflectedShots.has(projectile)) return;
       reflectedShots.add(projectile);
@@ -288,7 +290,7 @@ const achievements = (() => {
 
   function inspectSave(shared, players) {
     if (EXP_DEV || shared.story.achievementIneligible) return;
-    if (shared.story.tutorialDone && (!shared.story.legacy || shared.bosses.includes("tutorial"))) unlock("tutorial");
+    if (shared.bosses.includes("tutorial")) unlock("tutorial");
     for (const [route, id] of Object.entries(regions)) {
       if (shared.bosses.includes(route)) unlock(id);
     }

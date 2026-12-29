@@ -91,15 +91,9 @@ function drawExpeditionEchoes() {
     for (const echo of echoes) {
       ctx.save();
       ctx.translate(echo.x, echo.y);
-      ctx.globalAlpha = .65;
-      ctx.lineWidth = 2;
-      ctx.fillStyle = "#171b42";
-      ctx.strokeStyle = player.id === 1 ? "#dac2ff" : "#94b4ff";
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.arc(0, 0, player.radius + 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(0, -7); ctx.lineTo(6, 0); ctx.lineTo(0, 7);
-      ctx.closePath(); ctx.stroke();
+      ctx.rotate(echo.facing);
+      ctx.globalAlpha *= .65;
+      drawPilot(ctx, expPilotColor(player), player.radius, player.id, true);
       ctx.restore();
     }
   }
@@ -241,14 +235,52 @@ function expPilotColor(p) {
   return p.expeditionProgress?.color || (p.id===1?"#72e6d0":"#6eafff");
 }
 
-function drawPilot(c,color,radius) {
-  c.fillStyle="#08111b";
-  c.beginPath(); c.arc(0,2,radius+3,0,Math.PI*2); c.fill();
-  c.fillStyle=color;
-  c.beginPath(); c.moveTo(19,0); c.lineTo(-11,-12); c.lineTo(-7,0); c.lineTo(-11,12);
-  c.closePath(); c.fill();
-  c.fillStyle="#f5fbff";
-  c.beginPath(); c.arc(2,0,4,0,Math.PI*2); c.fill();
+// +X is forward, matching the held weapon. Paths are cached in 15-unit pilot space.
+const pilotArmor = [
+  ["M-13 -8L-8 -11H7L16 -7L18 -4V4L16 7L7 11H-8L-13 8L-11 0Z", "#243649"],
+  ["M-10 -8L-13 -10L-11 -15L-6 -17H5L10 -13L7 -9Z", "#3e566b"],
+  ["M-10 8L-13 10L-11 15L-6 17H5L10 13L7 9Z", "#2e455b"]
+].map(([path, fill]) => [new Path2D(path), fill]);
+const pilotFacets = [
+  ["M-11 -14L-6 -16H4L8 -13H-5L-8 -11Z", "#7b95a8"],
+  ["M-10 10H7L9 13L4 15H-6Z", "#587387"],
+  ["M-11 -7L-6 -9H7L12 -6L7 -3L-6 -4Z", "#547086"],
+  ["M-9 5L6 4L12 6L7 9H-7Z", "#172635"],
+  ["M7 -4L13 -7L16 -5V5L13 7L7 4Z", "#0b1b29"],
+  ["M-8 -5L-4 -7H3L8 -3V3L3 7H-4L-8 5Z", "#091723"],
+  ["M-6 -3L-3 -5H2L5 -2V2L2 5H-3L-6 3Z", null],
+  ["M13 -5L15 -4V4L13 5Z M-9 -13H-4L-2 -11H-9Z M-9 11H-2L-4 13H-9Z", null],
+  ["M-3 -2H2V2H-3Z", "#effbff"]
+].map(([path, fill]) => [new Path2D(path), fill]);
+
+function drawPilot(c, color, radius, id, echo = false) {
+  c.save();
+  c.scale(radius / 15, radius / 15);
+  c.lineJoin = "round";
+  c.lineWidth = 2;
+  c.strokeStyle = "#08111b";
+  for (const [path, fill] of pilotArmor) {
+    c.stroke(path);
+    c.fillStyle = fill;
+    c.fill(path);
+  }
+  for (const [path, fill] of pilotFacets) {
+    c.fillStyle = fill ?? color;
+    c.fill(path);
+  }
+  // Rear marks distinguish partners even when they choose the same mirror color.
+  c.fillStyle = "#a0b5c5";
+  if (id === 2) {
+    c.fillRect(-10, -4.5, 2, 3);
+    c.fillRect(-10, 1.5, 2, 3);
+  } else c.fillRect(-10, -1.5, 2, 3);
+  if (echo) {
+    c.lineWidth = 1.5;
+    c.strokeStyle = id === 1 ? "#dac2ff" : "#94b4ff";
+    c.setLineDash([4, 3]);
+    for (const [path] of pilotArmor) c.stroke(path);
+  }
+  c.restore();
 }
 function drawCollapse(s){
   const {actor:b,color,id,parts,total}=s.outro;
@@ -560,7 +592,7 @@ function drawExpSites() {
   ctx.font = "bold 16px Segoe UI, sans-serif";
   const sites=expeditionRoom().sites||[],arena=rematchSite();
   for (const site of arena?[...sites,arena]:sites) {
-    if (!site.position || expTaken(site)) continue;
+    if (!site.position || expTaken(site) || (site.kind === "training" && game.expedition.race)) continue;
     const [x,y] = site.position;
     const active = site.kind === "warp" || site.kind==="rematch";
     const color = active ? "#79D6EC"
@@ -574,7 +606,14 @@ function drawExpSites() {
     ctx.arc(0,0,29,0,Math.PI*2);
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = color;
-    if(site.kind==="rematch"){
+    if (site.kind === "training") {
+      ctx.strokeRect(-14,-16,28,25);
+      ctx.fillRect(-9,-10,18,3); ctx.fillRect(-9,-3,10,3);
+      ctx.fillRect(-11,15,22,3);
+    } else if (site.id === "return-home") {
+      ctx.fillRect(-11,-17,3,34); ctx.fillRect(8,-17,3,34);
+      for (let y=-13; y<=13; y+=8) ctx.fillRect(-9,y,18,3);
+    } else if(site.kind==="rematch"){
       ctx.beginPath();ctx.arc(0,0,15,-1.4,3.6);ctx.stroke();
       ctx.beginPath();ctx.moveTo(-21,-3);ctx.lineTo(-11,-14);ctx.lineTo(-6,1);ctx.fill();
       ctx.beginPath();ctx.arc(0,0,35,performance.now()/600,performance.now()/600+4.3);ctx.stroke();
@@ -1046,13 +1085,6 @@ function drawSettlement(room) {
       glow(x,y-52,68,"#ffce79");
     }
     for(const [dir,g] of Object.entries(TOWN_GUIDES)) citizen(dir,g);
-    if (showExpCardShopMarker(game.expedition)) {
-      const shop = TOWN_BUILDINGS.find(building => building.id === "residence");
-      const x = shop.x, y = shop.y - shop.h - 26 + Math.sin(game.expedition.seconds * 5) * 5;
-      disk(x, y - 8, 26, "#102333");
-      box(x - 5, y - 23, 10, 20, "#a2f4ff", 2);
-      poly("#a2f4ff", x - 16, y - 8, x + 16, y - 8, x, y + 10);
-    }
     drawExpeditionDoors();
   } else {
     box(0,0,1600,1000,"#080f18");
@@ -1098,21 +1130,23 @@ function drawSettlement(room) {
         text(expSiteLabel(site),x,y+28,"#b1f1ee",16);
         continue;
       }
-      box(x-68,ty-21,136,29,"#11202bed",5);text(expSiteLabel(site),x,ty,"#b1f1ee",17);
+      const label=expSiteLabel(site);
+      ctx.font="bold 17px Segoe UI,sans-serif";
+      const width=Math.max(136,ctx.measureText(label).width+20);
+      box(x-width/2,ty-21,width,29,"#11202bed",5);text(label,x,ty,"#b1f1ee",17);
     }
   }
-  if (game.state==="playing") {
-    // Show the binding at the source as well as in the HUD for local co-op.
+  if (game.state==="playing" && !game.expedition.combatLocked && !game.expedition.victory) {
     for (const site of room.sites) {
-      const near=game.players.filter(p=>!p.dead && nearExpSite(p)===site);
+      const near=game.players.filter(p=>!p.dead && !expAlly(p) && nearExpSite(p)===site);
       if (!near.length) continue;
-      const label=near.map(p=>"P"+p.id+"  "+trainingKey(p,"interact")).join("   ·   ");
+      const labels=near.map(p=>(game.players.length>1?"P"+p.id+" · ":"")+expInteractPrompt(p,site));
       const [x,y]=site.position;
       const ty=y-(site.kind==="npc"?88:site.id==="stairs"?38:site.id==="exit"?96:54);
       ctx.font="bold 17px Segoe UI,sans-serif";
-      const width=ctx.measureText(label).width+28;
-      box(x-width/2,ty-19,width,28,"#90e9f6",6);
-      text(label,x,ty+1,"#0b2132",17);
+      const width=Math.max(...labels.map(label=>ctx.measureText(label).width))+28;
+      box(x-width/2,ty-19,width,8+20*labels.length,"#90e9f6",6);
+      labels.forEach((label,index)=>text(label,x,ty+1+20*index,"#0b2132",17));
     }
   }
   ctx.restore();
@@ -1350,25 +1384,57 @@ function drawMap() {
   ctx.restore();
 }
 
-function drawTrainingGuide() {
-  const s=game.expedition;
-  if (!expeditionRoom()?.walls || (s.story.tutorialDone && s.currentRoomId!=="ladder")) return;
-  const frozen=s.drill?.parry && !s.drill.success && s.drill.shot.y>=566;
-  const touch=mobileTouchInputActive();
-  const w=touch ? viewWidth*.5-8 : Math.min(500,viewWidth*.88);
-  ctx.save();
-  ctx.translate(touch ? viewWidth*.5+2 : (viewWidth-w)/2,touch ? 32-game.players.length*12 : 70);
-  ctx.fillStyle="#070d13ec"; ctx.fillRect(0,0,w,game.players.length*24+6);
-  ctx.fillStyle=frozen?"#ffe585":"#79d6ec";ctx.fillRect(0,0,3,game.players.length*24+6);
-  ctx.font="bold 14px Segoe UI,sans-serif";ctx.textAlign="center";
-  for (const p of game.players) {
-    ctx.fillStyle=practicingHeal(p) ? "#91efba" : frozen ? "#ffe585" : "#79d6ec";
-    ctx.fillText("P"+p.id+"   /   "+lessonHint(p),w/2,21+(p.id-1)*24,w-14);
-    if (s.currentRoomId==="start" && trainingStep(p)===1 && s.story.orientation[p.id-1]==="assist") {
-      ctx.fillStyle="#405365";ctx.fillRect(8,p.id*24,w-16,2);
-      ctx.fillStyle="#ffe585";ctx.fillRect(8,p.id*24,(w-16)*p.assistTime/ASSIST_HOLD_SECONDS,2);
-    }
+let expTouchGuidePlacement = {};
+
+function expeditionGuidePlacement(width, height, top) {
+  if (!mobileTouchInputActive()) return {x:(viewWidth-width)/2, y:top, width};
+  const controls = touchLayoutElements.filter(el => !el.hidden && el.style.width);
+  const bounds = controls.map(({style}) => ({
+    x:parseFloat(style.left), y:parseFloat(style.top), width:parseFloat(style.width), height:parseFloat(style.height)
+  }));
+  const key = JSON.stringify([viewWidth,viewHeight,width,height,top,bounds]);
+  if (expTouchGuidePlacement.key === key) return expTouchGuidePlacement.rect;
+  // Reserve the progress HUD and the strip used for weapon status.
+  const reserved = [...bounds,{x:0,y:0,width:viewWidth,height:top-4},
+    {x:0,y:viewHeight-62,width:viewWidth,height:62}];
+  let rect;
+  for (const factor of [1,.85,.7,.55]) {
+    const span = Math.round(width*factor);
+    rect = nearestTouchPosition((viewWidth-span)/2,top,span,height,reserved,viewWidth,viewHeight);
+    if (rect) break;
   }
+  rect ??= {x:(viewWidth-width)/2,y:top,width};
+  expTouchGuidePlacement = {key,rect};
+  return rect;
+}
+
+function drawTrainingGuide() {
+  const room = expeditionRoom();
+  if (!room?.walls || (game.expedition.race && room.training)) return;
+  const rows = game.players.flatMap(p => {
+    const hint = lessonHint(p);
+    if (!hint || p.dead) return [];
+    const label = game.players.length > 1 ? "P" + p.id + " · " : "";
+    const status = p.expTraining && (p.expTraining.complete ? expText("成功・繰り返し可", "Success · Repeat anytime")
+      : expText("練習中", "In practice"));
+    const touch = p.controlType === "touch" || (p === touchPlayer() && mobileTouchInputActive());
+    const end = touch ? expText("終了","End") : trainingKey(p,"interact");
+    const aim = p.expTraining?.kind === "shooting" ? [shootingAutoAimHint(p)] : [];
+    return [label + hint, ...aim, ...(status ? [status + " · " + end + expText(" で中断", " to stop")] : [])];
+  });
+  if (!rows.length) return;
+  const touch = mobileTouchInputActive();
+  const height = 16*rows.length+10;
+  const {x,y,width} = expeditionGuidePlacement(Math.min(viewWidth-16,touch ? viewWidth*.72 : 640), height, touch ? 90 : 70);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.fillStyle="#070d13ec";
+  ctx.fillRect(0,0,width,height);
+  ctx.fillStyle="#79d6ec";
+  ctx.fillRect(0,0,3,height);
+  ctx.font="bold 13px Segoe UI,sans-serif";
+  ctx.textAlign="center";
+  rows.forEach((text,i) => ctx.fillText(text,width/2,16+i*16,width-14));
   ctx.restore();
 }
 
@@ -1415,7 +1481,7 @@ function drawDodgeTutorial() {
 }
 
 function drawTrainingFloor() {
-  const s=game.expedition,item=trainingItem(),room=expeditionRoom(),d=s.drill;
+  const item=trainingItem(),room=expeditionRoom();
   if (!room.walls && !item) return;
   ctx.save();
   const ring=(x,y,r,color)=>{
@@ -1442,25 +1508,16 @@ function drawTrainingFloor() {
   if (item) {
     const {x,y,kind}=item;
     ring(x,y,46,"#fdd47d");
-    if (kind==="up") {
-      ctx.fillStyle="#090c10";ctx.fillRect(x-26,y-37,52,74);
-      ctx.fillStyle="#ffcb72";
-      for (const dx of [-22,17]) ctx.fillRect(x+dx,y-39,5,78);
-      for (let dy=-30;dy<=30;dy+=12) ctx.fillRect(x-20,y+dy,40,4);
-    } else drawExpeditionWeaponIcon(ctx,kind,x,y,81);
+    drawExpeditionWeaponIcon(ctx,kind,x,y,81);
     ctx.textAlign="center";ctx.font="bold 23px Segoe UI,sans-serif";ctx.fillStyle="#ffe5a7";
-    ctx.fillText(kind==="up"?expText("自宅へ","Home"):t(EXPEDITION_WEAPONS[kind].nameKey),x,y+68);
+    ctx.fillText(t(EXPEDITION_WEAPONS[kind].nameKey),x,y+68);
   }
-  if (drillCandidate() || d) {
-    ring(800,600,58,"#79d6ec");
-    ctx.fillStyle="#502731";ctx.fillRect(773,239,54,55);
-    ring(800,266,23,"#ff8177");ctx.fillStyle="#ff887a";ctx.fillRect(794,270,12,27);
-    ctx.fillStyle="#ff81774a";ctx.fillRect(798,298,4,304);
-    if (d && d.delay<=0) {
-      const b=d.shot;
-      ctx.beginPath();ctx.arc(b.x,b.y,9,0,Math.PI*2);ctx.fillStyle=b.color;ctx.fill();
-      if (d.parry && b.y>=566 && !d.success) ring(b.x,b.y,17,"#ffe480");
-    }
+  for (const player of game.players) {
+    const shot = player.expTraining?.shot;
+    if (!shot) continue;
+    ctx.beginPath(); ctx.arc(shot.x,shot.y,shot.radius,0,Math.PI*2);
+    ctx.fillStyle=shot.color; ctx.fill();
+    if (shot.owner==="enemy" && expParryCue(player)) ring(shot.x,shot.y,17,"#ffe480");
   }
   const boss=game.enemies.find(e=>e.bossId==="tutorial");
   if (boss && boss.fireCooldown<=.85) {
@@ -1498,7 +1555,11 @@ function drawExpeditionDoors() {
     ctx.beginPath(); ctx.moveTo(door.x1, door.y1); ctx.lineTo(door.x2, door.y2); ctx.stroke();
     ctx.fillStyle = open ? "#b9fff1" : "#ffd1d8";
     if (room.walls || room.solids || room.terrain) ctx.font="bold 19px Segoe UI,sans-serif";
-    const guidance = expeditionDoorGuide(game.expedition,room,direction);
+    const target = room.exits[direction].roomId;
+    const locked = !expeditionTrainingAvailable(target);
+    const nearby = locked && game.players.some(p => !p.dead && Math.hypot(p.x-door.tx,p.y-door.ty)<180);
+    const guidance = locked ? nearby ? expeditionTrainingRequirement(target) : expText("未解放","LOCKED")
+      : expeditionDoorGuide(game.expedition,room,direction);
     if (guidance) {
       const labelWidth = ctx.measureText(guidance).width + 14;
       ctx.fillStyle = "#101923f2";
@@ -1598,7 +1659,7 @@ function drawPlayers() {
       ctx.fill();
       ctx.stroke();
     }
-    drawPilot(ctx,color,player.radius);
+    drawPilot(ctx,color,player.radius,player.id);
     if (game.mode === "expedition" && player.expeditionLoadout) {
       const weaponId = expeditionWeaponId(player);
       if (weaponId !== "sword" || !game.expedition?.meleeEffects.some(fx => fx.owner === player.id))
@@ -1611,6 +1672,26 @@ function drawPlayers() {
 function drawEnemies() {
   for (const enemy of game.enemies) {
     if(enemy.regional||enemy.leader){if(enemy.hp>0)drawRegional(enemy);continue}
+    if (enemy.trainingShooter) {
+      ctx.save();
+      ctx.translate(enemy.x,enemy.y);
+      ctx.fillStyle="#282630";
+      ctx.strokeStyle="#ff8c7b";
+      ctx.lineWidth=3;
+      ctx.beginPath();
+      ctx.roundRect(-23,-22,46,44,6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle="#ff8c7b";
+      ctx.fillRect(-12,-4,24,8);
+      ctx.fillStyle="#fff1df";
+      ctx.fillRect(-4,-3,8,6);
+      ctx.font="bold 17px Segoe UI,sans-serif";
+      ctx.textAlign="center";
+      ctx.fillText(expText("練習用の敵","PARRY TARGET"),0,-36);
+      ctx.restore();
+      continue;
+    }
     if (enemy.type === "target") {
       ctx.save();
       if (enemy.hp <= 0) ctx.globalAlpha = 0.4;
@@ -1630,7 +1711,7 @@ function drawEnemies() {
       ctx.font = "700 11px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       if (enemy.training) ctx.font="bold 20px Segoe UI,sans-serif";
-      ctx.fillText(enemy.targetName, enemy.x, enemy.y - enemy.radius - 25);
+      ctx.fillText(enemy.training ? expText("練習標的","TRAINING") : enemy.targetName, enemy.x, enemy.y - enemy.radius - 25);
       if (!enemy.training) ctx.fillText(Number.isFinite(enemy.hp) ? `${enemy.hp}/${enemy.maxHp} HP` : "∞ HP", enemy.x, enemy.y - enemy.radius - 11);
       if (Number.isFinite(enemy.maxHp)) {
         const barWidth = 48;
@@ -2035,7 +2116,7 @@ function drawDamageNumbers() {
   ctx.restore();
 }
 
-function drawExpeditionWeaponHud(controlsHeight) {
+function drawExpeditionWeaponHud(controlsHeights) {
   const players = game.players.filter((player) => player.expeditionLoadout);
   if (!players.length) return;
   const underground=!!expeditionRoom()?.walls;
@@ -2043,13 +2124,13 @@ function drawExpeditionWeaponHud(controlsHeight) {
   const compact = !!expeditionRoom()?.solids || mobileTouch.classList.contains("is-active");
   const cardHeight = compact ? 50 : 78;
   players.forEach((player) => {
-    const loadout = player.expeditionLoadout;
+    const loadout = expeditionCombatLoadout(player);
     if (underground && !loadout.owned.length) return;
     const weaponId = expeditionWeaponId(player);
     const weapon = expeditionWeapon(player);
     const grenadeCapacity = expeditionCards.supplyCapacity(player, "grenade");
     const nextId = loadout.slots[(loadout.activeSlot + 1) % 2];
-    const bottom = player.id === 2 || viewWidth < 520 ? controlsHeight : 0;
+    const bottom = controlsHeights[player.id - 1] ?? 0;
     const top = Math.max(70, viewHeight - cardHeight - Math.max(compact ? 5 : 44, bottom));
     const x = player.id === 1 ? 14 : Math.max(14, viewWidth - cardWidth - 14);
     ctx.fillStyle = "#07111ddd";
@@ -2109,17 +2190,16 @@ function drawExpeditionWeaponHud(controlsHeight) {
 }
 
 function drawExpeditionControls() {
-  if (game.state !== "playing" || game.expedition.victory) return 0;
+  const heights = [];
+  if (game.state !== "playing" || game.expedition.victory || showExpeditionStartGuide()) return heights;
   const touch = mobileTouchInputActive() ? touchPlayer() : null;
   const players = game.players.filter(p => p.controlType !== "touch" && p !== touch && !p.dead);
-  if (!players.length) return 0;
-  const sideBySide = players.length === 2 && viewWidth >= 560;
-  const width = Math.min(258,viewWidth-24);
+  if (!players.length) return heights;
+  const width = Math.min(258, players.length === 2 ? (viewWidth - 32) / 2 : viewWidth - 24);
   const column = (width-16)/2;
-  let bottom = viewHeight-10, up = bottom;
   ctx.save();
   ctx.textBaseline = "middle";
-  for (const [index,p] of players.entries()) {
+  for (const p of players) {
     const state = expActionState(p);
     const controls = [
       ["skill",expText("スキル","Skill"),"skill"],
@@ -2130,16 +2210,17 @@ function drawExpeditionControls() {
       ["autoAim",expText("自動照準","Auto aim"),"autoAim"],
       ["parry",expText("パリィ","Parry"),"parry"],
       ["map",expText("マップ","Map"),"map"],
-      ["weapon",expText("武器切替","Switch weapon"),p.expeditionLoadout.activeSlot ? "weaponPrev" : "weaponNext"],
-      ["interact",state.ally ? expText("蘇生","Revive") : state.site?.kind === "npc" ? expText("話す","Talk") : expText("使う","Use"),"interact"],
+      ["weapon",expText("武器切替","Switch weapon"),expeditionCombatLoadout(p).activeSlot ? "weaponPrev" : "weaponNext"],
+      ["interact",state.ally ? expText("蘇生","Revive") : state.site?.kind === "npc" ? expText("話す","Talk")
+        : state.site?.kind === "training" ? p.expTraining ? expText("訓練終了","End practice") : expText("訓練開始","Practice")
+        : expText("使う","Use"),"interact"],
       ["pause",expText("メニュー","Menu"),"pause"]
     ].filter(([action])=>state[action]);
     if (!controls.length) continue;
     const height = 24 + Math.ceil(controls.length/2)*20;
-    const x = viewWidth-12-width-(sideBySide ? (1-index)*(width+8) : 0);
-    const y = bottom-height;
-    up = Math.min(up,y);
-    if (!sideBySide) bottom = y-6;
+    const x = p.id === 1 ? 12 : viewWidth - 12 - width;
+    const y = viewHeight - 10 - height;
+    heights[p.id - 1] = height + 16;
     ctx.fillStyle = "#0b1723ee";
     ctx.fillRect(x,y,width,height);
     ctx.font = "bold 11px Segoe UI, sans-serif";
@@ -2167,26 +2248,70 @@ function drawExpeditionControls() {
     });
   }
   ctx.restore();
-  return up < viewHeight-10 ? viewHeight-up+6 : 0;
+  return heights;
+}
+
+function showExpeditionStartGuide() {
+  return game.state === "playing" && game.expedition.currentRoomId === "home"
+    && game.players.some(p => !p.dead && (p.expStartGuide?.move || p.expStartGuide?.fire));
+}
+
+function drawExpeditionTrainingNotice() {
+  const state = game.expedition;
+  if (!(state.trainingNotice?.until > state.seconds)) return;
+  const name = t(expeditionRoom(state.trainingNotice.id).nameKey);
+  const label = expText(name + "が利用可能になりました", name + " is now open");
+  const {x,y,width} = expeditionGuidePlacement(Math.min(viewWidth-16,400),30,76);
+  ctx.save();
+  ctx.fillStyle = "#101923ed";
+  ctx.fillRect(x,y,width,30);
+  ctx.textAlign = "center";
+  ctx.font = "bold 13px Segoe UI,sans-serif";
+  ctx.fillStyle = "#a4f7ec";
+  ctx.fillText(label,x+width/2,y+20,width-16);
+  ctx.restore();
+}
+
+function drawExpeditionStartGuide() {
+  if (!showExpeditionStartGuide()) return;
+  const pending = game.players.filter(p => !p.dead && (p.expStartGuide?.move || p.expStartGuide?.fire));
+  const height = pending.length * 23 + 8;
+  const {x,y,width} = expeditionGuidePlacement(Math.min(viewWidth - 16,480),height,Math.max(94,viewHeight*.24));
+  ctx.fillStyle = "#101923ed";
+  ctx.fillRect(x, y, width, height);
+  ctx.font = "bold 13px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  for (const [index, p] of pending.entries()) {
+    const touch = p.controlType === "touch" || (mobileTouchInputActive() && p === touchPlayer());
+    const move = !touch && p.controlType === "keyboard"
+      ? ["up","left","down","right"].map(action => expBindingLabel(expKeys(p.id)[action])).join(" / ")
+      : expText("左スティック", "Left stick");
+    const fire = touch ? expText("敵を狙うと自動射撃", "Aim at an enemy to auto-fire")
+      : expText("射撃 ", "Fire ") + trainingKey(p, "fire");
+    ctx.fillStyle = expPilotColor(p);
+    const hints = [];
+    if (p.expStartGuide.move) hints.push(expText("移動 ", "Move ") + move);
+    if (p.expStartGuide.fire) hints.push(fire);
+    ctx.fillText((game.players.length > 1 ? "P" + p.id + "  ·  " : "") + hints.join("     /     "),
+      x + width / 2, y + 20 + 23 * index, width - 18);
+  }
 }
 
 function drawExpProgressHud() {
   const state = game.expedition;
   const touch = mobileTouch.classList.contains("is-active");
   const room = expeditionRoom();
-  const guide = touch && room.walls && (!state.story.tutorialDone || room.id==="ladder");
+  const guide = touch && room.walls;
   const width = guide ? viewWidth*.5-8 : Math.min(820, viewWidth - (touch ? 12 : 136));
   const x = guide ? 6 : touch ? (viewWidth - width) / 2 : 10;
   const levelUp = game.players.filter(p => p.expLevelFlash > 0);
   let status = state.combatLocked ? t("exp.combat") : state.messageTimer > 0 ? t(state.message) : "";
-  if (!state.combatLocked && state.messageTimer <= 0) {
+  if (game.state === "playing" && !state.combatLocked && !state.victory) {
     for (const p of game.players) {
       const site = !p.dead && nearExpSite(p);
-      if (!site) continue;
-      const usesTouch = p.controlType === "touch" || (touch && p === touchPlayer());
-      const key = usesTouch ? (site.kind==="npc" ? expText("話す","Talk") : "USE")
-        : expBindingLabel(expBindings[p.controlType]["p" + p.id].interact);
-      status = (room.solids ? "P"+p.id+"  " : "") + key + " · " + expSiteLabel(site);
+      if (!site || expAlly(p)) continue;
+      const prompt = (game.players.length > 1 ? "P"+p.id+" · " : "") + expInteractPrompt(p,site);
+      status = width < 580 ? prompt : prompt + " · " + expSiteLabel(site);
       break;
     }
   }
@@ -2284,12 +2409,11 @@ function drawExpProgressHud() {
   if (game.state==="playing" && !state.combatLocked && !state.victory && !dodgeTutorialPlayers().length) {
     const advice = northRouteAdvice(state,room) || firstTripAdvice(state,room);
     if (advice) {
-      const visitShop = room.id === "hub" && expCardShopVisitRequired(state);
       ctx.fillStyle = "#101923ed";
-      ctx.fillRect(0,62+statusHeight,visitShop ? Math.min(width, ctx.measureText(advice).width + 24) : width,22);
-      ctx.textAlign = visitShop ? "left" : "center";
+      ctx.fillRect(0,62+statusHeight,width,22);
+      ctx.textAlign = "center";
       ctx.fillStyle = "#ffe0a0";
-      ctx.fillText(advice,visitShop ? 10 : width/2,77+statusHeight,width-16);
+      ctx.fillText(advice,width/2,77+statusHeight,width-16);
     }
   }
   ctx.restore();
@@ -2302,6 +2426,10 @@ function drawHud() {
     if (expMenu.town) { ctx.restore(); return; }
     drawExpProgressHud();
     drawExpeditionWeaponHud(drawExpeditionControls());
+    if (game.state === "playing") {
+      drawExpeditionStartGuide();
+      drawExpeditionTrainingNotice();
+    }
     if (game.state === "playing" && game.players.filter(p => p.controlType === "gamepad").length > getConnectedGamepads().length) {
       ctx.fillStyle = "#ffb36b";
       ctx.font = "12px Segoe UI, sans-serif";

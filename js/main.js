@@ -9,7 +9,6 @@ const touchLayoutElements = [...mobileTouch.querySelectorAll("[data-touch-layout
 const touchStick = document.querySelector("#touchStick");
 const touchStickKnob = document.querySelector("#touchStickKnob");
 const touchSkillButton = document.querySelector("#touchSkill");
-const touchHealCount = document.querySelector("#touchHealCount");
 const touchVaultButton = document.querySelector('[data-touch-action="vault"]');
 const touchHealButton = document.querySelector('[data-touch-action="heal"]');
 const touchFireButton = document.querySelector('[data-touch-action="fire"]');
@@ -204,12 +203,6 @@ mobileTouch.querySelectorAll("[data-touch-action]").forEach((button) => {
   let revivePress = false;
   button.addEventListener("pointerdown", (event) => {
     if (button.hidden || button.disabled || !mobileTouchInputActive() || mobileTouchState.buttonPointers.has(button)) return;
-    const drill=game.expedition?.drill;
-    if (drill) {
-      event.preventDefault();
-      if (action===drill.action && touchPlayer()===drill.p) drill.tap=true;
-      return;
-    }
     if (game.mode === "expedition" && action === "map") return;
     if (game.mode === "expedition" && action === "interact") {
       const p = touchPlayer();
@@ -575,7 +568,7 @@ window.addEventListener("keydown", event => {
     if (cmd && (!event.repeat || ["left","right","up","down"].includes(cmd))) expAtlas.command(cmd, true);
     return;
   }
-  const owners = expMenu.store === "cards" || expMenu.town === "cardGuide" ? [expMenu.keyboardOwner] :
+  const owners = expMenu.store === "cards" ? [expMenu.keyboardOwner] :
     (expMenu.store || expMenu.town) ? [game.players[expMenu.player].id] :
     [expMenu.keyboardOwner, ...game.players.filter(p => p.controlType === "keyboard").map(p => p.id)];
   const owner = owners.find(id => (expMenu.store && expKeys(id).interact === event.code)

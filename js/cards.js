@@ -735,7 +735,7 @@ const expeditionCards = (() => {
   }
 
   function parryModifiers(player) {
-    if (!game.expedition?.story.tutorialDone) return undefined;
+    if (!game.expedition || player.expTraining) return undefined;
     const slots = loadout(player);
     const id = slots?.find(id => byId.get(id)?.familyId === "shockwave");
     return equippedCardDefinition(player, id)?.parry ?? undefined;
@@ -1057,7 +1057,7 @@ const expeditionCards = (() => {
       const spec = equippedCardDefinition(player, "echo").skill;
       const damage = attackDamage(player, spec.damage);
       const positions = spec.count === 1 ? [{ x, y }] : echoPairPositions(player, x, y, spec.radius);
-      state.echoes = positions.map(position => ({ ...position, endsAt: now + spec.duration,
+      state.echoes = positions.map(position => ({ ...position, facing: player.facing, endsAt: now + spec.duration,
         nextShotAt: now + spec.firstShot, damage, echoOwner: player, radius: spec.radius, lureRange: spec.lureRange }));
     }
     return dual;
@@ -1084,7 +1084,7 @@ const expeditionCards = (() => {
   }
 
   function killOwner(enemy, source, ownerId) {
-    if (enemy.training || game.expedition?.race || game.expedition?.drill) return;
+    if (enemy.training || game.expedition?.race) return;
     return game.players.find(p => p.id === (ownerId ?? source?.ownerPlayerId) || p === source);
   }
 
@@ -1106,7 +1106,7 @@ const expeditionCards = (() => {
     if (Math.random() >= effect.probability) return;
     player.expeditionLoadout.grenades++;
     if (game.expedition.lab) expTestLab.activate(player, "grenade-supply");
-    game.expedition.grenadesUnlocked = true;
+    unlockExpeditionGrenades();
     supplyState(player).grenadeSupplyUntil = game.expedition.seconds + effect.noticeDuration;
   }
 
@@ -1182,7 +1182,7 @@ const expeditionCards = (() => {
 
   function activeEchoTarget(echo) {
     const s = game.expedition;
-    return s?.story.tutorialDone && !s.race && !s.victory && !echo.echoOwner.dead
+    return s && !s.race && !s.victory && !echo.echoOwner.dead
       && echo.endsAt > s.seconds + 1e-9 && echoActors(echo.echoOwner)?.includes(echo);
   }
 
@@ -1244,7 +1244,7 @@ const expeditionCards = (() => {
 
   function updateShieldCharge(dt) {
     const s = game.expedition;
-    if (!s.combatLocked || s.drill || s.victory || game.state !== "playing") return;
+    if (!s.combatLocked || s.victory || game.state !== "playing") return;
     let hasEnemy;
     for (const player of game.players) {
       if (player.dead || !loadout(player)?.includes("shield-generator")) continue;
@@ -1346,7 +1346,7 @@ const expeditionCards = (() => {
 
   function updatePassiveAttacks(dt) {
     const s = game.expedition;
-    if (dt <= 0 || s.drill || s.victory || game.state !== "playing") return;
+    if (dt <= 0 || s.victory || game.state !== "playing") return;
     for (const player of game.players) {
       if (s.victory) break;
       const slots = loadout(player);
@@ -1389,7 +1389,7 @@ const expeditionCards = (() => {
     const s = game.expedition;
     const { player } = attack;
     const state = passiveRuntime.get(player);
-    if (!s || s.victory || s.drill || game.state !== "playing" || player.dead || state?.chainToken !== attack.token
+    if (!s || s.victory || game.state !== "playing" || player.dead || state?.chainToken !== attack.token
       || s.seconds + 1e-9 < (state.chainReady ?? 0)) return;
     const spec = equippedCardDefinition(player, "chain-lightning").passive;
     const visited = new Set([enemy]);
@@ -1494,7 +1494,7 @@ const expeditionCards = (() => {
   function parrySucceeded(player, swing) {
     const slots = loadout(player);
     const s = game.expedition;
-    if (!slots?.some(id => equippedCardDefinition(player, id)?.parry) || !s.story.tutorialDone || s.drill || s.victory
+    if (!slots?.some(id => equippedCardDefinition(player, id)?.parry) || player.expTraining || s.victory
       || player.dead || game.state !== "playing") return;
     let state = parryRuntime.get(player);
     if (!state) parryRuntime.set(player, state = {});

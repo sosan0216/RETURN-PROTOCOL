@@ -268,17 +268,14 @@ function createPlayer(id, x, y, controlType, gamepadSlot) {
 }
 
 function useHealing(player) {
-  const practice = practicingHeal(player);
+  if (player.expTraining) return false;
   const unlimited = game.expedition?.lab && expTestLab.assist("healing");
-  if (player.dead || (!practice && !unlimited && player.healCharges <= 0) || player.hp >= player.maxHp) return false;
+  if (player.dead || (!unlimited && player.healCharges <= 0) || player.hp >= player.maxHp) return false;
   playSfx("heal", player.id);
   if (game.mode === "expedition") {
-    healExpPlayer(player, 3, !practice);
-    if (practice) advanceLesson(player,1);
-    else {
-      if (!expeditionCards.medkitUsed(player) && !unlimited) player.healCharges--;
-      saveExpRun();
-    }
+    healExpPlayer(player, 3, true);
+    if (!expeditionCards.medkitUsed(player) && !unlimited) player.healCharges--;
+    saveExpRun();
   } else {
     player.healCharges--;
     player.hp = player.maxHp;
@@ -393,8 +390,14 @@ function triggerParry(player) {
 
 function expParryCue(player) {
   if (player.parryLock > 0) return false;
-  const drill = game.expedition.drill;
-  if (drill) return drill.p === player && !drill.success && drill.delay <= 0 && drill.shot.y >= 566;
+  const practice = player.expTraining, practiceShot = practice?.shot;
+  if (practiceShot?.owner === "enemy") {
+    const speed = Math.hypot(practiceShot.vx,practiceShot.vy);
+    if (practice.kind !== "parry") return Math.hypot(practiceShot.x-player.x, practiceShot.y-player.y)
+      <= player.radius + 17 + speed*PARRY_WINDOW;
+    return rayCircleDistance(practiceShot.x,practiceShot.y,practiceShot.vx/speed,practiceShot.vy/speed,
+      player.x,player.y,player.radius+17) <= Math.min(PARRY_WINDOW,practiceShot.life)*speed;
+  }
   const incoming = game.bullets.some(b => {
     if (b.owner !== "enemy" || b.life <= 0 || b.hitPlayers?.has(player.id)) return false;
     const speed = Math.hypot(b.vx,b.vy);
@@ -432,18 +435,26 @@ function expParryCue(player) {
 }
 
 function activateSkill(player, movement) {
-  if (!player || player.dead || game.state !== "playing" || !player.activeSkill || !expeditionCards.skillReady(player)) return;
-  if (game.mode === "shield" && player.activeSkill === "armor") return;
-  if (game.expedition && !game.expedition.story.tutorialDone && !game.expedition.drill && trainingStep(player)<13) return;
+  if (!player || player.dead || game.state !== "playing") return;
+  const practice = player.expTraining;
+  const skill = player.activeSkill || (practice?.kind === "skill" ? "dodge" : null);
+  if (!skill || (game.mode === "shield" && skill === "armor")) return;
+  if (practice) {
+    if (practice.kind !== "skill" || practice.readyAt > game.expedition.seconds) return;
+    practice.skillEffects ??= {start:game.expedition.seconds, activeParryTimer:player.activeParryTimer,
+      armorPulse:player.armorPulse, invulnerable:player.invulnerable};
+    practice.readyAt = game.expedition.seconds + 3;
+    practice.complete = true;
+  } else if (!expeditionCards.skillReady(player)) return;
   playSfx("skill", player.id);
-  const duration = game.mode === "expedition" ? expSkillDuration(player) : 0;
-  const dual = game.mode === "expedition" && expeditionCards.skillStarted(player, player.x, player.y, duration);
-  if (!dual) player.activeCooldown = game.mode === "expedition"
+  const duration = game.mode === "expedition" ? expSkillDuration(player, skill) : 0;
+  const dual = !practice && game.mode === "expedition" && expeditionCards.skillStarted(player, player.x, player.y, duration);
+  if (!practice && !dual) player.activeCooldown = game.mode === "expedition"
     ? (game.expedition.lab && expTestLab.assist("cooldown") ? 0 : expSkillCooldown(player)) : 10;
-  if (player.activeSkill === "autoParry") {
+  if (skill === "autoParry") {
     player.activeParryTimer = duration || expAutoParryDuration(player);
     burst(player.x, player.y, "#fff08a", 14);
-  } else if (player.activeSkill === "dodge") {
+  } else if (skill === "dodge") {
     const direction = Math.hypot(movement.x, movement.y) > 0.1
       ? normalize(movement.x, movement.y)
       : { x: Math.cos(player.aimAngle), y: Math.sin(player.aimAngle) };
@@ -461,7 +472,7 @@ function activateSkill(player, movement) {
     player.y = y;
     player.invulnerable = Math.max(player.invulnerable, duration || .25 * expFactor(player, "duration"));
     burst(x, y, "#8fe9ff", 12);
-  } else if (player.activeSkill === "armor") {
+  } else if (skill === "armor") {
     const shieldRadius = armorRadius(player);
     for (const bullet of game.bullets) {
       if (bullet.owner === "enemy" && Math.hypot(bullet.x - player.x, bullet.y - player.y) <= shieldRadius) {
@@ -474,6 +485,7 @@ function activateSkill(player, movement) {
       const angle = i / pelletCount * Math.PI * 2;
       const speed = 390;
       game.bullets.push({
+        practiceOwner: practice ? player.id : undefined,
         x: player.x + Math.cos(angle) * 20,
         y: player.y + Math.sin(angle) * 20,
         vx: Math.cos(angle) * speed,
@@ -1767,6 +1779,10 @@ function damageEnemy(enemy, damage, shotId = null, source = null, ownerId = null
   }
   if (enemy.hp <= 0) return 0;
   if (enemy.type === "target") {
+    if (enemy.training) {
+      const player = game.players.find(p => p.id === (source?.ownerPlayerId ?? source?.id ?? ownerId));
+      if (player?.expTraining?.kind === "shooting") player.expTraining.complete = true;
+    }
     playSfx(enemy.hp <= damage ? "kill" : "hit");
     const dealt = Number.isFinite(enemy.hp) ? Math.min(damage, enemy.hp) : damage;
     enemy.hp = Number.isFinite(enemy.hp) ? Math.max(0, enemy.hp - damage) : enemy.hp;
@@ -2085,7 +2101,7 @@ function reflectMirrorBullet(bullet, boss) {
 
 function reflectBullet(bullet, player, fromBlade = false) {
   achievements.parry(bullet);
-  if (bullet.owner === "enemy") {
+  if (bullet.owner === "enemy" && !bullet.training) {
     if (game.expedition?.lab) {
       expTestLab.parry(player, bullet);
       bullet.labDamage = "parryDamage";
@@ -2549,6 +2565,7 @@ function hurtPlayer(player, damage = 1) {
     player.autoAimLatched = false;
     player.autoAimSelection = null;
     if (game.mode === "expedition") {
+      stopExpeditionTraining(player);
       expeditionCards.resetMotion(player);
       expeditionCards.resetParryEffects(player);
       expeditionCards.resetWeaponEffects(player);
@@ -2671,10 +2688,6 @@ function hitEnemyWithPlayerBullet(bullet, enemy, hitAt) {
     } else burst(bullet.x, bullet.y, "#61d9ff", 3);
     bullet.life = 0;
     return false;
-  }
-  if (enemy.training && game.expedition?.currentRoomId === "arms") {
-    const shooter = game.players.find(p => p.id === bullet.ownerPlayerId);
-    if (shooter) advanceLesson(shooter, 7, 9);
   }
   let damage = playerShotDamage(bullet, enemy);
   const card = bullet.cardShot;
@@ -2946,11 +2959,6 @@ function update(dt) {
     }
   }
 
-  if (game.mode==="expedition" && game.expedition && updateTrainingDrill(dt)) {
-    const d=game.expedition.drill;
-    if (!d?.parry || d.success || d.shot.y<566) updateParticles(dt);
-    return;
-  }
   for (const player of game.players) {
     if (game.state !== "playing" || game.expedition?.victory>0) break;
     playerInput(player, dt);
@@ -2958,6 +2966,7 @@ function update(dt) {
   if (game.state !== "playing") return;
   if (game.mode === "expedition") {
     game.expedition.seconds += dt;
+    updateExpeditionTraining(dt);
     const roomId = game.expedition.currentRoomId;
     updateExpRevive(dt);
     if (updateExpeditionPickups()) return;

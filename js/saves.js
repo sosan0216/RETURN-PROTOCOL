@@ -101,6 +101,7 @@ function cleanPlayerPreset(value) {
     cleaned.touchLayout[key].size = touchSizePercent(Number.isFinite(position?.size) ? position : fallback);
   }
   cleaned.touchLayout.fire.showButton=value.touchLayout?.fire?.showButton===true;
+  cleaned.touchLayout.fire.standardFire=layoutUsesStandardFire(value.touchLayout?.fire);
   return cleaned;
 }
 
@@ -632,6 +633,8 @@ function validExpSave(data) {
     || ![s.fieldKeys,s.openLocks].every(list=>ids(list)&&list.every(k=>Object.hasOwn(FIELD_KEYS,k)))
     || !ids(s.confirmedBosses) || !s.confirmedBosses.every(k=>Object.hasOwn(TOWN_GUIDES,k))
     || ![s.chests,s.pickups,s.bosses].every(ids) || !n(s.story.tutorial) || !Array.isArray(s.story.lessons) || s.story.lessons.length !== 2
+    || (s.story.homeStart !== undefined && !flag(s.story.homeStart))
+    || (s.story.mapGuideSeen !== undefined && !flag(s.story.mapGuideSeen))
     || (s.story.spGuide !== undefined && !["pending","dodgePending","shown"].includes(s.story.spGuide))
     || (s.story.cardGuide !== undefined && (!obj(s.story.cardGuide)
       || !["pending","showing","done","off"].includes(s.story.cardGuide.town) || !flag(s.story.cardGuide.shopDone)))
@@ -684,6 +687,7 @@ function readExpRun(slot = 0) {
       if (data.version !== old + 1) throw Error();
     }
     if (data.version !== EXP_SAVE_VERSION) return { exists: true, error: expText("未対応のセーブ形式", "Unsupported save version") };
+    migrateExpUnderground(data.shared);
     const priorCards = data.shared.cards;
     if (priorCards !== undefined) {
       data.shared.cards = expeditionCards.restore(data.shared);
@@ -697,4 +701,32 @@ function readExpRun(slot = 0) {
     }
   } catch {}
   return { exists: true, error: expText("セーブデータが破損しています。", "Damaged save data.") };
+}
+
+function migrateExpUnderground(shared) {
+  const rooms = shared.roomStates;
+  const oldStart = rooms.start;
+  if (oldStart?.visited) {
+    rooms.ladder = {...rooms.ladder, visited:true, cleared:!!(rooms.ladder?.cleared || oldStart.cleared)};
+  }
+  delete rooms.start;
+  const undergroundEntry = (room, entry) => Object.hasOwn(room.entries, entry) ? entry
+    : room.id === "ladder" ? "surface" : Object.keys(room.entries)[0];
+  for (const room of UNDERGROUND) {
+    const state = rooms[room.id] ??= {visited:false, cleared:false};
+    if (state.entryId != null) state.entryId = undergroundEntry(room, state.entryId);
+  }
+  const movePoint = point => {
+    if (point.roomId === "start") {
+      point.roomId = "ladder";
+      point.entryId = "surface";
+    }
+    const room = expeditionRoom(point.roomId);
+    if (room?.walls) point.entryId = undergroundEntry(room, point.entryId);
+  };
+  const current = {roomId:shared.currentRoomId, entryId:shared.entryId};
+  movePoint(current);
+  shared.currentRoomId = current.roomId;
+  shared.entryId = current.entryId;
+  if (shared.retreat) movePoint(shared.retreat);
 }

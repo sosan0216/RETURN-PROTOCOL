@@ -178,58 +178,16 @@ const expCardShopLessons = [
 ];
 
 function initializeExpCardGuide(state, saved) {
-  const panel = expeditionLoadoutPanel;
-  if (expMenu.town === "cardGuide") {
-    expMenu.town = null;
-    panel.classList.remove("town-panel");
-    panel.removeAttribute("aria-label");
-    panel.setAttribute("aria-labelledby", "expeditionLoadoutTitle");
-  }
   if (state.race) return;
   if (state.run.loop > 0) state.story.cardGuide = { town: "off", shopDone: true };
   else state.story.cardGuide ??= {
-    town: saved ? "off" : "pending",
+    town: "off",
     shopDone: !!saved?.shared.cards?.loadouts?.some(slots => slots.some(Boolean))
   };
 }
 
-function showExpCardShopMarker(state) {
-  const guide = state.story.cardGuide;
-  return !state.race && !state.run.loop && guide?.town === "done" && !guide.shopDone;
-}
-
-function openExpCardTownGuide() {
-  openExpeditionLoadout(false, true);
-  if (game.state !== "expeditionLoadout") return;
-  expMenu.town = "cardGuide";
-  const root = expeditionLoadoutPlayers, panel = expeditionLoadoutPanel;
-  root.replaceChildren();
-  root.scrollTop = 0;
-  panel.classList.remove("hidden", "card-shop", "in-store");
-  panel.classList.add("town-panel");
-  const title = expText("街のカードショップ", "The town's Card Shop");
-  panel.removeAttribute("aria-labelledby");
-  panel.setAttribute("aria-label", title);
-  expElement(root, "div", "town-title exp-tutorial-copy", title);
-  expElement(root, "div", "town-copy exp-tutorial-copy", expText(
-    "街にはカードショップがあります。カードを装備することで、戦闘スタイルを大きく変えることができます。探索に出る前に立ち寄ってみましょう。",
-    "There's a Card Shop in town. Equipping cards can change how you fight. Stop by before heading out to explore."));
-  const row = expElement(root, "div", "exp-row");
-  const next = expButton(row, expText("街へ進む", "Continue"), closeExpeditionLoadout, "exp-action exp-accent exp-tutorial-glow");
-  next.dataset.expCardGuideAction = "";
-  focusExpButton(next, true);
-  pollExpMenuPads(true);
-}
-
-function finishExpCardTownGuide() {
-  game.expedition.story.cardGuide.town = "done";
-  saveExpRun();
-  suppressExpCardGuideAxes();
-}
-
 function expCardGuideIsOpen() {
-  return game.state === "expeditionLoadout" && (expMenu.town === "cardGuide"
-    || (expMenu.store === "cards" && expCardShop?.guidePage != null));
+  return game.state === "expeditionLoadout" && expMenu.store === "cards" && expCardShop?.guidePage != null;
 }
 
 function navigateExpCardGuide(command) {

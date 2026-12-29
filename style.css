@@ -814,6 +814,37 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
   font-size: .75em;
 }
 
+.touch-display-picker { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; }
+[data-touch-display] {
+  position:absolute;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:1px;
+  isolation:isolate;
+}
+.touch-button-icon { display:block; width:49%; max-height:49%; object-fit:contain; pointer-events:none; }
+.touch-button-label { max-width:100%; overflow:hidden; text-overflow:ellipsis; font-size:clamp(7px,.72em,12px); line-height:1; white-space:nowrap; pointer-events:none; }
+.touch-button-badge { font-size:clamp(8px,.75em,11px); line-height:1; color:#b8e6db; pointer-events:none; }
+.touch-button-badge:empty,
+[data-touch-display="icon"] .touch-button-label,
+[data-touch-display="text"] .touch-button-icon { display:none; }
+[data-touch-display="icon"] .touch-button-icon { width:59%; max-height:59%; }
+[data-touch-display="text"] .touch-button-label { font-size:clamp(8px,.86em,14px); }
+.touch-action[data-cooldown]:not([data-cooldown="0"])::before {
+  content:"";
+  position:absolute;
+  inset:1px;
+  border-radius:inherit;
+  background:conic-gradient(#89e1f3a0 var(--touch-cooldown),transparent 0);
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  pointer-events:none;
+}
+.touch-action:disabled { opacity:.62; }
+.touch-action[data-cooldown]:disabled:not([data-cooldown="0"]) { opacity:.82; }
+.touch-action[data-touch-action="interact"].is-cued { border:2px solid #ffe09a; box-shadow:0 0 12px #ffd38490; }
+
 .touch-action-vault { left: 0; top: 0; }
 .touch-action-heal { left: 0; top: 0; }
 .touch-action-parry { left: 0; top: 0; }
@@ -990,6 +1021,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
   display:block; touch-action:none; cursor:grab; border-radius:8px; background:#0c141e; }
 #expAtlas .atlas-key { font-weight:400; color:#aec3d4; text-align:center; line-height:1.5; }
 #expAtlas .atlas-choice { padding:6px; background:#192936; border-radius:8px; }
+#expAtlas .atlas-intro { padding: 5px 8px; background: #192936; border: 1px solid #405365; border-radius: 8px; }
+#expAtlas .atlas-intro span { flex: 1 1 200px; }
 #expAtlas .atlas-choice button:disabled { opacity:.55; }
 @media(max-height:450px){ #expAtlas { height:99dvh; } #expAtlas .atlas-choice { padding:2px } }
 #expLoadFiles { margin-bottom: 8px; }

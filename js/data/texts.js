@@ -236,8 +236,3 @@ const FIELD_KEYS = {
   works:["工場管理鍵","Works key"], polar:["研究棟カード","Lab card"],
   depot:["市営倉庫の鍵","Depot key"], transit:["認証チップ","Access chip"]
 };
-
-// PHASE 5.1. Durable lesson counters are separate from the current drill and its projectile.
-const TRAINING_STEPS = {
-  start:[0,2], arms:[2,9], throw:[9,11], guard:[11,12], evade:[12,13]
-};

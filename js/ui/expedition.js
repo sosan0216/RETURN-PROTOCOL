@@ -262,33 +262,32 @@ function setupExpTutorialSpotlight() {
   prompt.setAttribute("role", "status");
   let frame = null;
 
-  function showNextButton(root, atlas, roomMarker, regions) {
+  function showNextButton(root, regions) {
     const focused = document.activeElement;
     const buttons = [...root.querySelectorAll("button.exp-tutorial-glow:enabled")].filter(button =>
       !button.closest("[inert]") && button.getClientRects().length && getComputedStyle(button).visibility === "visible");
     const pageButton = buttons.find(button => button.matches(".exp-nav[data-step]"));
     const button = pageButton || (buttons.includes(focused) ? focused : buttons[0]);
-    if (!button && !roomMarker) return;
+    if (!button) return;
     const pad = expMenu.device === "gamepad";
-    const keys = pad ? expPad(atlas?.owner ?? expMenu.padOwner) : expKeys(atlas?.owner ?? expMenu.keyboardOwner);
-    const name = roomMarker ? t(expeditionRoom(atlas.guideTarget).nameKey) : button === expMenuClose
+    const keys = pad ? expPad(expMenu.padOwner) : expKeys(expMenu.keyboardOwner);
+    const name = button === expMenuClose
       ? expText("メニューを閉じる", "Close menu")
       : pageButton ? root.querySelector(".exp-dots .exp-tutorial-glow").getAttribute("aria-label")
       : (button.dataset.tutorialLabel || button.getAttribute("aria-label") || button.querySelector("strong")?.textContent || button.textContent).trim();
     let control = "";
     if (expMenu.device !== "touch") {
-      if (roomMarker && pad) control = expText("左スティックで選択 → ", "Select with left stick → ") + expBindingLabel(keys.confirm);
-      else if (pageButton) control = expBindingLabel(keys[pageButton.dataset.step === "1" ? "nextPage" : "prevPage"]);
+      if (pageButton) control = expBindingLabel(keys[pageButton.dataset.step === "1" ? "nextPage" : "prevPage"]);
       else if (button === expMenuClose) control = expBindingLabel(pad ? keys.cancel : keys.pause);
-      else if (!roomMarker && button === focused) control = expBindingLabel(keys.confirm);
-      else if (!roomMarker && pad) control = expText("方向入力で選択 → ", "Select with direction → ") + expBindingLabel(keys.confirm);
-      else if (!roomMarker) control = "Tab → " + expBindingLabel(keys.confirm);
+      else if (button === focused) control = expBindingLabel(keys.confirm);
+      else if (pad) control = expText("方向入力で選択 → ", "Select with direction → ") + expBindingLabel(keys.confirm);
+      else control = "Tab → " + expBindingLabel(keys.confirm);
     }
     const label = expText("次：", "Next: ") + name + (control ? "  [" + control + "]" : "");
     if (prompt.textContent !== label) prompt.textContent = label;
     prompt.hidden = false;
     const {width, height} = prompt.getBoundingClientRect();
-    const bounds = (button ?? atlas.canvas).getBoundingClientRect();
+    const bounds = button.getBoundingClientRect();
     const center = (bounds.left + bounds.right - width)/2;
     const candidates = [[center, bounds.top-height-9], [center, bounds.bottom+9],
       [8, 8], [svg.clientWidth-width-8, 8],
@@ -340,33 +339,21 @@ function setupExpTutorialSpotlight() {
 
   const update = () => {
     frame = null;
-    const atlas = expAtlas;
-    const root = atlas?.root ?? expeditionLoadoutPanel;
+    const root = expeditionLoadoutPanel;
     const elements = root.querySelectorAll(".exp-tutorial-glow, .exp-tutorial-copy");
-    const roomMarker = atlas && !atlas.target && atlas.rooms.get(atlas.guideTarget);
     prompt.hidden = true;
-    if (game.state !== "expeditionLoadout" || (!root.querySelector(".exp-tutorial-glow") && !roomMarker) || !root.getClientRects().length) {
+    if (game.state !== "expeditionLoadout" || expAtlas || !root.querySelector(".exp-tutorial-glow") || !root.getClientRects().length) {
       svg.style.display = "none";
       return;
     }
     svg.style.display = "";
     const targets = [];
     const copy = [];
-    const clip = (atlas?.root ?? expeditionLoadoutPlayers).getBoundingClientRect();
+    const clip = expeditionLoadoutPlayers.getBoundingClientRect();
     for (const element of elements) {
       if (!element.getClientRects().length || getComputedStyle(element).visibility !== "visible") continue;
       const regions = element.classList.contains("exp-tutorial-copy") ? copy : targets;
-      addTarget(regions, element.getBoundingClientRect(), atlas || expeditionLoadoutPlayers.contains(element) ? clip : null);
-    }
-    if (roomMarker) {
-      const canvas = atlas.canvas.getBoundingClientRect();
-      const x = canvas.left + canvas.width/2 + (roomMarker[0] - atlas.x)*atlas.zoom;
-      const y = canvas.top + canvas.height/2 + (roomMarker[1] - atlas.y)*atlas.zoom;
-      const rx = 75*atlas.zoom, ry = 39*atlas.zoom;
-      addTarget(targets, {left:x-rx, right:x+rx, top:y-ry, bottom:y+ry}, {
-        left: Math.max(canvas.left, clip.left), right: Math.min(canvas.right, clip.right),
-        top: Math.max(canvas.top, clip.top), bottom: Math.min(canvas.bottom, clip.bottom)
-      });
+      addTarget(regions, element.getBoundingClientRect(), expeditionLoadoutPlayers.contains(element) ? clip : null);
     }
     holes.replaceChildren();
     arrows.replaceChildren();
@@ -383,7 +370,7 @@ function setupExpTutorialSpotlight() {
     for (const target of targets) drawArrow(target, visibleRegions);
     if (targets.length) {
       const indicators = [...arrows.children].map(arrow => arrow.getBoundingClientRect());
-      showNextButton(root, atlas, roomMarker, [...visibleRegions, ...indicators]);
+      showNextButton(root, [...visibleRegions, ...indicators]);
     } else svg.style.display = "none";
   };
   const refresh = () => {
@@ -429,25 +416,17 @@ function renderExpWeaponStats(root, weapon) {
 
 function renderExpEquipment(root, player) {
   const data = player.expeditionLoadout;
-  const pistolLesson = !game.expedition.story.tutorialDone && game.expedition.currentRoomId === "arms" && trainingStep(player) === 4;
-  const needsTrainingSlot = expMenu.trainingSlotOwner !== player.id || expMenu.slot !== 0;
-  if (pistolLesson) expElement(root,"div","xp-heading exp-tutorial-copy",expText("WEAPON 01 を選択 → 下のピストルを装備","Select WEAPON 01 → Equip the pistol below"));
-  const locked = player.dead || game.expedition.combatLocked || trainingStep(player)<4 || (trainingStep(player)<9 && (game.expedition.currentRoomId!=="arms" || expMenu.slot!==0));
+  const locked = player.dead || game.expedition.combatLocked;
   const slots = expElement(root, "div", "exp-row");
   data.slots.forEach((id, i) => {
     const selected = i === expMenu.slot;
     const button = expButton(slots, "", () => {
       expMenu.slot = i;
-      if (pistolLesson && i === 0) expMenu.trainingSlotOwner = player.id;
       renderExpeditionLoadout();
       const first = root.querySelector(".exp-card[aria-disabled=false]");
       if (first) focusExpButton(first, true);
     }, "exp-slot");
     button.setAttribute("aria-pressed", selected);
-    if (pistolLesson && needsTrainingSlot && i === 0) {
-      button.classList.add("exp-tutorial-glow");
-      button.dataset.tutorialLabel = "WEAPON 01";
-    }
     const weapon = expeditionWeapon(player, id);
     const magazine = weapon?.magazine;
     const ammo = !id ? "" : magazine ? expeditionAmmo(player, id) + "/" + magazine : "∞";
@@ -479,13 +458,12 @@ function renderExpEquipment(root, player) {
     expWeaponImage(button, id);
     expElement(button, "small", "exp-line", expWeaponDamageText(expeditionWeapon(player, id)));
     button.setAttribute("aria-disabled", locked || slot !== -1);
-    if (pistolLesson && !needsTrainingSlot && id === "pistol" && !locked && slot === -1) button.classList.add("exp-tutorial-glow");
     if (slot !== -1) {
       button.classList.add("exp-equipped");
       expElement(button, "small", "", expText("装備中 ", "Equipped ") + (slot + 1));
     }
   });
-  if (locked || trainingStep(player)<9) return;
+  if (locked) return;
   const tools = expElement(root, "div", "exp-row");
   if (data.slots[expMenu.slot]) expButton(tools, expText("選択枠を外す", "Unequip selected slot"), () => {
     if (equipExpeditionWeapon(player, expMenu.slot, null)) renderExpeditionLoadout();
@@ -592,8 +570,6 @@ function renderExpeditionLoadout(firstSpGuide = false) {
   const panel = expeditionLoadoutPanel;
   const pending = dodgeTutorialPlayers();
   const guideDodge = !expMenu.store && !game.expedition.combatLocked && pending.length > 0;
-  const guidePistol = !expMenu.store && page === 0 && game.expedition.currentRoomId === "arms"
-    && !game.expedition.story.tutorialDone;
   expMenuClose.classList.remove("exp-tutorial-glow");
   panel.querySelector(".exp-title").disabled = false;
   panel.querySelector(".exp-title small").textContent = expMenu.store ? expSiteLabel({storeId: expMenu.store}) : "EXPEDITION MENU";
@@ -626,9 +602,6 @@ function renderExpeditionLoadout(firstSpGuide = false) {
   root.scrollTop = 0;
   if (firstSpGuide === true) return renderFirstSpGuide(root);
   const player = game.players[expMenu.player];
-  if (guidePistol && game.players.every(p => trainingStep(p) === 7)) {
-    expMenuClose.classList.add("exp-tutorial-glow");
-  }
   if (guideDodge
     && (page !== 1 || !player.expeditionProgress.dodgeRequired)) {
     const names = pending.map(p => "P" + p.id).join(" / ");
@@ -647,7 +620,6 @@ function renderExpeditionLoadout(firstSpGuide = false) {
       }, "exp-nav");
       button.setAttribute("aria-pressed", i === expMenu.player);
       if (page === 1 && guideDodge && !pending.includes(player) && pending.includes(p)) button.classList.add("exp-tutorial-glow");
-      if (guidePistol && trainingStep(player) === 7 && trainingStep(p) === 4) button.classList.add("exp-tutorial-glow");
     });
   }
   if (expMenu.store) renderExpStore(root, player);
@@ -710,7 +682,7 @@ function navigateExpMenu(command) {
 
 function showFirstSpGuide() {
   const s = game.expedition;
-  if (s.race || game.state !== "playing" || s.victory>0 || s.combatLocked || s.drill) return;
+  if (s.race || s.story.homeStart || game.state !== "playing" || s.victory>0 || s.combatLocked || expeditionRoom()?.walls) return;
   if (s.story.spGuide !== "pending" || dodgeTutorialPlayers().length) return;
   const owner = game.players.find(p => !p.dead && p.expeditionProgress.skillPoints > 0);
   if (!owner) return;
@@ -745,16 +717,16 @@ function openExpeditionLoadout(shop = false, customPanel = false, guideOwner = n
   if (shop && (game.expedition.combatLocked || (shop === "cards"
     ? game.expedition.race || game.expedition.currentRoomId !== "hub"
     : !EXP_STORES[shop]))) return;
+  for (const player of game.players) stopExpeditionTraining(player);
   resetExpInput();
   game.state = "expeditionLoadout";
   mobileTouch.classList.remove("is-active");
   expMinimap.hidden = true;
   expFullscreenStatus.hidden = true;
-  if (!guideOwner && !shop && !customPanel && game.expedition.currentRoomId==="arms") for (const p of game.players) advanceLesson(p,3);
   const owner = guideOwner || game.players.find(p => p.id === expMenu.openedBy) || game.players[0];
   Object.assign(expMenu, { page: guideOwner ? 1 : 0, player: owner.id - 1, slot: owner.expeditionLoadout.activeSlot, detail: "",
     device: expMenu.openedWith || owner.controlType, openedWith: null,
-    store: shop || null, selection: null, receipt: null, skill: "hp", modWeapon: expeditionWeaponId(owner), trainingSlotOwner: null,
+    store: shop || null, selection: null, receipt: null, skill: "hp", modWeapon: expeditionWeaponId(owner),
     keyboardOwner: owner.controlType === "keyboard" ? owner.id : game.players.find(p => p.controlType === "keyboard")?.id || 1,
     padOwner: owner.controlType === "gamepad" ? owner.id : game.players.find(p => p.controlType === "gamepad")?.id || 1,
     openedBy: null });
@@ -770,7 +742,6 @@ function openExpeditionLoadout(shop = false, customPanel = false, guideOwner = n
 function closeExpeditionLoadout() {
   if (game.state !== "expeditionLoadout") return;
   discardExpMap();
-  if (expMenu.town === "cardGuide") finishExpCardTownGuide();
   if (expMenu.store === "cards") closeExpCardShop();
   expeditionLoadoutPanel.classList.remove("in-store", "card-shop");
   expMenuClose.classList.remove("exp-tutorial-glow");
@@ -797,7 +768,7 @@ function pollExpMenuPads(seed = false) {
   for (const [index, raw] of getConnectedGamepads().entries()) {
     const owner = game.players.find(p => p.gamepadSlot === index);
     if (expAtlas && owner?.id !== expAtlas.owner) continue;
-    if (expMenu.store === "cards" || expMenu.town === "cardGuide" ? owner?.id !== expMenu.padOwner
+    if (expMenu.store === "cards" ? owner?.id !== expMenu.padOwner
       : (expMenu.store || expMenu.town) && owner !== game.players[expMenu.player]) continue;
     const pad = readGamepad(index, owner?.id || 1);
     if (!pad) continue;
@@ -844,7 +815,14 @@ function townDialogue(site) {
       south:["あの場所で二度も強敵に勝つなんてね。最初の一戦を覚えてる？","Two victories in the same arena. Remember your first fight there?"],
       north:["昨夜から足元の振動が止まってる。街もやっと眠れそうだ。","The ground stopped shaking last night. The city can finally sleep."]
     })[site.id])];
-  const lines=s.story.complete || defeated("north") || defeated("NEXUS") ? g.final
+  const cleared = s.story.complete || defeated("north") || defeated("NEXUS");
+  if (cleared && site.id === "south" && !s.ownedWeapons.includes(EXP_WEAPON_SOURCES.bossRewards.tutorial)) {
+    return [expText(
+      "地下の奥を守る者に勝ち、戦利品を受け取ったら、もう一度その部屋を訪ねてみて。そこで誰かが待ってるって。",
+      "Defeat the guardian deep underground and claim its reward, then return to that room. They say someone will be waiting."
+    )];
+  }
+  const lines=cleared ? g.final
     : defeated(site.id) || defeated(g.boss) ? g.after : g.before;
   return lines.filter((_,i)=>i%2===(currentLanguage==="ja"?0:1));
 }
@@ -891,7 +869,7 @@ function openTownPanel(player,site) {
     const c=preview.getContext("2d");
     c.fillStyle="#192936";c.fillRect(0,0,480,100);
     c.save();c.translate(158,50);c.scale(2.2,2.2);
-    drawPilot(c,color,player.radius);
+    drawPilot(c,color,player.radius,player.id);
     drawExpeditionWeaponIcon(c,expeditionWeaponId(player),player.radius+12,0,34,.95,true);
     c.restore();
     c.fillStyle="#f3fbff";c.font="bold 23px monospace";c.fillText(color.toUpperCase(),285,58);
@@ -968,7 +946,6 @@ function firstTripUpgradeTip(s) {
 }
 
 function firstTripAdvice(s,room) {
-  if (room.id === "hub" && expCardShopVisitRequired(s)) return expText("カードショップに行こう", "Visit the Card Shop");
   const stage = firstTripStage(s);
   if (stage==="explore" && room.id==="home") return expText("最初の探索：南の扉から中央街へ","First expedition: take the south door to town");
   if (stage==="explore" && room.id==="hub") return expText("東・西・南の好きな方面で、戦闘部屋を1つ攻略","Choose east, west, or south and clear one combat room");
@@ -996,8 +973,8 @@ function northRouteAdvice(s,room) {
 
 function expeditionDoorGuide(s,room,direction) {
   if (s.combatLocked || s.victory) return "";
+  if (room.walls && room.exits[direction]) return t(expeditionRoom(room.exits[direction].roomId).nameKey);
   if (room.id==="hub" && firstTripStage(s)==="explore") {
-    if (expCardShopVisitRequired(s)) return "";
     return {
       west:expText("← 西方面","← West"),
       east:expText("東方面 →","East →"),
@@ -1069,10 +1046,8 @@ function selectExpeditionDefeatHint(state) {
   const streak = previous?.roomId === roomId ? previous.streak + 1 : 1;
   const players = game.players;
   const candidates = [];
-  if (!state.story.tutorialDone) {
-    const step = trainingMin();
-    if (step >= 11) candidates.push("parry");
-    if (step >= 5) candidates.push("aim");
+  if (expeditionRoom(roomId)?.walls) {
+    candidates.push("parry", "aim");
   } else {
     const available = expeditionCards.available(state.cards);
     const fullLoadouts = players.map(p => state.cards?.loadouts[p.id - 1] ?? []);
@@ -1139,12 +1114,14 @@ function fieldPrompt(destination) {
 }
 
 function expSiteLabel(site) {
+  if (site.kind === "training") return expText("訓練端末","Training station");
+  if (site.id === "return-home") return expText("自宅への梯子","Ladder to home");
   if(site.kind==="rematch")return expText("ボス再戦","Boss rematch");
   if(site.kind==="trophy")return t("button.achievements");
   if (site.kind==="npc") return expText(...TOWN_GUIDES[site.id].name);
   if (site.id==="home") return expText("自宅","Home");
   if (site.id==="exit") return expText("街へ","City");
-  if (site.id==="stairs") return expText("地下へ","Underground");
+  if (site.id==="stairs") return expText("地下へ（任意でチュートリアル）","Underground (optional tutorial)");
   if (site.id==="mirror") return expText("鏡・カラー変更","Mirror · Color");
   if (site.reward?.boss) return expText("討伐報酬","Boss reward");
   if (site.reward?.key) return keyLabel(site.reward.key);
@@ -1161,6 +1138,7 @@ function rematchRewardLabel({coins,xp}) {
   return "+"+formatDamageAmount(coins/100)+" C · +"+xp+" EXP";
 }
 let expAtlas = null;
+const undergroundMapOrigin = Math.max(432, ...FIELD_ROOMS.map(room => room.grid[1] * 144)) + 720;
 
 function exploredPositions(s) {
   // Keep both discovered floors selectable without exposing the surface in advance.
@@ -1170,28 +1148,22 @@ function exploredPositions(s) {
   for (const r of FIELD_ROOMS) if (s.roomStates[r.id].visited)
     positions.set(r.id,[218*r.grid[0],144*r.grid[1]]);
   if (s.roomStates.home.visited) positions.set("home",[-436,432]);
-  if (s.roomStates.ladder.visited) positions.set("ladder",[-654,576]);
-  else if (expeditionRoom()?.walls) positions.set(s.currentRoomId,[0,0]);
-  for (const [id, [x,y]] of positions) {
-    for (const [dir,exit] of Object.entries(expeditionRoom(id).exits)) {
-      if (!s.roomStates[exit.roomId].visited || positions.has(exit.roomId)) continue;
-      const [dx,dy] = expDirections[dir];
-      const shaft = (id==="ready" && dir==="north") || (id==="warden" && dir==="south");
-      positions.set(exit.roomId, [x + dx*218,y + dy*(shaft?432:144)]);
-    }
-  }
+  for (const room of UNDERGROUND) if (s.roomStates[room.id].visited ||
+    (s.roomStates.fork.visited && !expeditionTrainingAvailable(room.id, s)))
+    positions.set(room.id,[-654 + room.grid[0]*218,undergroundMapOrigin + room.grid[1]*144]);
   return positions;
 }
 
 let minimapState = null, minimapKey = "";
 function updateExpMinimap(s,touchVisible) {
   expMinimap.hidden = !s || touchVisible || game.state !== "playing"
-    || !!(s.victory || s.drill) || !expMapUnlocked();
+    || !!s.victory || !expMapUnlocked();
   if (expMinimap.hidden) return;
   const bindings = game.players.filter(p=>!p.dead && p.controlType!=="touch")
     .map(p=>expBindingLabel((p.controlType==="gamepad" ? expPad(p.id) : expKeys(p.id)).map));
   const keys = [...new Set(bindings)].join(" / ");
-  const key = [s.currentRoomId,viewWidth,viewHeight,currentLanguage,keys].join(":");
+  const key = [s.currentRoomId,viewWidth,viewHeight,currentLanguage,keys,
+    expeditionTrainingAvailable("throw",s),expeditionTrainingAvailable("evade",s)].join(":");
   if (s === minimapState && key === minimapKey) return;
   minimapState = s;
   minimapKey = key;
@@ -1225,7 +1197,7 @@ function updateExpMinimap(s,touchVisible) {
   for (const [id,[x,y]] of points) {
     if (x < -w/2-6 || x > w/2+6 || y < -h/2-6 || y > h/2+6) continue;
     const here = id === s.currentRoomId;
-    g.fillStyle = here ? "#a5f6ed" : expeditionRoom(id).bossId ? "#c17e82" : "#7493a8";
+    g.fillStyle = !expeditionTrainingAvailable(id,s) ? "#ff8792" : here ? "#a5f6ed" : expeditionRoom(id).bossId ? "#c17e82" : "#7493a8";
     g.fillRect(x-(here?7:5),y-(here?5:4),here?14:10,here?10:8);
   }
 }
@@ -1233,7 +1205,6 @@ function updateExpMinimap(s,touchVisible) {
 function paintExpMap() {
   const a = expAtlas;
   if (!a) return;
-  if (a.guideTarget) refreshExpTutorialSpotlight();
   const s = game.expedition, c = a.canvas, w = c.clientWidth, h = c.clientHeight;
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   c.width = w*ratio; c.height = h*ratio;
@@ -1253,8 +1224,8 @@ function paintExpMap() {
     for (const [dir,exit] of Object.entries(room.exits)) {
       const [dx,dy] = expDirections[dir];
       const known = a.rooms.get(exit.roomId);
-      const lock = (exit.gate && !s.openLocks.includes(exit.gate)) || lessonLocked(room,dir) || (room.id === "hub" && dir === "north" && !s.finalUnlocked)
-        || (id === s.currentRoomId && s.combatLocked);
+      const lock = (exit.gate && !s.openLocks.includes(exit.gate)) || (room.id === "hub" && dir === "north" && !s.finalUnlocked)
+        || (id === s.currentRoomId && s.combatLocked) || !expeditionTrainingAvailable(exit.roomId,s);
       g.strokeStyle = lock ? "#ff8792" : "#7494a9";
       g.lineWidth = 3;
       g.setLineDash(known ? [] : [5,5]);
@@ -1274,6 +1245,7 @@ function paintExpMap() {
     g.beginPath();g.moveTo(x,y);
     if (a1 && a2) {
       if (from==="hub") {g.lineTo(-109,90);g.lineTo(-109,350);}
+      if (from==="home") {g.lineTo(-990,432);g.lineTo(-990,undergroundMapOrigin);}
       g.lineTo(...a2);
     } else g.lineTo(x+(a1?98:-98),y+(a1?68:-68));
     g.stroke();
@@ -1281,11 +1253,10 @@ function paintExpMap() {
   g.setLineDash([]);
   const respawn = s.combatLocked ? expRespawnPoint() : { roomId: s.currentRoomId, entryId: s.entryId };
   for (const [id,[x,y]] of a.rooms) {
-    const room = expeditionRoom(id), here = id === s.currentRoomId;
+    const room = expeditionRoom(id), here = id === s.currentRoomId, locked = !expeditionTrainingAvailable(id,s);
     g.fillStyle = here ? "#204154" : "#192936";
-    const guided = a.guideTarget === id && !a.target;
-    g.strokeStyle = guided ? "#a2f4ff" : id === (a.hover || a.target) ? "#ffce80" : here ? "#79D6EC" : "#405365";
-    g.lineWidth = guided ? 4 : here ? 3 : 2;
+    g.strokeStyle = locked ? "#ff8792" : id === (a.hover || a.target) ? "#ffce80" : here ? "#79D6EC" : "#405365";
+    g.lineWidth = here ? 3 : 2;
     g.beginPath(); g.roundRect(x-75,y-39,150,78,8); g.fill(); g.stroke();
     if(room.bossId && (room.terrain||!s.story.legacy)){
       // Keep the inner focus/current-room stroke independent from the boss border.
@@ -1311,7 +1282,7 @@ function paintExpMap() {
     if (["ladder","home"].includes(id) && a.rooms.has("ladder") && a.rooms.has("home")) symbols.push(id==="home" ? "⇩" : "⇧");
     if (room.bossId && (room.terrain || !s.story.legacy)) symbols.push(s.bosses.includes(room.bossId) ? "BOSS ✓" : "BOSS");
     g.fillStyle = "#79D6EC";
-    g.fillText(symbols.join("   "),x,y+19,138);
+    g.fillText(locked ? expText("未解放","LOCKED") : symbols.join("   "),x,y+19,138);
     if (id === respawn.roomId) {
       const [dx,dy] = expDirections[respawn.entryId] || [0,1];
       g.fillStyle = "#ffce80";
@@ -1347,12 +1318,12 @@ function chooseExpTravel(id) {
   focusExpMap(id);
   a.prompt.textContent = t(target.nameKey) + expText("へ移動しますか？", " · Travel here?");
   a.go.disabled = false;
-  a.go.classList.toggle("exp-tutorial-glow", a.guideTarget === id);
   a.go.focus({preventScroll:true});
 }
 
 function discardExpMap() {
   if (!expAtlas) return;
+  expAtlas.dismissGuide?.();
   expAtlas.dispose?.();
   expAtlas.root.remove();
   expAtlas = null;
@@ -1365,7 +1336,7 @@ function closeExpMap() {
 }
 
 function openExpMap(player) {
-  if (expAtlas || player.dead || game.expedition?.victory>0 || game.expedition?.drill || game.state !== "playing" || !expMapUnlocked()) return;
+  if (expAtlas || player.dead || game.expedition?.victory>0 || game.state !== "playing" || !expMapUnlocked()) return;
   expMenu.openedBy = player.id;
   openExpeditionLoadout(false, true);
   const s = game.expedition;
@@ -1378,7 +1349,7 @@ function openExpMap(player) {
     refreshExpTutorialSpotlight();
   });
   const a = expAtlas = { root, owner: player.id, rooms: exploredPositions(s), zoom: 1, x:0, y:0 };
-  const guideTravel = !s.story.gate && trainingTravelAllowed("fork");
+  refreshExpTutorialSpotlight();
   const bar = expElement(root,"div","atlas-bar");
   expElement(bar,"strong","",expText("探索マップ","EXPEDITION MAP") + "  /  P" + player.id);
   const zoom = factor => { a.zoom = Math.max(.5,Math.min(2,a.zoom*factor)); paintExpMap(); };
@@ -1386,6 +1357,23 @@ function openExpMap(player) {
   expButton(bar,"+",() => zoom(1.25));
   const center = expButton(bar,expText("◎ 現在地","◎ Center"),() => focusExpMap(s.currentRoomId));
   expButton(bar,expText("閉じる","Close"),closeExpMap);
+  if (s.story.homeStart && !s.story.mapGuideSeen) {
+    const guide = expElement(root,"div","atlas-bar atlas-intro");
+    expElement(guide,"span","",expText(
+      "戦闘外なら、P1が訪問済みの部屋を選んでファストトラベルできます。",
+      "Outside combat, P1 can select a visited room to fast travel."));
+    a.dismissGuide = () => {
+      a.dismissGuide = null;
+      s.story.mapGuideSeen = true;
+      saveExpRun();
+    };
+    expButton(guide,expText("案内をスキップ","Skip guide"),() => {
+      a.dismissGuide();
+      guide.remove();
+      paintExpMap();
+      center.focus({preventScroll:true});
+    });
+  }
   const canvas = a.canvas = expElement(root,"canvas","");
   expElement(root,"div","atlas-key",expText(
     "● 現在地　✚ 復活地点　✓ 攻略済　┄ 未探索　× 封鎖　◆ 帰還地点　⚒ 武器屋　+ 道具屋　▣ 宝箱　☑ 取得済",
@@ -1394,7 +1382,6 @@ function openExpMap(player) {
   if (routeAdvice) expElement(root,"div","atlas-key",routeAdvice);
   const dodgePending = !s.combatLocked && dodgeTutorialPlayers().length > 0;
   const canTravel = !s.combatLocked && a.owner === 1 && !dodgePending;
-  a.guideTarget = guideTravel && canTravel ? "fork" : null;
   const cycle = step => {
     const ids = [...a.rooms.keys()].filter(trainingTravelAllowed);
     if (!ids.length) return;
@@ -1403,7 +1390,7 @@ function openExpMap(player) {
   const choice = expElement(root,"div","atlas-bar atlas-choice");
   if (canTravel) expButton(choice,"‹",() => cycle(-1));
   a.prompt = expElement(choice,"span","exp-tutorial-copy",dodgePending ? expText("スキルツリーで回避を解放すると移動できます","Unlock Dodge in the Skill Tree to travel")
-    : canTravel && !s.story.gate ? (guideTravel ? expText("分岐地点を選択","Select Junction") : expText("訓練中は移動不可","Travel locked during training")) : canTravel ? expText("移動先を選択","Select destination")
+    : canTravel ? expText("移動先を選択","Select destination")
     : s.combatLocked ? expText("戦闘中は移動不可","Travel locked in combat")
     : expText("移動操作はP1のみ","Only P1 can initiate travel"));
   if (canTravel) expButton(choice,"›",() => cycle(1));
@@ -1417,7 +1404,6 @@ function openExpMap(player) {
     a.aiming = true;
     a.target = null;
     a.go.disabled = true;
-    a.go.classList.remove("exp-tutorial-glow");
     a.hover = [...a.rooms].find(([id, [x,y]]) => trainingTravelAllowed(id) && Math.abs(x-a.x)<75 && Math.abs(y-a.y)<39)?.[0];
     a.prompt.textContent = a.hover ? t(expeditionRoom(a.hover).nameKey) + "  ·  " +
       expBindingLabel(expPad(a.owner).confirm) + expText(" 選択"," Select") :
@@ -1426,7 +1412,7 @@ function openExpMap(player) {
   expElement(root,"div","atlas-key exp-tutorial-copy",expText("Lスティックで中央に合わせて決定　ドラッグ・矢印で移動　タップ / Tab・十字で選択",
     "Center with left stick and confirm · Drag / arrows to pan · Tap / Tab / D-pad"));
   a.zoom = Math.min(1,Math.max(.65,canvas.clientWidth/640));
-  focusExpMap(guideTravel ? "fork" : s.currentRoomId);
+  focusExpMap(s.currentRoomId);
   center.focus({preventScroll:true});
   let drag;
   const dragEvents = new AbortController();
@@ -1500,59 +1486,69 @@ function openExpMap(player) {
 
 function trainingKey(p,action) {
   if (p.controlType==="touch" || (p===touchPlayer() && mobileTouchInputActive())) {
-    return ({pause:"Ⅱ",interact:"USE",weaponPrev:"W ⇄",weaponNext:"W ⇄",fire:"FIRE",
-      reload:"RELOAD",grenade:"G",parry:"PARRY",skill:"DODGE",map:"MAP",heal:"HEAL"})[action];
+    return touchLabel(action === "weaponPrev" || action === "weaponNext" ? "weapon" : action);
   }
   return expBindingLabel(expBindings[p.controlType]["p"+p.id][action]);
 }
 
+function shootingAutoAimHint(p) {
+  const touch = p.controlType === "touch" || (p === touchPlayer() && mobileTouchInputActive());
+  if (touch) return expText("自動照準：的をタップで固定、同じ的か空白をタップで解除", "Auto aim: tap a target to lock on. Tap it again or tap empty ground to release.");
+  const key = trainingKey(p, "autoAim");
+  const activate = autoAimUsesToggle(p) ? expText(`${key} を押して自動照準を切替`, `Press ${key} to toggle auto aim`)
+    : expText(`${key} を長押しで自動照準`, `Hold ${key} for auto aim`);
+  const choose = p.controlType === "gamepad" ? expText("右スティックで対象変更","Right stick to switch targets")
+    : p.id === 1 ? expText("的をクリックで対象変更","Click a target to select it")
+    : expText("照準キーで対象変更","Aim keys to switch targets");
+  return activate + " · " + choose;
+}
+
+function expInteractPrompt(player, site) {
+  if (player.controlType === "touch" || (player === touchPlayer() && mobileTouchInputActive())) {
+    const label = expTouchInteractLabel(player, site);
+    return expText(`「${label}」をタップしてインタラクト`, `Tap ${label} to interact`);
+  }
+  const key = trainingKey(player, "interact");
+  return expText(`${key} を押してインタラクト`, `Press ${key} to interact`);
+}
+
 function lessonHint(p) {
-  const s=game.expedition, id=s.currentRoomId, step=trainingStep(p);
-  const key=a=>trainingKey(p,a), tr=expText;
-  if (s.story.tutorialDone) {
-    if (id==="ladder") return tr("P1が梯子に近づくと自宅へ","P1 approaches the ladder to go home");
-    return "";
-  }
-  if (s.drill) {
-    const d=s.drill;
-    if (p!==d.p) return tr("仲間の訓練中","Partner training");
-    if (d.success) return tr("反射成功！","Reflected!");
-    return d.shot.y>=566 ? key("parry")+tr("  今、パリィ！","  PARRY NOW") : tr("弾が迫るまで待つ","Wait for the incoming shot");
-  }
-  const range=TRAINING_STEPS[id];
-  if (range && step>=range[1] && trainingMin()<range[1]) return tr("完了　仲間を待つ","Done · wait for partner");
-  if (id==="start" && step===0) return (p.controlType==="keyboard" && !(p===touchPlayer() && mobileTouchInputActive())?["up","left","down","right"].map(key).join(" "):tr("左スティック","Left stick"))+tr("  移動する","  Move");
-  if (id==="start" && step===1) {
-    if (practicingHeal(p)) return key("heal")+tr("  HPを回復（練習用・消費なし）","  Restore HP · free practice");
-    if (s.story.orientation[p.id-1]==="assist") {
-      if (p===touchPlayer() && mobileTouchInputActive()) return tr("的に近づき、自動照準を維持","Approach target · keep auto aim locked");
-      return key("autoAim")+(autoAimUsesToggle(p) ? tr(" を押して照準補助をオン","  Press to enable aim assist")
-        : tr(" 長押し　的に近づき照準補助","  Hold near target for aim assist"));
+  const room = expeditionRoom();
+  const key = action => trainingKey(p, action);
+  const tr = expText;
+  const practice = p.expTraining;
+  const touch = p.controlType === "touch" || (p === touchPlayer() && mobileTouchInputActive());
+  const interact = touch ? (practice ? tr("終了","End") : tr("練習","Practice")) : key("interact");
+  if (room.training) {
+    if (!practice) return tr("端末で練習を開始", "Use the station to start") + " · " + interact;
+    if (practice.kind === "shooting") {
+      const aim = touch ? tr("照準が合うと自動射撃", "Auto-fire when aimed at a target")
+        : p.controlType === "gamepad" ? tr("右スティックで照準", "Aim with right stick")
+        : p.id === 1 ? tr("マウスで照準", "Aim with the mouse")
+        : tr("照準 ", "Aim ") + ["aimUp","aimLeft","aimDown","aimRight"].map(key).join("/");
+      const loadout = expeditionCombatLoadout(p);
+      const swap = loadout.slots.every(Boolean) ? " · " + (touch ? touchLabel("weapon")
+        : tr("切替 ", "Swap ") + key(loadout.activeSlot === 0 ? "weaponNext" : "weaponPrev")) : "";
+      const reload = touch ? expBindings.touch["p"+p.id].reload.showButton ? touchLabel("reload")
+        : tr("弾切れで自動装填","Auto-reload when empty") : tr("装填 ", "Reload ") + key("reload");
+      return aim + (touch ? "" : " · " + tr("射撃 ", "Fire ") + key("fire"))
+        + " · " + reload + swap;
     }
-    if (p.autoAimHeld && !(p===touchPlayer() && mobileTouchInputActive())) return key("autoAim")
-      +(autoAimUsesToggle(p) ? tr(" をもう一度押して手動照準","  Press again to aim manually")
-        : tr(" を離して手動照準","  Release to aim manually"));
-    const binding=p===touchPlayer() && mobileTouchInputActive()?tr("近づくと自動照準","Approach for auto aim"):p.controlType==="keyboard" ? p.id===1?tr("マウス","Mouse"):["aimUp","aimLeft","aimDown","aimRight"].map(key).join(" ")
-      :p.controlType==="touch"?tr("近づくと自動照準","Approach for auto aim"):tr("右スティック","Right stick");
-    return binding+tr("  黄色の的を狙う","  Aim at the yellow target");
+    if (practice.kind === "parry") return expParryCue(p) ? key("parry") + tr(" 今、パリィ！", " PARRY NOW")
+      : tr("弾が近づいたらパリィ ", "Parry as the shot approaches ") + key("parry");
+    if (practice.kind === "grenade") return tr("練習用グレネードを投げる ", "Throw a practice grenade ")
+      + (touch ? tr("練習弾", "Practice") : key("grenade"));
+    const skill = p.activeSkill || "dodge";
+    const name = tr(...EXP_ACTIVES[skill].name);
+    const effect = {dodge:tr("照準または移動方向へ回避", "Dash in the aim or movement direction"),
+      autoParry:tr("近くの弾を自動反射", "Reflect nearby bullets automatically"),
+      armor:tr("周囲の弾を消し、全方向に射撃", "Clear nearby bullets and fire in all directions")}[skill];
+    const button = key("skill");
+    return name + " [" + button + "] · " + effect;
   }
-  if (id==="arms" && step<9) {
-    if (step===2) return tr("ピストルに近づくと自動取得","Walk over the pistol to pick it up");
-    if (step===3) return key("pause")+tr("  装備メニューを開く","  Open equipment");
-    if (step===4) return key("pause")+tr("  ピストルを武器枠1に装備","  Equip pistol in slot 1");
-    if (!expeditionAmmo(p,"pistol")) return tr("弾切れ時は射撃入力で自動装填","Fire with an empty magazine to auto-reload");
-    if (p===touchPlayer() && mobileTouchInputActive()) return tr("黄色の的を狙うと自動射撃","Aim at the yellow target to auto-fire");
-    return key("fire")+tr("  黄色の的を撃つ","  Shoot the yellow target");
-  }
-  if (id==="fork") return s.story.gate?tr("← 西の隔壁が開いた","← West door unlocked"):tr("↑ 北の訓練通路へ","↑ Go north to the training passage");
-  if (id==="throw") return tr("↑ パリィ訓練へ。グレネードは購入・取得で解放","↑ Parry training. Buy or collect a grenade to unlock it");
-  if (drillCandidate()) return drillCandidate()===p ? tr("水色の円に入る","Stand inside the cyan ring"):tr("順番を待つ","Wait your turn");
-  if (id==="evade" && !s.story.gate) return p.id===1 ? key("map")+tr("  マップで分岐地点へ移動","  Travel to Junction on the map"):tr("P1がマップで移動","P1 initiates travel");
-  if (id==="ready") return !expeditionWeaponId(p) ? (p.expeditionLoadout.slots.some(Boolean) ? key(p.expeditionLoadout.activeSlot===0?"weaponNext":"weaponPrev")+tr("  装備した武器に切替","  Switch to equipped weapon") : key("pause")+tr("  武器を装備","  Equip a weapon")):
-    tr("HP回復　↑ ボス戦へ・手動保存可","HP restored · Save or go north to fight");
-  if (id==="warden") return !s.bosses.includes("tutorial")?tr("赤い射線を避けて攻撃","Avoid red firing lines and shoot"):
-    !s.story.shotgun?tr("中央のショットガンに近づくと自動取得","Walk over the shotgun at the center to collect it"):
-    key("pause")+tr("  武器枠2に装備・切替可　↑ 梯子へ","  Equip slot 2 to switch · ↑ Ladder");
-  if (id==="ladder") return tr("P1が梯子に近づくと自宅へ","P1 approaches the ladder to go home");
-  return tr("完了　↑ 北の出口へ","Complete · ↑ North exit");
+  if (room.id === "ladder") return tr("中央通路を進む · P1が梯子を使うと自宅へ","Follow the halls · P1 can use the ladder to go home");
+  if (room.id === "fork") return tr("左右は任意の訓練 · 北はボス前準備室","Optional ranges on both sides · Antechamber to the north");
+  if (room.id === "ready") return key("pause") + tr(" 装備とスキルを確認 · 北はWARDEN"," Check equipment and skills · WARDEN to the north");
+  if (trainingItem()?.kind === "shotgun") return tr("中央のショットガンに近づくと取得","Walk over the shotgun to collect it");
+  return game.expedition.combatLocked ? tr("赤い射線を避けて攻撃","Avoid red firing lines and shoot") : "";
 }

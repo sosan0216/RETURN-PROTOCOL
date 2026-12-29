@@ -53,6 +53,7 @@ function cleanExpBindings(saved) {
       else clean.touch[p][key].size = touchSizePercent(expTouchDefaults[key]);
     }
     clean.touch[p].fire.showButton=saved?.touch?.[p]?.fire?.showButton===true;
+    clean.touch[p].fire.standardFire=layoutUsesStandardFire(saved?.touch?.[p]?.fire);
     clean.touch[p].reload.showButton=saved?.touch?.[p]?.reload?.showButton===true;
   }
   if (clean.controlTypes.p1 === "touch" && clean.controlTypes.p2 === "touch") clean.controlTypes.p2 = "keyboard";
@@ -78,47 +79,50 @@ function mobileTouchInputActive() {
 
 function expActionState(p) {
   const s = game.expedition;
-  const step = trainingStep(p);
+  const practice = p.expTraining;
+  const loadout = expeditionCombatLoadout(p);
   const weaponId = expeditionWeaponId(p);
   const weapon = EXPEDITION_WEAPONS[weaponId];
   const playable = game.state === "playing" && !p.dead && !s.victory;
-  const free = playable && !s.drill;
-  const practiceHeal = practicingHeal(p);
-  const needsHeal = p.hp < p.maxHp && (p.healCharges > 0 || practiceHeal || (s.lab && expTestLab.assist("healing")));
+  const free = playable;
+  const needsHeal = !practice && p.hp < p.maxHp && (p.healCharges > 0 || (s.lab && expTestLab.assist("healing")));
   const site = free && !s.combatLocked && nearExpSite(p);
   const ally = free && expAlly(p);
-  const needsReload = !!weapon && weapon.magazine !== null && !p.expeditionLoadout.reloads[weaponId]
+  const needsReload = !!weapon && weapon.magazine !== null && !loadout.reloads[weaponId]
     && expeditionAmmo(p) < expeditionWeapon(p,weaponId).magazine;
-  const doingAimLesson = !s.story.tutorialDone && s.currentRoomId === "start"
-    && step === 1 && s.story.orientation[p.id-1] === "assist";
-  const doingFireLesson = !s.story.tutorialDone && s.currentRoomId === "arms" && step === 7;
-  const equipping = !s.story.tutorialDone && s.currentRoomId === "arms" && (step === 3 || step === 4);
-  const doingMapLesson = !s.story.gate && s.currentRoomId === "evade";
+  const trainingGrenade = practice?.kind === "grenade"
+    && !s.grenades.some(grenade => grenade.training && grenade.ownerPlayerId === p.id);
   const dodgeLesson = free && !s.combatLocked && dodgeTutorialPlayers().length > 0;
   return {
-    skill: free && !!p.activeSkill && expeditionCards.skillReady(p) && (s.story.tutorialDone || step >= 13),
-    grenade: free && s.grenadesUnlocked && (p.expeditionLoadout.grenades > 0 || (s.lab && expTestLab.assist("grenades"))),
+    skill: free && (practice ? practice.kind === "skill" && practice.readyAt <= s.seconds
+      : !!p.activeSkill && expeditionCards.skillReady(p)),
+    grenade: free && (practice ? trainingGrenade
+      : s.grenadesUnlocked && (loadout.grenades > 0 || (s.lab && expTestLab.assist("grenades")))),
     heal: free && needsHeal,
     reload: free && needsReload,
-    fire: free && !!weapon && (s.story.tutorialDone || step >= 7),
-    autoAim: free && (!!weapon || doingAimLesson),
-    parry: playable && (!s.drill || s.drill.p === p && !s.drill.success),
+    fire: free && !!weapon,
+    autoAim: free && !!weapon,
+    parry: playable,
     map: free && expMapUnlocked(),
-    weapon: free && p.expeditionLoadout.slots.every(Boolean),
+    weapon: free && loadout.slots.every(Boolean),
     interact: ally || site,
     pause: !s.victory && (s.ownedWeapons.length > 0 || dodgeLesson),
     cues: {
       heal: needsHeal,
       reload: needsReload && expeditionAmmo(p) === 0,
-      fire: doingFireLesson,
-      autoAim: doingAimLesson,
       parry: playable && expParryCue(p),
-      map: doingMapLesson && p.id === 1,
       interact: !!(ally || site),
-      pause: equipping || dodgeLesson
+      pause: dodgeLesson
     },
     ally, site
   };
+}
+
+function expTouchInteractLabel(player, site, ally = false) {
+  if (ally) return expText("蘇生","Revive");
+  if (site?.kind === "npc") return expText("話す","Talk");
+  if (site?.kind === "training") return player.expTraining ? expText("終了","End") : expText("練習","Practice");
+  return expText("操作","Use");
 }
 
 function updateMobileTouchUI() {
@@ -138,24 +142,24 @@ function updateMobileTouchUI() {
   updateExpMinimap(expedition,visible);
   const layout=expedition?expBindings.touch["p"+(player?.id||1)]:touchLayout;
   const state = visible && expedition ? expActionState(player) : null;
+  const available = visible && !player.dead && !expedition?.victory;
   touchFireButton.hidden = !player || game.mode === "shield" || !layout.fire.showButton || !!(expedition && !state?.fire);
   touchParryButton.hidden = !player || game.mode === "shield" || !!(expedition && !state?.parry);
   touchVaultButton.hidden = !player || game.mode === "expedition";
   touchReloadButton.hidden = !state?.reload || !layout.reload.showButton;
-  touchGrenadeButton.hidden = !state?.grenade;
-  touchWeaponButton.hidden = !state?.weapon;
+  touchGrenadeButton.hidden = !available || !expedition || (player.expTraining ? player.expTraining.kind !== "grenade" : !expedition.grenadesUnlocked);
+  touchWeaponButton.hidden = !available || !expedition || !expeditionWeaponId(player);
   touchMapButton.hidden = !state?.map;
   touchPauseButton.hidden = !!expedition && !state?.pause;
   touchInteractButton.hidden = !state?.interact;
-  const interactLabel = state?.ally ? expText("蘇生","Revive") : state?.site?.kind === "npc" ? expText("話す","Talk") : "USE";
-  if (touchInteractButton.textContent !== interactLabel) {
-    touchInteractButton.textContent = interactLabel;
-    touchInteractButton.setAttribute("aria-label", interactLabel);
-  }
   touchRangeShopButton.hidden = !player || game.mode !== "range";
-  touchHealButton.hidden = !player || (player.healCharges <= 0 && !practicingHeal(player))
-    || !!(expedition && (player.dead || expedition.victory || expedition.drill));
-  touchSkillButton.hidden = !player || (expedition ? !state?.skill : !player.activeSkill);
+  touchHealButton.hidden = !available || !!player?.expTraining;
+  touchHealButton.disabled = !player?.healCharges && !state?.heal;
+  const shownSkill = available && (player.expTraining ? player.expTraining.kind === "skill" && (player.activeSkill || "dodge") : player.activeSkill);
+  touchSkillButton.hidden = !shownSkill;
+  touchSkillButton.disabled = !!expedition && !state?.skill;
+  touchGrenadeButton.disabled = !state?.grenade;
+  touchWeaponButton.disabled = !state?.weapon;
   for (const [button, pointerId] of mobileTouchState.buttonPointers) {
     if (button.hidden || button.disabled) finishTouchButton(button, pointerId);
   }
@@ -163,19 +167,9 @@ function updateMobileTouchUI() {
     const action = button.dataset.touchLayout;
     button.classList.toggle("is-cued", !button.hidden && !!state?.cues[action]);
   }
-  touchHealCount.textContent = player && practicingHeal(player) ? "+1"
-    : !player ? "×0"
-    : expedition ? player.healCharges + "/" + expeditionCards.supplyCapacity(player, "heal") : `×${player.healCharges}`;
-  const skillLabels = { autoParry: "AUTO", dodge: "DODGE", armor: "ARMOR" };
-  touchSkillButton.textContent = skillLabels[player?.activeSkill] || "SKILL";
-  touchFireButton.textContent = player?.upgrades.beam > 0 ? "BEAM" : "FIRE";
-  if (player?.expeditionLoadout) {
-    touchGrenadeButton.textContent = `G${player.expeditionLoadout.grenades}/${expeditionCards.supplyCapacity(player, "grenade")}`;
-  }
-  const layoutVisibility = touchLayoutElements.map(element => element.hidden ? "0" : "1").join("");
+  if (visible) updateTouchButtonPresentation(player, expedition, state);
+  const layoutVisibility = touchLayoutKey();
   if (visible && (layoutChanged || layoutVisibility !== touchLayoutVisibility)) applyMobileTouchLayout();
-  touchSkillButton.title = player?.activeSkill
-    ? (game.mode === "expedition" ? expText(...EXP_ACTIVES[player.activeSkill].name) : ACTIVE_SKILLS[player.activeSkill].name) : "スキル未装備";
 }
 
 function getPlayerKeyBindings(playerId) {
@@ -471,7 +465,7 @@ function expDeviceName(device) {
 }
 
 function expAimHelp(device, id, aimModes = autoAimModes) {
-  if (device === "touch") return expText("スティックで移動。照準が合うと自動射撃。敵をタップして照準を固定。同じ敵か空白をタップで自動照準に戻ります。W ⇄ で武器切替。ボタンをドラッグして配置します。", "Move with the stick. Fire automatically on target. Tap an enemy to lock on. Tap it again or tap empty ground for auto aim. W ⇄ switches weapons. Drag buttons to position them.");
+  if (device === "touch") return expText("スティックで移動。照準が合うと自動射撃。敵をタップして照準を固定し、同じ敵か空白をタップで自動照準に戻ります。切替先の武器を表示したボタンで武器を切り替えます。", "Move with the stick. Fire automatically on target. Tap an enemy to lock on. Tap it again or tap empty ground to return to auto aim. The swap button shows the weapon it switches to.");
   const manual = device === "gamepad" ? expText("左スティックで移動、右スティックで照準。", "Move with the left stick and aim with the right stick.")
     : id === 1 ? expText("マウスで照準。", "Aim with the mouse.") : expText("照準は4方向のキーで操作。","Use the four aim keys.");
   const activation = aimModes[device]?.[id - 1] === "toggle"
@@ -553,9 +547,11 @@ function expTouchEditor(list, positions) {
   }
   showReload();
   const stage = expElement(list, "div", "touch-preview-stage");
-  const labels = { stick: "MOVE", pause: "Ⅱ", weapon: "W ⇄", interact: "USE", grenade: "G" };
+  const displaySettings = expElement(list,"div","");
+  stage.before(displaySettings);
+  renderTouchDisplayPicker(displaySettings,()=>paintTouchPreview(stage));
   for (const [key, pos] of Object.entries(positions)) {
-    const item = expElement(stage, "div", "touch-preview-object", labels[key] || key.toUpperCase());
+    const item = expElement(stage, "div", "touch-preview-object");
     item.dataset.layoutKey = key;
     if(key==="fire" || key==="reload")item.hidden=!pos.showButton;
     item.onpointerdown = event => {
@@ -570,6 +566,7 @@ function expTouchEditor(list, positions) {
       placeTouchPreview(stage, positions, true, item);
     };
   }
+  paintTouchPreview(stage);
   placeTouchPreview(stage, positions, true);
   addTouchSizeEditor(stage,()=>positions,()=>placeTouchPreview(stage, positions, true));
 }
@@ -707,7 +704,7 @@ function touchControlSize(key,position,expedition,preview=false) {
   const shortSide = Math.min(viewWidth,viewHeight);
   const scale = touchSizePercent(position)/100 * (preview ? .76 : 1);
   const diameter = key === "stick" ? clamp(shortSide*.25,expedition ? 88 : 132,expedition ? 142 : 180)
-    : key === "fire" ? (expedition ? clamp(shortSide*.18,64,92) : 90)
+    : key === "fire" && !position.standardFire ? (expedition ? clamp(shortSide*.18,64,92) : 90)
     : expedition ? clamp(shortSide*.14,55,66) : 64;
   const width = Math.round((key === "shop" ? 95 : diameter)*scale);
   const height = Math.round((key === "shop" ? 56 : diameter)*scale);
@@ -734,7 +731,7 @@ function addTouchSizeEditor(stage,getPositions,onResize,onSave) {
   range.setAttribute("aria-label",label.textContent);
   const value = expElement(row,"output","");
   const items = [...stage.querySelectorAll("[data-layout-key]")];
-  for (const item of items) expElement(select,"option","",item.textContent).value=item.dataset.layoutKey;
+  for (const item of items) expElement(select,"option","",touchLabel(item.dataset.layoutKey)).value=item.dataset.layoutKey;
   const sync = () => {
     label.textContent=expText("ボタンの大きさ","Button size");
     range.setAttribute("aria-label",label.textContent);
@@ -766,7 +763,11 @@ function applyMobileTouchLayout() {
   const positions = expedition ? expBindings.touch["p" + (touchPlayer()?.id || 1)] : touchLayout;
   const sharedGeometry = expedition || !positions.legacyPlacement;
   layoutTouchControls(touchLayoutElements.filter(element => !element.hidden), positions, viewWidth, viewHeight, sharedGeometry);
-  touchLayoutVisibility = touchLayoutElements.map(element => element.hidden ? "0" : "1").join("");
+  touchLayoutVisibility = touchLayoutKey();
+}
+
+function touchLayoutKey() {
+  return (game.expedition?.currentRoomId ?? game.mode) + ":" + touchLayoutElements.map(element => element.hidden ? "0" : "1").join("");
 }
 
 function layoutTouchControls(elements, positions, surfaceWidth, surfaceHeight, sharedGeometry, preview = false) {
@@ -776,6 +777,7 @@ function layoutTouchControls(elements, positions, surfaceWidth, surfaceHeight, s
     return position && { element, key, position, ...touchControlSize(key, position, sharedGeometry, preview) };
   }).filter(Boolean);
   const inset = sharedGeometry && !preview ? 70 : 0;
+  const hud = !preview && game.mode === "expedition" ? expeditionTouchHudBounds(surfaceWidth,surfaceHeight) : [];
   // Keep the saved positions and sizes intact. Scale the displayed controls only when they cannot fit.
   const scales = [1, .92, .84, .76, .68, .60, .52, .44];
   for (const scale of scales) {
@@ -786,7 +788,7 @@ function layoutTouchControls(elements, positions, surfaceWidth, surfaceHeight, s
       const x = clamp(input.position.x, 0, 1) * Math.max(0, surfaceWidth - width);
       const maxY = Math.max(0, surfaceHeight - height - inset - (inset ? 60 : 0));
       const y = clamp(inset + clamp(input.position.y, 0, 1) * maxY, 0, Math.max(0, surfaceHeight - height));
-      const rect = nearestTouchPosition(x, y, width, height, placed, surfaceWidth, surfaceHeight);
+      const rect = nearestTouchPosition(x, y, width, height, [...hud,...placed], surfaceWidth, surfaceHeight);
       if (!rect) break;
       placed.push(rect);
     }
@@ -827,7 +829,7 @@ function nearestTouchPosition(x, y, width, height, placed, surfaceWidth = viewWi
 
 function showFireOption(button,layout){
   const on=!!layout.fire.showButton;
-  button.textContent=expText("自動射撃 ・ FIREボタン","Auto-fire · FIRE button")+"  "+(on?expText("表示","Shown"):expText("非表示","Hidden"));
+  button.textContent=expText("自動射撃 ・ 射撃ボタン","Auto-fire · Fire button")+"  "+(on?expText("表示","Shown"):expText("非表示","Hidden"));
   button.setAttribute("aria-pressed",String(on));
 }
 function renderTouchPreview(dragged = null) {
@@ -837,6 +839,12 @@ function renderTouchPreview(dragged = null) {
   touchConfigStage.querySelector('[data-layout-key="fire"]').hidden=mode === "shield" || !touchLayout.fire.showButton;
   touchConfigStage.querySelector('[data-layout-key="parry"]').hidden=mode === "shield";
   touchConfigStage.querySelector('[data-layout-key="shop"]').hidden=mode !== "range";
+  const settings = document.getElementById("touchDisplaySettings");
+  if (!dragged) {
+    settings.replaceChildren();
+    renderTouchDisplayPicker(settings,()=>paintTouchPreview(touchConfigStage));
+  }
+  paintTouchPreview(touchConfigStage);
   placeTouchPreview(touchConfigStage, touchLayout, !touchLayout.legacyPlacement, dragged);
 }
 
@@ -992,11 +1000,6 @@ function pressExpInput(code) {
     return;
   }
   if (keys.has(code)) return;
-  const drill=game.expedition.drill;
-  if (drill) {
-    if (drill.p.controlType==="keyboard" && code===expKeys(drill.p.id)[drill.action]) drill.tap=true;
-    return;
-  }
   for (const p of game.players) {
     if (p.dead || p.controlType !== "keyboard") continue;
     const bindings = expKeys(p.id);
@@ -1384,8 +1387,8 @@ function touchCanFire(player){
   if(!target || game.mode==="shield" || !hasClearShot(player,target))return false;
   if(game.mode!=="expedition")return true;
   const s=game.expedition;
-  if(s.victory>0||s.drill||target.state==="intro")return false;
-  if(target.training && (s.currentRoomId!=="arms"||trainingStep(player)!==7))return false;
+  if(s.victory>0||target.state==="intro")return false;
+  if(target.training && player.expTraining?.kind!=="shooting")return false;
   const weapon=expeditionWeapon(player);
   if(!weapon)return false;
   const reach=weapon.range??weapon.speed*weapon.life;
@@ -1491,7 +1494,9 @@ function playerInput(player, dt) {
   const speed = game.mode === "expedition" ? expeditionCards.movementSpeed(player) : player.speed;
   moveEntity(player, move.x * speed * dt, move.y * speed * dt, player.radius);
   if (game.mode === "expedition") {
-    expeditionCards.trackMotion(player, dt, Math.hypot(moveX, moveY), Math.hypot(player.x - x, player.y - y),
+    const distance = Math.hypot(player.x - x, player.y - y);
+    if (player.expStartGuide && distance > .01) player.expStartGuide.move = false;
+    expeditionCards.trackMotion(player, dt, Math.hypot(moveX, moveY), distance,
       x !== beforeSkillX || y !== beforeSkillY);
   }
 
@@ -1510,7 +1515,6 @@ function playerInput(player, dt) {
   if(touchInput&&touchCanFire(player))fire=true;
   player.facing = player.aimAngle;
   if (game.mode === "expedition") {
-    trainingMove(player,pad,dt);
     updateExpeditionWeaponState(player, dt, fire);
   } else if (game.mode === "shield") {
     player.beamHeat = 0;
