@@ -700,13 +700,20 @@ function recordDamageNumber(enemy, damage, shotId = null) {
   });
 }
 
+const expeditionDoors = {
+  north: { x1: 760, y1: 43, x2: 840, y2: 43, tx: 800, ty: 85 },
+  east: { x1: 1557, y1: 460, x2: 1557, y2: 540, tx: 1500, ty: 490 },
+  south: { x1: 760, y1: 957, x2: 840, y2: 957, tx: 800, ty: 930 },
+  west: { x1: 43, y1: 460, x2: 43, y2: 540, tx: 100, ty: 490 }
+};
+
 function cameraTransform(dt=1/60) {
   const touch = mobileTouchInputActive() ? touchPlayer() : null;
   const boss = touch && !touch.dead && game.enemies.find(e => e.type === "boss" && e.hp > 0 && !e.leader);
   if (boss) frameTouchBoss(boss,touch,dt);
   else {
     touchBossBias.x = touchBossBias.y = 0;
-    framePlayers();
+    framePlayers(touch);
   }
   mouseWorld = {
     x: (mouse.x - viewWidth / 2) / scale + game.camera.x,
@@ -718,9 +725,11 @@ function touchBossHudTop(boss) {
   return Math.min(boss.regional ? 108 : (78),viewHeight*.45);
 }
 
-function touchHudSafePoint(x,y,padding,hudTop) {
-  const left = padding, right = viewWidth-padding;
-  const top = hudTop+padding, bottom = viewHeight-padding;
+function touchHudSafePoint(x,y,padding,hudTop,limits) {
+  const left = Math.max(padding, limits?.left ?? 0), right = Math.min(viewWidth-padding, limits?.right ?? viewWidth);
+  const top = Math.max(hudTop+padding, limits?.top ?? 0), bottom = Math.min(
+    viewHeight-padding-(limits ? 62 : 0), limits?.bottom ?? viewHeight);
+  if (left > right || top > bottom) return {x,y};
   x = clamp(x,left,right);
   y = clamp(y,top,bottom);
   // Layout already assigns pixel bounds, including touch controls resized in a preset.
@@ -730,6 +739,10 @@ function touchHudSafePoint(x,y,padding,hudTop) {
       return {left:x-padding,right:x+parseFloat(style.width)+padding,
         top:y-padding,bottom:y+parseFloat(style.height)+padding};
     });
+  if (limits && !expMinimap.hidden) {
+    const rect = expMinimap.getBoundingClientRect();
+    blockers.push({left:rect.left-padding,right:rect.right+padding,top:rect.top-padding,bottom:rect.bottom+padding});
+  }
   const free = (x,y) => !blockers.some(r=>x>r.left && x<r.right && y>r.top && y<r.bottom);
   if (free(x,y)) return {x,y};
   const xs = [x], ys = [y];
@@ -762,18 +775,17 @@ function frameTouchBoss(boss,player,dt) {
   game.camera.y = player.y+(halfH-point.y)/scale;
 }
 
-function framePlayers() {
+function framePlayers(touch) {
   const active = game.players.filter((p) => !p.dead);
   const focusX = active.length ? active.reduce((sum, p) => sum + p.x, 0) / active.length : WORLD.width / 2;
   const focusY = active.length ? active.reduce((sum, p) => sum + p.y, 0) / active.length : WORLD.height / 2;
   const room = (expeditionRoom());
   const underground = room?.walls;
-  const inset = underground ? Math.min(mobileTouchInputActive()?132:84+active.length*24,viewHeight*.39) : 0;
+  const inset = underground ? Math.min(touch ? 132 : 84 + active.length * 24, viewHeight * .39) : 0;
   const tutorial = underground && !game.expedition.race && (!game.expedition.story.tutorialDone
     || (room.id === "ladder" && !game.expedition.roomStates.home.visited));
   const gameplayHeight = viewHeight - inset;
-  const settlement = room?.solids;
-  const baseScale = settlement ? Math.min(viewWidth/(room.id==="home"?1020:1310),viewHeight/(room.id==="hub"?1000:920),1.2)
+  const baseScale = room?.id === "home" ? Math.min(viewWidth / 1020, viewHeight / 920, 1.2)
     : tutorial ? Math.min(viewWidth / 850, gameplayHeight / 780, 1.15)
     : underground ? Math.min(viewWidth / 1100, gameplayHeight / 1000, 1.15)
     : Math.min(viewWidth / 920, viewHeight / 620, 1.15);
@@ -791,16 +803,45 @@ function framePlayers() {
   scale = targetScale < scale ? targetScale : scale + (targetScale - scale) * 0.12;
   const halfW = viewWidth / scale / 2;
   const halfH = (tutorial ? gameplayHeight : viewHeight) / scale / 2;
-  game.camera.x = halfW >= WORLD.width / 2 ? WORLD.width / 2 : clamp(focusX, halfW, WORLD.width - halfW);
-  game.camera.y = halfH >= WORLD.height / 2 ? WORLD.height / 2 : clamp(focusY, halfH, WORLD.height - halfH);
-  if (settlement) {
-    if (room.id==="home") {
-      game.camera.x=800;game.camera.y=470;
-    } else {
-      // Allow extra space beyond the boundary at the north and south gates.
-      const margin=Math.min(75,viewHeight*.19);
-      const minY=halfH-margin/scale,maxY=1000-halfH+margin/scale;
-      game.camera.y=minY>maxY?500:clamp(focusY-margin*.46/scale,minY,maxY);
+  const shortSide = Math.min(viewWidth, viewHeight);
+  // Let doors come inward from all four edges without changing the playable bounds.
+  const marginY = Math.min(touch ? 144 : 96, shortSide * (touch ? .4 : .24));
+  const marginX = touch ? Math.min(190, Math.max(marginY, viewWidth * .24)) : marginY;
+  const travelX = Math.max(0, WORLD.width / 2 + marginX / scale - halfW);
+  const travelY = Math.max(0, WORLD.height / 2 + marginY / scale - halfH);
+  const minX = WORLD.width / 2 - travelX, maxX = WORLD.width / 2 + travelX;
+  const minY = WORLD.height / 2 - travelY, maxY = WORLD.height / 2 + travelY;
+  game.camera.x = clamp(focusX, minX, maxX);
+  game.camera.y = clamp(focusY, minY, maxY);
+  if (room?.id === "home") {
+    game.camera.x = 800;
+    game.camera.y = 470;
+  }
+  if (touch && !touch.dead && room) {
+    for (const [direction, door] of Object.entries(expeditionDoors)) {
+      if (!room.exits[direction]) continue;
+      const x = (door.x1 + door.x2) / 2, y = (door.y1 + door.y2) / 2;
+      const proximity = clamp((260 - Math.hypot(touch.x - x, touch.y - y)) / 120, 0, 1);
+      if (!proximity) continue;
+      const centerX = viewWidth / 2, centerY = (viewHeight + inset) / 2;
+      const screenX = centerX + (x - game.camera.x) * scale;
+      const screenY = centerY + (y - game.camera.y) * scale;
+      const limits = {left:centerX+(x-maxX)*scale,right:centerX+(x-minX)*scale,
+        top:centerY+(y-maxY)*scale,bottom:centerY+(y-minY)*scale};
+      if (active.length > 1) {
+        for (const player of active) {
+          const radius = player.radius * scale + 4;
+          const deltaX = (x - player.x) * scale, deltaY = (y - player.y) * scale;
+          limits.left = Math.max(limits.left, deltaX + radius);
+          limits.right = Math.min(limits.right, viewWidth + deltaX - radius);
+          limits.top = Math.max(limits.top, deltaY + radius);
+          limits.bottom = Math.min(limits.bottom, viewHeight + deltaY - radius);
+        }
+      }
+      const point = touchHudSafePoint(screenX,screenY,Math.max(13,45*scale),Math.min(92,viewHeight*.3),limits);
+      game.camera.x += (screenX - point.x) * proximity / scale;
+      game.camera.y += (screenY - point.y) * proximity / scale;
+      break;
     }
   }
   game.camera.y -= inset/(2*scale);
@@ -1109,7 +1150,7 @@ function drawSettlement(room) {
     box(736,752,128,5,"#91e7e1");glow(800,749,82,"#91e7e1");
     for (const site of HOME_SITES) {
       const [x,y]=site.position,ty=site.id==="exit"?664:435;
-      if (site.id === "stairs" && compactLadderGuide()) continue;
+      if (site.id === "stairs") continue; // The ladder label stays in the home HUD.
       if (site.kind === "trophy") {
         achievements.drawTrophy(ctx,x,y);
         text(expSiteLabel(site),x,y+28,"#b1f1ee",16);
@@ -1135,10 +1176,6 @@ function drawSettlement(room) {
     }
   }
   ctx.restore();
-}
-
-function compactLadderGuide() {
-  return scale < .65 || viewWidth < 700;
 }
 
       // Only the current survey sheet is rasterized. Doors and loot stay live.
@@ -1534,18 +1571,12 @@ function drawTrainingFloor() {
 function drawExpeditionDoors() {
   const room = expeditionRoom();
   if (!room) return;
-  const doors = {
-    north: { x1: 760, y1: 43, x2: 840, y2: 43, tx: 800, ty: 85 },
-    east: { x1: 1557, y1: 460, x2: 1557, y2: 540, tx: 1500, ty: 490 },
-    south: { x1: 760, y1: 957, x2: 840, y2: 957, tx: 800, ty: 930 },
-    west: { x1: 43, y1: 460, x2: 43, y2: 540, tx: 100, ty: 490 }
-  };
   ctx.save();
   ctx.lineWidth = 10;
   ctx.lineCap = "round";
   ctx.font = "800 11px Segoe UI, sans-serif";
   ctx.textAlign = "center";
-  for (const [direction, door] of Object.entries(doors)) {
+  for (const [direction, door] of Object.entries(expeditionDoors)) {
     if (!room.exits[direction]) continue;
     const open = expeditionExitOpen(room, direction);
     ctx.strokeStyle = open ? "#72e6d0" : "#ff6076";
@@ -2105,12 +2136,12 @@ function showExpeditionStartGuide() {
   return expHintsEnabled && game.state === "playing" && hint?.actions.some(id => id === "move" || id === "fire");
 }
 
-function drawExpeditionTrainingNotice() {
+function drawExpeditionTrainingNotice(top = 76) {
   const state = game.expedition;
   if (!(state.trainingNotice?.until > state.seconds)) return;
   const name = t(expeditionRoom(state.trainingNotice.id).nameKey);
   const label = expText(name + "が利用可能になりました", name + " is now open");
-  const {x,y,width} = expeditionGuidePlacement(Math.min(viewWidth-16,400),30,76);
+  const {x,y,width} = expeditionGuidePlacement(Math.min(viewWidth-16,400),30,top);
   ctx.save();
   ctx.fillStyle = "#101923ed";
   ctx.fillRect(x,y,width,30);
@@ -2176,17 +2207,15 @@ function drawExpProgressHud() {
   const guide = touch && room.walls;
   const width = guide ? viewWidth*.5-8 : Math.min(820, viewWidth - (touch ? 12 : 136));
   const x = guide ? 6 : touch ? (viewWidth - width) / 2 : 10;
+  const ladder = room.id === "home" ? expSiteLabel(room.sites.find(site => site.id === "stairs")) : "";
   const levelUp = game.players.filter(p => p.expLevelFlash > 0);
   let status = state.combatLocked ? t("exp.combat") : state.messageTimer > 0 ? t(state.message) : "";
   if (game.state === "playing" && !state.combatLocked && !state.victory) {
-    if (!status && room.id === "home" && compactLadderGuide()) {
-      status = expSiteLabel(room.sites.find(site => site.id === "stairs"));
-    }
     for (const p of game.players) {
       const site = !p.dead && nearExpSite(p);
-      if (!site || expAlly(p)) continue;
+      if (!site || site.id === "stairs" || expAlly(p)) continue;
       const prompt = (game.players.length > 1 ? "P"+p.id+" · " : "") + expInteractPrompt(p,site);
-      status = site.id === "stairs" ? expSiteLabel(site) : width < 580 ? prompt : prompt + " · " + expSiteLabel(site);
+      status = width < 580 ? prompt : prompt + " · " + expSiteLabel(site);
       break;
     }
   }
@@ -2208,11 +2237,11 @@ function drawExpProgressHud() {
   if(state.race){
     ctx.fillStyle=state.race.invalid?"#ff977d":"#79D6EC";
     ctx.fillText((state.race.invalid?"DEV ":"")+"v"+state.race.ruleVersion+" · "+raceClock(raceTime(state.race)),width*.54,15,width*.37);
-    if(status&&!state.combatLocked){
+    if(status&&!state.combatLocked&&!ladder){
       ctx.fillStyle="#101923ed";ctx.fillRect(0,62,width,20);ctx.fillStyle="#e3f4fc";
       ctx.fillText(status,width/2,76,width-12);
     }
-  }else ctx.fillText(status, width * .54, 15, width * .37);
+  }else ctx.fillText(ladder || status, width * .54, 15, width * .37);
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffce80";
   ctx.fillText("COIN  " + state.wallet.hundredths / 100, width - 8, 15, width * .24);
@@ -2281,17 +2310,28 @@ function drawExpProgressHud() {
     }
     ctx.font = "bold 12px Segoe UI, sans-serif";
   });
+  let bottom = 62 + statusHeight;
+  for (const line of [state.race ? ladder : "", ladder ? status : ""].filter(Boolean)) {
+    ctx.fillStyle = "#101923ed";
+    ctx.fillRect(0,bottom,width,20);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#e3f4fc";
+    ctx.fillText(line,width/2,bottom+14,width-16);
+    bottom += 20;
+  }
   if (game.state==="playing" && !state.combatLocked && !state.victory && !dodgeTutorialPlayers().length) {
     const advice = northRouteAdvice(state,room) || firstTripAdvice(state,room);
     if (advice) {
       ctx.fillStyle = "#101923ed";
-      ctx.fillRect(0,62+statusHeight,width,22);
+      ctx.fillRect(0,bottom,width,22);
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffe0a0";
-      ctx.fillText(advice,width/2,77+statusHeight,width-16);
+      ctx.fillText(advice,width/2,bottom+15,width-16);
+      bottom += 22;
     }
   }
   ctx.restore();
+  return {x,y:0,width,height:bottom+4};
 }
 
 function drawHud() {
@@ -2299,11 +2339,12 @@ function drawHud() {
   ctx.save();
   if ((game.expedition)) {
     if (expMenu.town) { ctx.restore(); return; }
-    drawExpProgressHud();
-    const hintAvoid = game.expedition.actionHintQueue?.[0] && game.state === "playing" ? [] : null;
+    const progress = drawExpProgressHud();
+    const home = game.expedition.currentRoomId === "home";
+    const hintAvoid = game.expedition.actionHintQueue?.[0] && game.state === "playing" ? (home ? [progress] : []) : null;
     drawExpeditionWeaponHud(drawExpeditionControls(),hintAvoid);
     if (game.state === "playing") {
-      const notice = drawExpeditionTrainingNotice();
+      const notice = drawExpeditionTrainingNotice(home ? Math.max(76,progress.height+4) : 76);
       if (hintAvoid) {
         if (notice) hintAvoid.push(notice);
         drawExpActionHint(hintAvoid);
@@ -2312,7 +2353,7 @@ function drawHud() {
     if (game.state === "playing" && game.players.filter(p => p.controlType === "gamepad").length > getConnectedGamepads().length) {
       ctx.fillStyle = "#ffb36b";
       ctx.font = "12px Segoe UI, sans-serif";
-      ctx.fillText("GAMEPAD NOT DETECTED", 12, 83);
+      ctx.fillText("GAMEPAD NOT DETECTED", 12, home ? Math.max(83,progress.height+14) : 83);
     }
     ctx.restore();
     return;
