@@ -138,24 +138,23 @@ function updateMobileTouchUI() {
   updateExpMinimap(expedition,visible);
   const layout=expBindings.touch["p"+(player?.id||1)];
   const state = visible && expedition ? expActionState(player) : null;
-  const available = visible && !player.dead && !expedition?.victory;
-  touchFireButton.hidden = (!player) || !layout.fire.showButton || !!(expedition && !state?.fire);
-  touchParryButton.hidden = (!player) || !!(expedition && !state?.parry);
+  const fireConfigured = layout.fire.showButton && state?.fire;
+  const weapon = fireConfigured && expeditionWeaponId(player);
+  // At zero ammo the fire button can still start the weapon's automatic reload.
+  touchFireButton.hidden = !weapon || !!expeditionCombatLoadout(player).reloads[weapon];
+  touchParryButton.hidden = !state?.parry || player.parryLock > 0;
   touchReloadButton.hidden = !state?.reload || !layout.reload.showButton;
-  touchGrenadeButton.hidden = !available || !expedition || (player.expTraining ? player.expTraining.kind !== "grenade" : !expedition.grenadesUnlocked);
-  touchWeaponButton.hidden = !available || !expedition || !expeditionWeaponId(player);
+  touchGrenadeButton.hidden = !state?.grenade;
+  touchWeaponButton.hidden = !state?.weapon;
   touchMapButton.hidden = !state?.map;
-  touchPauseButton.hidden = !!expedition && !state?.pause;
-  touchInteractButton.hidden = !state?.interact;
-  touchHealButton.hidden = !available || !!player?.expTraining;
-  touchHealButton.disabled = !player?.healCharges && !state?.heal;
-  const shownSkill = available && (player.expTraining ? player.expTraining.kind === "skill" && (player.activeSkill || "dodge") : player.activeSkill);
-  touchSkillButton.hidden = !shownSkill;
-  touchSkillButton.disabled = !!expedition && !state?.skill;
-  touchGrenadeButton.disabled = !state?.grenade;
-  touchWeaponButton.disabled = !state?.weapon;
+  touchPauseButton.hidden = !state?.pause;
+  touchInteractButton.hidden = !state?.interact
+    || (!state.ally && state.site?.to && (player.id !== 1 || state.cues.pause));
+  touchHealButton.hidden = !state?.heal;
+  touchSkillButton.hidden = !state?.skill;
   for (const [button, pointerId] of mobileTouchState.buttonPointers) {
-    if (button.hidden || button.disabled) finishTouchButton(button, pointerId);
+    // A held fire input can resume automatically after a magazine reload.
+    if (button.hidden && (button !== touchFireButton || !fireConfigured)) finishTouchButton(button, pointerId);
   }
   for (const button of [touchHealButton,touchReloadButton,touchFireButton,touchParryButton,touchMapButton,touchInteractButton,touchPauseButton]) {
     const action = button.dataset.touchLayout;
@@ -523,12 +522,17 @@ function addTouchSizeEditor(stage,getPositions,onResize,onSave) {
 
 function applyMobileTouchLayout() {
   const positions = expBindings.touch["p" + (touchPlayer()?.id || 1)];
-  layoutTouchControls(touchLayoutElements.filter(element => !element.hidden), positions, viewWidth, viewHeight);
+  // Reserve space for configured controls so cooldowns cannot move the stick or other buttons.
+  const elements = touchLayoutElements.filter(({dataset}) =>
+    !["fire","reload"].includes(dataset.touchLayout) || positions[dataset.touchLayout].showButton);
+  layoutTouchControls(elements, positions, viewWidth, viewHeight);
   touchLayoutVisibility = touchLayoutKey();
 }
 
 function touchLayoutKey() {
-  return (game.expedition?.currentRoomId ?? "menu") + ":" + touchLayoutElements.map(element => element.hidden ? "0" : "1").join("");
+  const id = touchPlayer()?.id || 1;
+  const {fire, reload} = expBindings.touch["p" + id];
+  return `${game.expedition?.currentRoomId ?? "menu"}:${id}:${fire.showButton}:${reload.showButton}`;
 }
 
 function layoutTouchControls(elements, positions, surfaceWidth, surfaceHeight, preview = false) {
