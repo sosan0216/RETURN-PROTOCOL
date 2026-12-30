@@ -30,7 +30,7 @@ HTML Canvas で動作する、1〜2人協力プレイ対応の見下ろし型シ
 
 ## 起動方法
 
-[GitHub Pagesでプレイ](https://sosan0216.github.io/RETURN-PROTOCOL/)できます。`index.html` をブラウザーで直接開くこともできます。ビルドや依存パッケージは不要です。
+[GitHub Pagesでプレイ](https://sosan0216.github.io/RETURN-PROTOCOL/)できます。ローカルでは `docs/index.html` をブラウザーで直接開けます。ビルドや依存パッケージは不要です。
 
 各開始画面で人数と操作方法を選びます。「つづきから」は自動・手動の全6枠のうち最新の有効なセーブを使います。右上メニューから「設定」「操作ガイド」「プロフィール」などを開けます。
 
@@ -56,16 +56,14 @@ HTML Canvas で動作する、1〜2人協力プレイ対応の見下ろし型シ
 
 ## 公開方法
 
-GitHub Pages を使う場合は、`index.html`、`style.css`、`js/`、`bgm/` を同じ公開元に含め、Pages 設定で `main` ブランチのルートを選択してください。`bgm/` には [BGM一覧](#expeditionのオリジナルbgm)のWAV 12本を置きます。公開版は `js/config.js` の `EXP_DEV = false` で動作します。TEST LABの入口と開発用付与は開発ビルド専用です。
+GitHub Pages の公開元は `main` ブランチのルートです。ルートの `index.html` から `docs/index.html` を開き、ゲームが `src/` のファイルを読み込みます。`src/bgm/` には [BGM一覧](#expeditionのオリジナルbgm)のWAV 12本を置きます。公開版は `src/js/config.js` の `EXP_DEV = false` で動作します。TEST LABの入口と開発用付与は開発ビルド専用です。
 
 ## ファイル構成
 
-- `index.html` に画面のHTMLと読み込み順、`style.css` にスタイルをまとめています。
-- `js/data/` に日英テキスト、武器、敵、アイテム・スキル、ステージの定義を置いています。
-- `js/ui.js` と `js/ui/` が画面操作を担当し、`js/game.js`、`js/expedition.js`、`js/bosses.js`、`js/render.js` がゲーム進行と描画を担当します。設定、状態、セーブ、入力、音声はそれぞれ `js/` 内の専用ファイルにあります。
-- `js/achievements.js` に実績の定義、イベント判定、保存、閲覧画面、通知、自宅トロフィーの描画をまとめています。
-- `js/cards.js` がEXPEDITIONのカード定義・効果、`js/ui/cards.js` がカードショップ、`js/test-lab.js` が開発時の検証を担当します。
-- JavaScript は `index.html` の順番で読み込む通常のスクリプトです。最後の `js/main.js` が画面の初期化とイベント登録を行います。
+- ルートの `index.html` は従来の公開URLからの入口です。`docs/index.html` がゲーム画面とスクリプトの読み込み順を定義します。
+- `src/` にスタイル（`style.css`）、ゲームのJavaScript（`js/`）、配信用の音源（`bgm/`）を置いています。
+- `src/js/data/` は日英テキストやゲームデータ、`src/js/ui/` は画面別の操作を担当します。最後に読み込む `src/js/main.js` が画面を初期化します。
+- `docs/` に開発資料を置いています。[HANDOVER.md](docs/HANDOVER.md) に仕様と検証の履歴があります。
 
 ## 本編と探索
 
@@ -528,7 +526,7 @@ M、十字キー上、タッチのMAPで開く。設定変更時は専用コン�
 
 ### EXPEDITIONのオリジナルBGM
 
-Soundで生成したインストゥルメンタル12曲。各48秒で音量とループ端を調整。公開時は `index.html` と同じ階層に `bgm` フォルダーを置き、次のWAVを含める。変更する場合は同名のWAVに差し替える。
+Soundで生成したインストゥルメンタル12曲。各48秒で音量とループ端を調整。`src/bgm/` に次のWAVを含める。変更する場合は同名のWAVに差し替える。
 
 | 場所 | ファイル |
 | --- | --- |

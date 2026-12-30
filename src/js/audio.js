@@ -292,6 +292,6 @@ function syncFieldMusic(){
   if(next===bgmTrack)return;
   bgm.pause();bgmTrack=next;bgmBlocked=false;
   if(!next){bgm.removeAttribute("src");bgm.load();return}
-  bgm.src="bgm/"+next+".wav";
+  bgm.src="../src/bgm/"+next+".wav";
   playFieldMusic();
 }

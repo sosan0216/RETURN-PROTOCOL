@@ -1,5 +1,7 @@
 # RETURN PROTOCOL 開発引き継ぎ
 
+- `docs/` にゲーム画面と開発資料、`src/` にJavaScript・CSS・BGMを置く。GitHub Pagesの公開元は `main` のルート。既存URLの `index.html` が `docs/index.html` に案内する。
+
 ## Ver.2.0 公開
 
 - 公開先は GitHub Pages の `main` ブランチ。公開コミットは Gitタグ `v2.0` で特定できる。復元用の `v1.3` は `40d14a95fdd9af315b1dc9008197727e1535b49f` を指す。
@@ -1031,7 +1033,7 @@ PHASE 6.6.1と同じヘッドレスChromeの標的配置、照準、武器強化
 
 ## Ver.1.2 公開記録
 
-- 公開元はGitHubの `main` ブランチ。[GitHub Pages](https://sosan0216.github.io/RETURN-PROTOCOL/)で配信する。日英のリリースノートは [README.md](README.md#ver12-リリースノート日本語) に確定版を掲載。
+- 公開元はGitHubの `main` ブランチ。[GitHub Pages](https://sosan0216.github.io/RETURN-PROTOCOL/)で配信する。日英のリリースノートは [README.md](../README.md#ver12-リリースノート日本語) に確定版を掲載。
 - 公開前の `main` と復旧基準は **Ver.1.1** のコミット `ca98baef73c2ffdf8fa53f1dda1f19bfdf8d8ded`。公開後にリリース全体を戻す場合は、Ver.1.2のリリースコミットを打ち消すコミットを作成して再配信する。履歴は保持する。
 - 公開版は `EXP_DEV = false`、セーブ形式v11。既存セーブ・実績、TIME ATTACK v1～8の記録を引き継ぎ、現行ルールはv9。
 - 公開後のスマートフォン検証では、iOS Safari／Android Chromeでメニュー開閉、ショップ・会話、ファストトラベルからの復帰を繰り返す。複数指での操作中に画面を切り替えた場合と、OS割り込み・画面回転・フルスクリーン切り替え後も確認する。移動・射撃・各アクションが再開するかを記録し、公開後の不具合はVer.1.2.1で修正する。
