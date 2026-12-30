@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>RETURN PROTOCOL Ver.1.3</title>
+  <title>RETURN PROTOCOL Ver.2.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
   <div id="expTestLabHud" hidden><output></output><button type="button">TEST LAB ⏸</button></div>
   <canvas id="game" aria-label="RETURN PROTOCOL ゲーム画面"></canvas>
 
-  <div class="mobile-touch" id="mobileTouch" aria-label="タッチ操作">
+  <div class="mobile-touch exp-touch" id="mobileTouch" aria-label="タッチ操作">
     <div class="touch-rotate-message">横向きにするとタッチ操作を使えます</div>
     <div class="touch-stick" id="touchStick" data-touch-layout="stick" aria-label="移動スティック">
       <div class="touch-stick-ring"></div>
@@ -22,7 +22,6 @@
       <span>MOVE</span>
     </div>
     <div class="touch-actions" aria-label="アクション">
-      <button class="touch-action touch-action-vault" type="button" data-touch-action="vault" data-touch-layout="vault" aria-label="壁越え">VAULT</button>
       <button class="touch-action touch-action-heal" type="button" data-touch-action="heal" data-touch-layout="heal" aria-label="回復">HEAL</button>
       <button class="touch-action touch-action-parry" type="button" data-touch-action="parry" data-touch-layout="parry" aria-label="パリィ">PARRY</button>
       <button class="touch-action touch-action-skill" id="touchSkill" type="button" data-touch-action="skill" data-touch-layout="skill" aria-label="スキル">SKILL</button>
@@ -33,12 +32,16 @@
       <button class="touch-action" type="button" data-touch-action="map" data-touch-layout="map">MAP</button>
       <button class="touch-action" type="button" data-touch-action="interact" data-touch-layout="interact" aria-label="インタラクト">USE</button>
     </div>
-    <button class="touch-range-shop" id="touchRangeShop" data-touch-layout="shop" type="button">SHOP</button>
     <button class="touch-pause" id="touchPause" data-touch-layout="pause" type="button" aria-label="一時停止">Ⅱ</button>
   </div>
 
   <section class="panel" id="menu">
-    <header class="title-utility" aria-label="Title controls">
+    <button class="secondary-button" id="profileMenuOpen" type="button" aria-haspopup="dialog" aria-controls="profileDialog"><span class="profile-icon" aria-hidden="true"></span><span class="profile-name"></span></button>
+    <button class="secondary-button" id="titleMenuOpen" type="button" aria-haspopup="dialog" aria-controls="titleUtility" aria-expanded="false" aria-label="メニュー"><span aria-hidden="true"></span></button>
+    <dialog id="titleUtility" class="title-dialog" aria-labelledby="titleUtilityHeading">
+    <div class="title-dialog-content">
+      <header class="title-dialog-head"><h2 id="titleUtilityHeading">メニュー</h2><button class="secondary-button" id="titleUtilityClose" type="button" data-i18n="title.close">× 閉じる</button></header>
+      <div class="title-utility">
       <button id="expTestLabOpen" class="secondary-button" type="button" hidden>EXPEDITION TEST LAB</button>
       <label><span data-i18n="label.language">言語 / Language</span>
           <select id="languageSelect" aria-label="Language">
@@ -53,10 +56,26 @@
       <button class="secondary-button" id="rankingButton" type="button" data-i18n="button.ranking">ランキング</button>
       <button class="secondary-button" id="achievementOpen" type="button" aria-haspopup="dialog" data-i18n="button.achievements">実績</button>
       <button class="secondary-button title-player-badge" id="titlePlayerBadge" type="button" aria-haspopup="dialog"></button>
-    </header>
+      </div>
+    </div>
+    </dialog>
     <p class="controller-status hidden" id="fullscreenStatus" role="status"></p>
     <div class="card title-core">
       <div class="title-logo"><h1>RETURN <span>PROTOCOL</span></h1></div>
+      <nav class="title-actions" aria-label="Start">
+        <button type="button" data-title-start="continue">つづきから</button>
+        <button type="button" data-title-start="new">ニューゲーム</button>
+        <button type="button" data-title-start="load">ロード</button>
+        <button type="button" data-title-start="plus" aria-describedby="titlePlusRequirement">NEW GAME＋</button>
+        <p id="titlePlusRequirement" class="title-availability" hidden></p>
+        <button type="button" data-title-start="race" aria-describedby="titleRaceRequirement">TIME ATTACK</button>
+        <p id="titleRaceRequirement" class="title-availability" hidden></p>
+      </nav>
+    </div>
+    <small class="title-version">Ver.2.0</small>
+    <dialog id="titleLaunch" class="title-dialog" aria-labelledby="titleLaunchHeading"></dialog>
+    <dialog id="profileDialog" class="title-dialog" aria-labelledby="profileDialogHeading"></dialog>
+    <div hidden>
       <div class="settings title-players">
         <label><span data-i18n="label.playerCount">プレイ人数</span>
           <select id="playerCount">
@@ -71,47 +90,11 @@
             <option value="touch" data-i18n="option.touch">タッチ操作</option>
           </select>
         </label>
-        <label id="control2Label" class="hidden"><span data-i18n="label.controlP2">プレイヤー2の操作方法</span>
           <select id="control2">
             <option value="keyboard" data-i18n="option.keyboard">キーボード</option>
             <option value="gamepad" data-i18n="option.gamepad">ゲームパッド</option>
-            <option value="touch" data-i18n="option.touch" hidden disabled>タッチ操作</option>
+            <option value="touch" data-i18n="option.touch">タッチ操作</option>
           </select>
-        </label>
-      </div>
-      <section class="title-modes" aria-labelledby="titleModeHeading">
-        <h2 id="titleModeHeading" data-i18n="label.gameMode">ゲームモード</h2>
-        <label class="title-mode-native" hidden><span data-i18n="label.gameMode">ゲームモード</span>
-          <select id="gameMode">
-            <option value="campaign" data-i18n="option.mode.campaign">キャンペーン</option>
-            <option value="endless" data-i18n="option.mode.endless">エンドレス</option>
-            <option value="shield" data-i18n="option.mode.shield">リフレクト・サバイバル</option>
-            <option value="duel" data-i18n="option.mode.duel">デスマッチ</option>
-            <option value="range" data-i18n="option.mode.range">射撃場</option>
-            <option value="expedition" data-i18n="option.mode.expedition">EXPEDITION</option>
-          </select>
-        </label>
-        <div id="titleModeGrid" class="title-mode-grid"></div>
-      </section>
-      <p id="titleModeRules" class="title-mode-rules" aria-live="polite"></p>
-      <div class="title-launch">
-        <div class="title-launch-options">
-          <label id="checkpointStartModeLabel" class="hidden"><span data-i18n="label.startMode">開始方法</span>
-          <select id="checkpointStartMode">
-            <option value="new" data-i18n="option.start.new">最初から</option>
-            <option value="continue" disabled data-i18n="option.start.unavailable">途中から（セーブなし）</option>
-          </select>
-        </label>
-          <label id="rangeTargetPresetLabel" class="hidden"><span data-i18n="label.targetHp">射撃場の的のHP</span>
-          <select id="rangeTargetPreset">
-          </select>
-        </label>
-        </div>
-        <div class="title-launch-actions">
-          <button id="start" data-i18n="button.start">ゲーム開始</button>
-          <button id="expLoadFiles" class="secondary-button hidden" type="button">ロード</button>
-        </div>
-        <p class="controller-status hidden" id="checkpointSaveStatus" role="status"></p>
       </div>
     </div>
 
@@ -128,13 +111,8 @@
           <button class="secondary-button" type="button" data-title-tab="touch" data-i18n="title.tab.touch">スマホ配置</button>
         </nav>
         <section data-title-pane="general">
+          <p class="controller-status" id="controllerStatus" role="status"></p>
           <div class="settings title-general">
-            <label><span data-i18n="label.playerName">プレイヤー名</span>
-          <input id="playerName" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名" data-i18n-placeholder="label.playerName">
-        </label>
-            <label><span data-i18n="label.savedPreset">保存済みプレイヤー設定</span>
-          <select id="playerPresetSelect"><option value="" data-i18n="preset.empty">名前を選択</option></select>
-        </label>
             <div style="min-width:0"><label for="sfxVolume" id="sfxVolumeLabel" data-i18n="label.sfxVolume">効果音音量</label>
           <div class="volume-control">
             <input class="volume-slider" id="sfxVolume" type="range" min="0" max="100" value="55">
@@ -148,55 +126,25 @@
           </div>
         </div>
           </div>
+        </section>
+        <section data-title-pane="profile" hidden>
+          <figure class="profile-trophy">
+            <canvas id="profileTrophy" width="84" height="72" aria-hidden="true"></canvas>
+            <figcaption id="profileTrophyLabel"></figcaption>
+          </figure>
+          <div class="settings title-general">
+            <label><span>P1 · </span><span data-i18n="label.playerName">プレイヤー名</span>
+              <input id="playerName" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名" data-i18n-placeholder="label.playerName">
+            </label>
+            <label><span>P2 · </span><span data-i18n="label.playerName">プレイヤー名</span>
+              <input id="playerTwoName" type="text" maxlength="16" autocomplete="off" placeholder="P2">
+            </label>
+            <label><span data-i18n="label.savedPreset">保存済みプレイヤー設定</span>
+              <select id="playerPresetSelect"><option value="" data-i18n="preset.empty">名前を選択</option></select>
+            </label>
+          </div>
           <div class="preset-actions"><button class="secondary-button" id="savePlayerPresetButton" type="button" data-i18n="button.savePreset">この名前で設定を保存</button></div>
           <p class="controller-status" id="playerPresetStatus" role="status" data-i18n="preset.initialStatus">プレイヤー名を選ぶと保存済み設定を読み込みます。</p>
-        </section>
-        <div id="titleControlScope" hidden>
-          <select id="bindingScope" aria-label="Control settings">
-        <option value="normal">通常モード</option>
-        <option value="expedition">EXPEDITION</option>
-      </select>
-        </div>
-        <section data-title-pane="keys" hidden>
-          <button class="secondary-button" id="keyConfigToggle" type="button" aria-expanded="false" data-i18n="button.keyConfig">キーコンフィグ</button>
-          <section class="config-panel hidden" id="keyConfigPanel" aria-label="キーコンフィグ">
-        <h2 data-i18n="panel.keyConfig">キーコンフィグ</h2>
-        <p class="config-note" data-i18n="panel.keyConfig.note">変更したい項目を押してから、割り当てるキーを押してください。マウス照準とゲームパッドの割り当ては変わりません。</p>
-        <div class="key-config-players" id="keyConfigPlayers"></div>
-        <p class="controller-status" id="keyConfigStatus" role="status">設定は選択中のプレイヤープリセットに保存されます。</p>
-      </section>
-        </section>
-        <section data-title-pane="pad" hidden>
-          <p class="controller-status" id="controllerStatus" role="status" data-i18n="controller.checking">ゲームパッドを確認中...</p>
-          <button class="secondary-button" id="gamepadConfigToggle" type="button" aria-expanded="false" data-i18n="button.gamepadConfig">コントローラー設定</button>
-          <section class="config-panel hidden" id="gamepadConfigPanel" aria-label="コントローラー設定">
-        <h2 data-i18n="panel.gamepadConfig">コントローラー設定</h2>
-        <p class="config-note" data-i18n="panel.gamepadConfig.note">変更したい操作を押し、割り当てたいゲームパッドのボタンを押してください。スティックは左が移動、右が照準です。</p>
-        <div class="key-config-players" id="gamepadConfigPlayers"></div>
-        <p class="controller-status" id="gamepadConfigStatus" role="status">設定は選択中のプレイヤープリセットに保存されます。</p>
-        <button class="secondary-button" id="gamepadConfigCancel" type="button" data-i18n="controls.cancelBinding">割り当てをキャンセル</button>
-      </section>
-        </section>
-        <section data-title-pane="touch" hidden>
-          <button class="secondary-button" id="touchConfigToggle" type="button" aria-expanded="false" data-i18n="button.touchConfig">スマホボタン配置</button>
-          <section class="config-panel hidden" id="touchConfigPanel" aria-label="スマホボタン配置">
-        <h2 data-i18n="panel.touchConfig">スマホボタン配置</h2>
-        <div id="touchDisplaySettings"></div>
-        <button type="button" class="secondary-button" id="normalFireToggle"></button>
-        <button type="button" class="secondary-button" id="normalTouchReset" data-i18n="controls.reset">標準設定に戻す</button>
-        <p class="config-note" data-i18n="panel.touchConfig.note">プレビューのボタンをドラッグして配置してください。ゲーム画面にもすぐ反映され、プレイヤープリセットに保存されます。</p>
-        <div class="touch-preview-stage" id="touchPreviewStage" aria-label="スマホ操作プレビュー">
-          <div class="touch-preview-object" data-layout-key="stick">MOVE</div>
-          <div class="touch-preview-object" data-layout-key="vault">VAULT</div>
-          <div class="touch-preview-object" data-layout-key="heal">HEAL</div>
-          <div class="touch-preview-object" data-layout-key="parry">PARRY</div>
-          <div class="touch-preview-object" data-layout-key="skill">SKILL</div>
-          <div class="touch-preview-object" data-layout-key="fire">FIRE</div>
-          <div class="touch-preview-object" data-layout-key="shop">SHOP</div>
-          <div class="touch-preview-object" data-layout-key="pause">Ⅱ</div>
-        </div>
-        <p class="controller-status" id="touchConfigStatus" role="status">位置をドラッグして調整できます。</p>
-      </section>
         </section>
       </div>
     </dialog>
@@ -207,10 +155,10 @@
           <h2 id="titleGuideHeading" data-i18n="title.guide">操作ガイド</h2>
           <button type="button" class="secondary-button" data-title-close data-i18n="title.close">× 閉じる</button>
         </header>
-        <p class="intro" data-i18n="menu.intro">キャンペーン、無限に続くエンドレス、盾で敵弾を返すPvE、能力を賭けて戦う2人対戦、射撃場からモードを選択。</p>
         <div class="controls title-guide-groups">
+          <section id="guideCurrent" hidden></section>
           <section><h3 data-i18n="title.guide.input">プレイヤーと入力機器</h3><ul><li><span data-i18n="menu.controls.1">プレイヤーごとに操作方法を選択</span></li><li><span id="guideKeyboard"></span></li><li><span id="guideGamepad"></span></li><li><span data-i18n="menu.controls.3">スマホ操作はボタン配置プレビューでドラッグして調整できます</span></li><li><span data-i18n="menu.controls.10">※ゲームパッド操作を選んだプレイヤーに接続順で割り当て</span></li></ul></section>
-          <section><h3 data-i18n="title.guide.game">プレイ中の操作</h3><ul><li><span data-i18n="menu.controls.5">ショップは画面に表示される操作で選択・購入します。</span></li><li><span data-i18n="menu.controls.6">メニュー中は方向入力で選択し、決定ボタンで操作します。</span></li><li><span data-i18n="menu.controls.7">キャンペーン/エンドレス: ボス撃破ごとに自動保存。次回は最初からか保存地点から再開可能</span></li><li><span data-i18n="menu.controls.8">盾モード: 通常射撃なし。照準方向の盾で敵弾を反射 / デスマッチ: 2人対戦、3本先取。決着前は敗者が能力を無料で選択して再戦</span></li><li><span data-i18n="menu.controls.9">射撃場ショップはインタラクトか画面のショップボタンで開きます。</span></li></ul></section>
+          <section><h3 data-i18n="title.guide.game">プレイ中の操作</h3><ul><li><span data-i18n="menu.controls.5">ショップは画面に表示される操作で選択・購入します。</span></li><li><span data-i18n="menu.controls.6">メニュー中は方向入力で選択し、決定ボタンで操作します。</span></li></ul></section>
         </div>
       </div>
     </dialog>
@@ -223,77 +171,36 @@
         <h1 id="enemyCodexTitle" data-i18n="button.enemyCodex">敵図鑑</h1>
         <button class="secondary-button" id="enemyCodexClose" type="button" data-i18n="button.back">戻る</button>
       </div>
-      <p class="intro" data-i18n="panel.codexIntro">敵を選ぶと、特徴・攻略法・出現場所・報酬が表示されます。EXPEDITIONでは遭遇した敵が登録されます。</p>
+      <p class="intro" data-i18n="panel.codexIntro">敵を選ぶと、特徴・攻略法・出現場所・報酬が表示されます。遭遇した敵が登録されます。</p>
       <div id="enemyCodexList"></div>
     </div>
   </section>
 
   <section class="panel hidden" id="rankingPanel" aria-labelledby="rankingTitle">
     <div class="card ranking-card">
-      <p class="eyebrow">LOCAL LEADERBOARD</p>
+      <p class="eyebrow" data-i18n="ranking.local">このブラウザーの記録</p>
       <div class="title-secondary-head">
-        <h1 id="rankingTitle">ランキング</h1>
-        <button class="secondary-button" id="rankingClose" type="button">戻る</button>
+        <h1 id="rankingTitle">TIME ATTACK</h1>
+        <button class="secondary-button" id="rankingClose" type="button" data-i18n="button.back">戻る</button>
       </div>
       <div class="ranking-filter-row">
-      <label class="ranking-toolbar" for="rankingMode">モード
-        <select id="rankingMode">
-          <option value="campaign">キャンペーン</option>
-          <option value="endless">エンドレス</option>
-          <option value="shield">リフレクト・サバイバル</option>
-          <option value="duel">デスマッチ</option>
-          <option value="range">射撃場</option>
-          <option value="race1">EXPEDITION · TIME ATTACK / 1P</option>
-          <option value="race2">EXPEDITION · TIME ATTACK / 2P</option>
+      <label class="ranking-toolbar" for="rankingParty"><span data-i18n="label.playerCount">プレイ人数</span>
+        <select id="rankingParty">
+          <option value="1" data-i18n="option.playerOne">1人</option>
+          <option value="2" data-i18n="option.coopTwo">2人協力</option>
         </select>
       </label>
-      <label class="ranking-toolbar" for="rankingPlayer">プレイヤー
+      <label class="ranking-toolbar" for="rankingPlayer"><span data-i18n="ranking.player">プレイヤー</span>
         <select id="rankingPlayer"><option value="">すべてのプレイヤー</option></select>
       </label>
-      <label class="ranking-toolbar hidden" for="rankingRaceVersion" id="rankingRaceFilter">
-        <span id="rankingRaceLabel">ルール</span>
+      <label class="ranking-toolbar" for="rankingRaceVersion">
+        <span data-i18n="ranking.rules">ルール</span>
         <select id="rankingRaceVersion"></select>
       </label>
       </div>
-      <p class="ranking-note" id="rankingStatus">このブラウザーに保存された記録です。記録をダブルクリックすると強化内容を表示します。</p>
+      <p class="ranking-note" id="rankingStatus"></p>
+      <p class="ranking-note" id="rankingPersonalBest"></p>
       <div class="ranking-list" id="rankingList" aria-live="polite"></div>
-    </div>
-  </section>
-
-  <button class="range-shop-open hidden" id="rangeShopOpen" type="button">射撃場ショップ</button>
-
-  <section class="panel hidden" id="shopPanel" aria-labelledby="shopTitle">
-    <div class="card shop-card">
-      <p class="eyebrow" id="shopEyebrow">WAVE CLEAR</p>
-      <h1 id="shopTitle">SHOP</h1>
-      <p class="intro" id="shopMessage"></p>
-      <p class="shop-balance" id="shopBalance"></p>
-      <div class="shop-offers" id="shopOffers"></div>
-      <p class="controls shop-tip">コイン・強化・スキルはプレイヤー別です。強化は上限まで重ねて購入でき、同じ商品を2回買うごとに次回価格が1コイン上がります。</p>
-      <button id="shopContinue" type="button">次のWAVEへ</button>
-    </div>
-  </section>
-
-  <section class="panel hidden" id="duelRewardPanel" aria-labelledby="duelRewardTitle">
-    <div class="card duel-reward-card">
-      <p class="eyebrow">DEATHMATCH REWARD</p>
-      <h1 id="duelRewardTitle">能力を選択</h1>
-      <p class="intro" id="duelRewardMessage"></p>
-      <div class="duel-reward-list" id="duelRewardList"></div>
-      <p class="controls shop-tip" id="duelRewardTip"></p>
-    </div>
-  </section>
-
-  <section class="panel hidden" id="pausePanel" aria-labelledby="pauseTitle">
-    <div class="card">
-      <p class="eyebrow">PAUSED</p>
-      <h1 id="pauseTitle">一時停止</h1>
-      <p class="intro">ゲームを再開するか、タイトル画面へ戻ります。</p>
-      <div class="pause-actions">
-        <button id="resumeButton" type="button">ゲームに戻る</button>
-        <button class="secondary-button" id="pausedRangeShopButton" type="button">射撃場ショップ</button>
-        <button class="secondary-button" id="returnToMenuButton" type="button">タイトル画面へ戻る</button>
-      </div>
     </div>
   </section>
 
@@ -307,7 +214,7 @@
       <header class="exp-head">
         <button class="exp-nav" data-step="-1">‹　LB</button>
         <div>
-          <button class="exp-title" data-step="1"><small>EXPEDITION MENU</small><span id="expeditionLoadoutTitle"></span></button>
+          <button class="exp-title" data-step="1"><small>MENU</small><span id="expeditionLoadoutTitle"></span></button>
           <div class="exp-dots"><button></button><button></button><button></button></div>
         </div>
         <div class="exp-head-end">
@@ -337,18 +244,6 @@
         <button id="gameOverContinueButton" type="button">再開</button>
         <button class="secondary-button" id="gameOverMenuButton" type="button">タイトル画面へ戻る</button>
       </div>
-    </div>
-  </section>
-
-  <section class="panel hidden" id="rangeShopPanel" aria-labelledby="rangeShopTitle">
-    <div class="card shop-card">
-      <p class="eyebrow">SHOOTING RANGE</p>
-      <h1 id="rangeShopTitle">ショップ</h1>
-      <p class="intro">購入は無料。強化・回復・スキルを売ると効果が戻り、表示価格分のコインを受け取ります。</p>
-      <p class="shop-balance" id="rangeShopBalance"></p>
-      <div class="range-shop-list" id="rangeShopItems"></div>
-      <p class="controls shop-tip" id="rangeShopTip"></p>
-      <button class="secondary-button" id="rangeShopClose" type="button">射撃場に戻る</button>
     </div>
   </section>
 
@@ -383,6 +278,7 @@
   <script src="js/state.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/saves.js"></script>
+  <script src="js/profiles.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/input.js"></script>
   <script src="js/ui/touch.js"></script>
@@ -390,6 +286,8 @@
   <script src="js/ui/shops.js"></script>
   <script src="js/ui/codex.js"></script>
   <script src="js/ui/expedition.js"></script>
+  <script src="js/ui/title.js"></script>
+  <script src="js/ui/profiles.js"></script>
   <script src="js/ui/cards.js"></script>
   <script src="js/bosses.js"></script>
   <script src="js/expedition.js"></script>

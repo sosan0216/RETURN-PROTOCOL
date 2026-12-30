@@ -2,10 +2,6 @@
 
 // Weapon stats, upgrade tables, reward sources and icon paths.
 
-const BEAM_HEAT_CAPACITY = 4;
-const BEAM_OVERHEAT_DURATION = 5;
-const PLAYER_BEAM_HEAT_CAPACITY = 8;
-const PLAYER_BEAM_OVERHEAT_DURATION = 3;
 const PLAYER_SHOT_HIT_DAMAGE_MULTIPLIERS = [1, 0.5, 0.25];
 
 const EXPEDITION_WEAPONS = {

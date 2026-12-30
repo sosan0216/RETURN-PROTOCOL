@@ -1,5 +1,81 @@
 "use strict";
 
+const expHintActions = ["move", "fire", "parry", "autoAim", "heal", "skill", "grenade", "weapon", "tree"];
+const expTravelGuideKey = "rp.expedition.fastTravelGuide";
+function loadExpHintsEnabled() {
+  try { return profileStorage.getItem(expHintsPreference) !== "off"; }
+  catch { return true; }
+}
+let expHintsEnabled = loadExpHintsEnabled();
+
+function expeditionPlayerUsesTouch(player) {
+  return player.controlType === "touch" || (player === touchPlayer() && mobileTouchInputActive());
+}
+
+function resolveExpHint(player, action) {
+  const seen = game.expedition?.story.actionHints?.[player.id - 1];
+  if (!seen) return;
+  for (const hint of game.expedition.actionHintQueue) {
+    if (hint.player !== player) continue;
+    const index = hint.actions.indexOf(action);
+    if (index >= 0) hint.actions.splice(index, 1);
+  }
+  if (!seen.includes(action)) seen.push(action);
+}
+
+function queueExpHint(player, ...actions) {
+  const state = game.expedition;
+  const seen = state.story.actionHints?.[player.id - 1];
+  if (!seen) return;
+  const fresh = actions.filter(action => !seen.includes(action));
+  if (!fresh.length) return;
+  seen.push(...fresh);
+  const pending = fresh.filter(action => action !== "autoAim" || !expeditionPlayerUsesTouch(player));
+  if (expHintsEnabled && pending.length) state.actionHintQueue.push({player, actions:pending, time:7});
+}
+
+function updateExpHints(dt) {
+  const state = game.expedition;
+  const queue = state.actionHintQueue;
+  if (!queue) return;
+  if (state.story.actionHints) {
+    const room = expeditionRoom();
+    // Surface combat excludes the underground practice rooms and their targets.
+    const surfaceCombat = !room.walls && state.combatLocked && game.enemies.some(enemy => enemy.hp > 0);
+    for (const player of game.players) {
+      if (player.dead || player.expTraining) continue;
+      const seen = state.story.actionHints[player.id - 1];
+      if (surfaceCombat && !(seen.includes("parry") && seen.includes("autoAim"))) queueExpHint(player, "parry", "autoAim");
+      if (!room.training && player.hp <= player.maxHp * .5 && !seen.includes("heal")) queueExpHint(player, "heal");
+    }
+  }
+  if (queue[0]) queue[0].time -= dt;
+  while (queue.length && (!queue[0].actions.length || queue[0].time <= 0 || queue[0].player.dead)) queue.shift();
+}
+
+function confirmExpTravelGuide(state) {
+  if (state.race || state.lab || state.travelGuideSeen) return;
+  state.travelGuideSeen = true;
+  try { profileStorage.setItem(expTravelGuideKey, "1"); } catch {}
+}
+
+function finishExpTravel(id, entry) {
+  if (!enterExpeditionRoom(id, entry)) return false;
+  const state = game.expedition;
+  confirmExpTravelGuide(state);
+  const queue = state.actionHintQueue;
+  const index = queue?.findIndex(hint => hint.actions.includes("travel"));
+  if (index >= 0) queue.splice(index, 1);
+  return true;
+}
+
+function queueExpTravelHint(state) {
+  const player = game.players[0];
+  if (!expHintsEnabled || state.travelGuideSeen || state.race || state.lab || state.combatLocked || !player || player.dead) return;
+  confirmExpTravelGuide(state);
+  (state.actionHintQueue ??= []).unshift({player, actions:["travel"], time:7});
+}
+
 // Expedition progression, weapons, encounters, rewards and room transitions.
 
 function assignExpRewards(shuffle, random=Math.random) {
@@ -52,8 +128,10 @@ function equipExpActive(player, id) {
     if (progress.skillPoints < cost) return false;
     progress.skillPoints -= cost;
     const firstSkill = !expeditionTrainingAvailable("evade");
+    const firstForPlayer = progress.unlocked.length === 0;
     progress.unlocked.push(id);
     if (firstSkill) notifyExpeditionTraining("evade");
+    if (firstForPlayer) queueExpHint(player, "skill");
   }
   if (player.activeSkill !== id) {
     player.activeParryTimer = 0;
@@ -93,7 +171,6 @@ function awardExp(player, amount) {
   while (progress.xp >= expRequired(progress.level)) {
     progress.xp -= expRequired(progress.level);
     progress.level++;
-    if (!game.expedition.race && !game.expedition.story.homeStart && progress.level === 2 && !progress.unlocked.includes("dodge")) progress.dodgeRequired = true;
     grantExpPoints(player, 1);
   }
   if (progress.level === before) return;
@@ -104,8 +181,7 @@ function awardExp(player, amount) {
 
 function grantExpPoints(player, amount) {
   player.expeditionProgress.skillPoints += amount;
-  const story = game.expedition.story;
-  if (!story.spGuide) story.spGuide = "pending";
+  if (amount > 0) queueExpHint(player, "tree");
 }
 
 function awardExpLevel(player) {
@@ -166,12 +242,12 @@ function runLabel(s){
   return s.race?"TIME ATTACK":s.run.base.toUpperCase()+(s.run.loop?" · NG+"+s.run.loop:"");
 }
 function runUnlocked(){
-  try{if(localStorage.getItem(EXP_SAVE_KEY+".clear"))return true}catch{}
+  try{if(profileStorage.getItem(EXP_SAVE_KEY+".clear"))return true}catch{}
   if(!expSlotKeys.some((_,i)=>readExpRun(i).data?.shared.story.complete))return false;
   rememberClear();return true;
 }
 function rememberClear(){
-  try{localStorage.setItem(EXP_SAVE_KEY+".clear","1")}catch{}
+  try{profileStorage.setItem(EXP_SAVE_KEY+".clear","1")}catch{}
 }
 function nextCycle(record,count){
   const old=record.shared,s=createExpeditionState();
@@ -215,19 +291,6 @@ function startRace(s){
   s.rewards=assignExpRewards(true,()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296));
   s.wallet.hundredths=100;
 }
-function runOptions(){
-  const select=checkpointStartModeSelect,unlocked=runUnlocked();
-  select.options[0].textContent="NORMAL";
-  const lock=unlocked?"":expText("（本編クリアで解放）"," (clear story to unlock)");
-  for(const [value,label,locked] of [["hard","HARD",false],["plus","NEW GAME+"+lock,!unlocked],["race","TIME ATTACK"+lock,!unlocked]]){
-    let opt=select.querySelector('[value="'+value+'"]');
-    if(!opt){
-      opt=new Option(label,value);opt.dataset.run="1";select.insertBefore(opt,checkpointContinueOption);
-    }
-    opt.textContent=label;opt.disabled=locked;
-  }
-}
-
 function createExpeditionState() {
   return {
     run:{base:"normal",loop:0,deaths:0},fieldKeys:[], openLocks:[], confirmedBosses:[], grenadesUnlocked:false,
@@ -315,11 +378,11 @@ function savedGrenadeStock(saved) {
     || !!saved.shared.combatSupplies?.some(stock => stock.grenades > 0);
 }
 
-function startExpedition(saved,destination=null,lab=null) {
+function startExpedition(saved,destination=null,lab=null,run="normal") {
   discardExpMap();
   game.expedition = createExpeditionState();
   const s = game.expedition;
-  const homeStart = !saved && !lab && checkpointStartModeSelect.value !== "race";
+  const homeStart = !saved && !lab && run !== "race";
   if (lab) s.lab = lab;
   if (saved) {
     for (const k of expSharedFields) s[k] = saved.shared[k];
@@ -332,6 +395,7 @@ function startExpedition(saved,destination=null,lab=null) {
       s.entryId = "door";
       s.ownedWeapons = [EXP_WEAPON_SOURCES.initial];
       s.story.homeStart = true;
+      s.story.actionHints = [[], []];
     } else {
       s.currentRoomId = "ladder";
       s.entryId = "surface";
@@ -339,10 +403,23 @@ function startExpedition(saved,destination=null,lab=null) {
   }
   s.autoSlot=destination??saved?.autoSlot??0;
   if(saved?.race)s.race=saved.race;
-  if(!saved&&checkpointStartModeSelect.value==="hard")s.run.base="hard";
-  if(!saved&&checkpointStartModeSelect.value==="race")startRace(s);
+  if(!saved&&run==="hard")s.run.base="hard";
+  if(!saved&&run==="race")startRace(s);
   if (s.race) delete s.cards;
   else s.cards = expeditionCards.restore(s);
+  if (!s.race && !lab) {
+    try { s.travelGuideSeen = profileStorage.getItem(expTravelGuideKey) === "1"; } catch {}
+    // The old in-map explanation covered the same action. Honor it across save slots.
+    if (!s.travelGuideSeen && (s.story.mapGuideSeen ||
+      expSlotKeys.some((_, slot) => readExpRun(slot).data?.shared.story.mapGuideSeen))) confirmExpTravelGuide(s);
+  }
+  if (!s.race && !lab && Array.isArray(s.story.actionHints)) {
+    s.story.actionHints = [0, 1].map(index => {
+      const seen = s.story.actionHints[index];
+      return Array.isArray(seen) ? expHintActions.filter(action => seen.includes(action)) : [];
+    });
+    s.actionHintQueue = [];
+  } else delete s.story.actionHints;
   initializeExpCardGuide(s, saved);
   let suppliesTrimmed = false;
   if (game.players.length === 1 && saved?.players[1]) {
@@ -359,17 +436,12 @@ function startExpedition(saved,destination=null,lab=null) {
   s.story.orientation ??= ["aim","aim"];
   s.story.firstTrip ??= FIELD_ROOMS.some(room=>s.roomStates[room.id]?.cleared) ? "done" : "explore";
   if (s.story.spGuide === "dodgePending") s.story.spGuide = "shown";
-  // Older runs that have already earned or spent SP skip the first-time prompt.
-  if (!s.story.spGuide && saved?.players.some(({progress:p}) =>
-    p.level>1 || p.skillPoints>0 || p.unlocked?.some(id=>id!=="dodge") || Object.values(p.skills).some(Boolean))) {
-    s.story.spGuide="shown";
-  }
   const survivingPlayer = game.players.some(p => saved?.players[p.id - 1]?.hp !== 0);
   for (const p of game.players) {
     const prior = saved?.players[p.id - 1];
-    if (homeStart) p.expStartGuide = {move:true, fire:true};
-    p.expName = prior?.name ?? (p.id === 1 ? normalizePlayerName(playerNameInput.value) : "P2");
+    p.expName = prior?.name ?? (p.id === 1 ? normalizePlayerName(playerNameInput.value) : loadProfileP2Name());
     p.expeditionProgress = prior?.progress ?? createExpProgress();
+    delete p.expeditionProgress.dodgeRequired;
     p.hp = p.maxHp = expeditionCards.maxHp(p);
     if (!s.race && prior?.hp !== undefined) {
       // A party loaded without a standing ally needs the same minimum HP as a revive.
@@ -404,6 +476,7 @@ function startExpedition(saved,destination=null,lab=null) {
   }
   resetExpInput();
   enterExpeditionRoom(s.currentRoomId, s.entryId, { restoring: true });
+  if (homeStart) for (const player of game.players) queueExpHint(player, "move", "fire");
   if (suppliesTrimmed && !s.race && !s.lab) fieldNotice(expText(
     "所持上限を超えた消耗品を整理しました。", "Supplies above the carry limits were removed."));
   if(s.race&&!saved)s.race.start=performance.now();
@@ -447,6 +520,7 @@ function equipExpeditionWeapon(player, slot, id) {
   if (id && (!loadout.owned.includes(id) || loadout.slots[1 - slot] === id)) return false;
   loadout.slots[slot] = id || null;
   if (!loadout.slots[loadout.activeSlot] && loadout.slots[1-loadout.activeSlot]) loadout.activeSlot = 1-loadout.activeSlot;
+  if (loadout.slots.every(Boolean)) queueExpHint(player, "weapon");
   return true;
 }
 
@@ -455,6 +529,7 @@ function switchExpeditionWeapon(player, targetSlot) {
   if (player.dead || !loadout?.slots[targetSlot] || targetSlot === loadout.activeSlot) return false;
   const previous = loadout.slots[loadout.activeSlot];
   loadout.activeSlot = targetSlot;
+  resolveExpHint(player, "weapon");
   if (!player.expTraining && previous && previous !== loadout.slots[targetSlot]) expeditionCards.weaponSwitched(player);
   playSfx("grenadeRoll", player.id);
   return true;
@@ -563,7 +638,7 @@ function updateExpeditionMeleeEffects(dt) {
 
 function queueExpeditionParryShockwave(player, source) {
   const s = game.expedition;
-  if (game.mode !== "expedition" || !s || (s.race && (s.race.ruleVersion ?? LEGACY_RACE_RULE_VERSION) < 9)
+  if ((!s) || (s.race && (s.race.ruleVersion ?? LEGACY_RACE_RULE_VERSION) < 9)
     || player.expTraining || s.victory || player.dead || game.state !== "playing") return;
   const index = player.id - 1;
   if (s.seconds + 1e-9 < s.parryShockwaveReadyAt[index]) return;
@@ -632,7 +707,7 @@ function fireExpeditionWeapon(player, shotDelay = 0, dt = 0) {
     if (!game.expedition.lab || !expTestLab.assist("reload")) loadout.ammo[id] = ammo - burstCount;
     lastShot = ammo === burstCount;
   }
-  if (player.expStartGuide) player.expStartGuide.fire = false;
+  resolveExpHint(player, "fire");
   const shotDamage = weapon.damage * (practiceOwner ? 1 : expeditionCards.weaponAttackMultiplier(player, lastShot, shotDelay));
   const chainAttack = practiceOwner ? null : expeditionCards.beginChainAttack(player);
   loadout.cooldowns[id] = weapon.interval - timeAfterShot;
@@ -698,8 +773,10 @@ function useExpeditionGrenade(player) {
   } else {
     if (practice || !game.expedition?.grenadesUnlocked || (!unlimited && loadout.grenades<=0)) return false;
     if (!unlimited) loadout.grenades--;
+    resolveExpHint(player, "grenade");
     saveExpRun();
   }
+  if (training) resolveExpHint(player, "grenade");
   const profile = training ? {radius:EXPEDITION_GRENADE.radius,damage:EXPEDITION_GRENADE.damage}
     : expeditionCards.grenadeProfile(player, EXPEDITION_GRENADE.radius, EXPEDITION_GRENADE.damage + expBonus(player, "grenadeDamage"));
   if (game.expedition.lab && profile.gravity) expTestLab.activate(player, "gravity");
@@ -743,10 +820,19 @@ function expMapUnlocked() {
 
 function expeditionTrainingAvailable(id, s = game.expedition) {
   if (!s || s.race || s.lab) return true;
-  if (id === "throw") return s.grenadesUnlocked;
+  return expeditionTrainingUnlocked(id, s);
+}
+
+function expeditionTrainingUnlocked(id, s = game.expedition) {
+  if (id === "throw") return !!s?.grenadesUnlocked;
   if (id === "evade") return game.players.some(p => p.expeditionProgress?.unlocked?.length)
-    || !!s.absentPartner?.progress?.unlocked?.length;
+    || !!s?.absentPartner?.progress?.unlocked?.length;
   return true;
+}
+
+function expeditionTrainingCount() {
+  // Only the four lessons and WARDEN count, including completed training.
+  return ["arms", "guard", "warden", "throw", "evade"].filter(id => expeditionTrainingUnlocked(id)).length;
 }
 
 function expeditionTrainingRequirement(id) {
@@ -761,7 +847,10 @@ function notifyExpeditionTraining(id) {
 
 function unlockExpeditionGrenades() {
   const s = game.expedition;
-  if (!s.grenadesUnlocked) notifyExpeditionTraining("throw");
+  if (!s.grenadesUnlocked) {
+    notifyExpeditionTraining("throw");
+    for (const player of game.players) queueExpHint(player, "grenade");
+  }
   s.grenadesUnlocked = true;
 }
 
@@ -791,7 +880,7 @@ function repeatWarden(s){
 
 function spawnWarden(){
   const s=game.expedition;
-  const boss=createWaveEnemy("shotgunBoss",800,310,0,1);
+  const boss=createExpeditionEnemy("shotgunBoss",800,310,0,1);
   const hp=Math.ceil((game.players.length===1 ? 18 : 30)*s.scale.boss-1e-8);
   Object.assign(boss,{type:"boss",variant:"shotgun",bossId:"tutorial",hp,maxHp:hp,
     fire:2.7,fireCooldown:2.6,bossPauseTimer:0});
@@ -929,9 +1018,9 @@ function travelExpRoom(id) {
   const entry = (id === "hub" || id === "home") ? "warp" : s.roomStates[id].entryId || Object.keys(room.entries)[0];
   if (!trainingTravelAllowed(id)) return false;
   if(!s.race&&hiddenEncounter(id)&&!s.story.duelAccepted){
-    closeExpMap();fieldPrompt({roomId:id,entryId:entry});return false;
+    closeExpMap();fieldPrompt({roomId:id,entryId:entry},finishExpTravel);return false;
   }
-  return enterExpeditionRoom(id, entry);
+  return finishExpTravel(id, entry);
 }
 
 
@@ -1012,7 +1101,7 @@ function chooseRematch(player,site){
       const s=game.expedition,room=expeditionRoom();
       markCombatSupplies(s);
       s.rematch=id;
-      s.grenades=[];s.meleeEffects=[];game.bullets=[];game.beams=[];game.particles=[];
+      s.grenades=[];s.meleeEffects=[];game.bullets=[];game.particles=[];
       game.players.forEach((p,i)=>{
         Object.assign(p,safeExpeditionEntry(room,s.entryId,i));
         p.touchTarget=p.aimTarget=p.autoAimTarget=null;
@@ -1266,7 +1355,7 @@ function spawnExpeditionRoom(room) {
     for (const stage of visit.survivors?.[index] ?? [null]) {
       const position = expeditionEnemyPosition(index, archetype.radius, placed);
       if (!position) return;
-      const enemy = createWaveEnemy(type, position.x, position.y, difficulty, waveScale, true, stage);
+      const enemy = createExpeditionEnemy(type, position.x, position.y, difficulty, waveScale, stage);
       enemy.expSpawn = index;
       if (enemy.splitRemaining != null) enemy.expDifficulty = difficulty;
       game.enemies.push(enemy);
@@ -1318,9 +1407,9 @@ function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   // A continuous walk through a door keeps its stick; menu, load and retry still reset it.
   resetExpeditionTouchInput(!restoring && mobileTouchInputActive());
   const s = game.expedition;
+  if (roomId !== s.currentRoomId && s.actionHintQueue) s.actionHintQueue.length = 0;
   for (const player of game.players) {
     stopExpeditionTraining(player);
-    if (roomId !== "home") delete player.expStartGuide;
   }
   if (!restoring) {
     // On a non-adjacent jump there is no connecting door. Use the departure room's last entry.
@@ -1333,7 +1422,6 @@ function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   }
   game.enemies = [];
   game.bullets = [];
-  game.beams = [];
   game.particles = [];
   game.damageNumbers = [];
   game.expedition.grenades = [];
@@ -1372,11 +1460,10 @@ function enterExpeditionRoom(roomId, entryId, { restoring = false } = {}) {
   roomState.entryId = entryId;
   // Old defeat saves can have a safe retreat with no swept flag.
   if(s.safeVisit && roomState.cleared)roomState.swept=true;
-  setMapForWave(room.mapIndex * 3 + 1);
-  if (s.lab) { obstacles = room.labWalls; walkabilityCache.clear(); }
-  if (room.kind==="boss" && !s.confirmedBosses.includes(room.route)) s.confirmedBosses.push(room.route);
+  if (room.kind === "boss" && !s.confirmedBosses.includes(room.route)) s.confirmedBosses.push(room.route);
   if (room.route) assignExpeditionTier(room.route);
-  if (room.walls || room.solids || room.terrain) { obstacles = room.walls || room.solids || room.terrain; walkabilityCache.clear(); }
+  obstacles = room.labWalls || room.walls || room.solids || room.terrain;
+  walkabilityCache.clear();
   game.players.forEach((player, index) => Object.assign(player, safeExpeditionEntry(room, entryId, index)));
   game.expedition.transitionLock = 0.36;
   // Cleared records route progress. Only the current visit controls the doors.

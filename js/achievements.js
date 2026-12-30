@@ -1,7 +1,7 @@
 "use strict";
 
 const achievements = (() => {
-  const storageKey = "return-protocol.achievements.v1";
+  const storageKey = achievementsStorageKey;
   const bronze = "bronze", silver = "silver", gold = "gold", platinum = "platinum";
   const ranks = {
     bronze: ["ブロンズ", "Bronze", "#e4a779"],
@@ -29,12 +29,12 @@ const achievements = (() => {
     ["all-rooms", silver, "▦", "完全踏破", "Complete Survey", "同じ攻略データで全{rooms}探索エリアを訪れる", "Visit all {rooms} field areas in one save", "rooms", FIELD_ROOMS.length],
     ["all-chests", silver, "▤", "トレジャーハンター", "Treasure Hunter", "同じ攻略データで探索エリアの全宝箱を開ける", "Open every field chest in one save", "chests", fieldChests.size],
     ["hard-cycle-seven", gold, "✸", "極限への挑戦", "The Ultimate Challenge", "HARDのNG+7をクリアする", "Clear NG+7 on HARD", "hardCycle", 7],
-    ["first-mod", bronze, "＋", "武装開始", "Arming Up", "初めて武器を強化する", "Upgrade an Expedition weapon"],
+    ["first-mod", bronze, "＋", "武装開始", "Arming Up", "初めて武器を強化する", "Upgrade a weapon"],
     ["level-ten", bronze, "Ⅹ", "成長の証", "Proof of Growth", "レベル10に到達する", "Reach level 10", "level", 10],
     ["level-thirty", silver, "▲", "熟練者", "Veteran", "レベル30に到達する", "Reach level 30", "level", 30],
     ["max-skills", gold, "✦", "究極の成長", "Peak Development", "1人のプレイヤーで全スキルを最大まで強化する", "Max out every skill upgrade on one player", "skills", skillLevels],
     ["all-weapons", silver, "⋈", "完全武装", "Fully Armed", "同じ攻略データで全{weapons}種類の武器を入手する", "Obtain all {weapons} weapons in one save", "weapons", EXPEDITION_WEAPON_IDS.length],
-    ["one-max-weapon", silver, "◆", "愛用の一品", "A Trusted Weapon", "いずれかの武器を最大まで強化する", "Max out any Expedition weapon", "maxWeapons", 1],
+    ["one-max-weapon", silver, "◆", "愛用の一品", "A Trusted Weapon", "いずれかの武器を最大まで強化する", "Max out any weapon", "maxWeapons", 1],
     ["wealth", silver, "◉", "大富豪", "Tycoon", "所持コインが1000枚に到達する", "Hold 1,000 coins", "coins", 1000],
     ["all-max-weapons", gold, "❖", "武器を極めし者", "Arsenal Master", "同じ攻略データで全{weapons}種類の武器を最大まで強化する", "Max out all {weapons} weapons in one save", "maxWeapons", EXPEDITION_WEAPON_IDS.length],
     ["parry-hundred", bronze, "↩", "反撃の始まり", "First Counteroffensive", "累計100回パリィする", "Parry 100 times", "parries", 100],
@@ -43,20 +43,16 @@ const achievements = (() => {
     ["kills-ten-thousand", gold, "✹", "百戦錬磨", "Battle Tested", "累計10000体の敵を撃破する", "Defeat 10,000 enemies", "kills", 10000],
     ["flawless-region", gold, "◎", "完璧な戦い", "Flawless Battle", "BASTION・PHANTOM・OVERSEERのいずれかを、味方全員がノーダメージで撃破する", "Defeat BASTION, PHANTOM or OVERSEER without any player taking damage"],
     ["one-hp-boss", silver, "♡", "危機一髪", "Close Call", "生存者の残りHPが1以下の状態でボスを撃破する", "Defeat a boss with a surviving player at 1 HP or less"],
-    ["coop-clear", silver, "∞", "相棒", "Partners", "2人協力でEXPEDITIONをクリアする", "Clear EXPEDITION in two-player co-op"],
+    ["coop-clear", silver, "∞", "相棒", "Partners", "2人協力で本編をクリアする", "Clear the story in two-player co-op"],
     ["revive", bronze, "✚", "まだ終わっていない", "Not Over Yet", "協力プレイでインタラクトして仲間を蘇生する", "Revive a partner by interacting in co-op"],
-    ["campaign-clear", silver, "⚐", "作戦完了", "Mission Complete", "{campaign}をクリアする", "Clear {campaign}"],
-    ["endless-one", bronze, "Ⅰ", "終わりなき戦場", "Endless Battlefield", "{endless}の1周目をクリアする", "Clear the first loop of {endless}", "endlessLoops", 1],
-    ["endless-three", gold, "≋", "永遠の戦士", "Eternal Warrior", "{endless}の3周目をクリアする", "Clear the third loop of {endless}", "endlessLoops", 3],
-    ["shield-boss", bronze, "⬡", "盾こそ武器", "The Shield Is the Weapon", "{shield}で初めてボスを撃破する", "Defeat a boss in {shield}"],
-    ["shield-clear", gold, "⬟", "反射の極意", "Master of Reflection", "{shield}をクリアする", "Clear {shield}"],
-    ["duel-win", bronze, "⚒", "決闘者", "Duelist", "{duel}で初めて勝利する", "Win a match in {duel}"],
-    ["duel-sweep", bronze, "≡", "圧倒的勝利", "Clean Sweep", "{duel}で3対0の勝利を収める", "Win 3–0 in {duel}"],
-    ["range-upgrade", bronze, "⊙", "準備万端", "Ready for Anything", "{range}で初めて強化を購入する", "Buy an upgrade in {range}"],
     ["protocol", platinum, "★", "RETURN PROTOCOL", "RETURN PROTOCOL", "ほかの{others}個の実績をすべて解除する", "Unlock all other {others} achievements", "completion"],
     ["revenant-cycle-seven", gold, "✷", "伝説を超えし者", "Beyond the Legend", "NG+7以上でREVENANTを撃破する", "Defeat REVENANT in NG+7 or higher", null, null, true]
   ].map(([id, rank, icon, ja, en, conditionJa, conditionEn, metric, goal, hidden]) =>
     ({ id, rank, icon, title: [ja, en], condition: [conditionJa, conditionEn], metric, goal, hidden }));
+  // Keep Ver.1.x unlock timestamps in the same storage record for rollback.
+  const retiredIds = ["campaign-clear","endless-one","endless-three","shield-boss",
+    "shield-clear","duel-win","duel-sweep","range-upgrade"];
+  const completionIds = definitions.filter(entry=>entry.id!=="protocol").map(entry=>entry.id);
   const byId = new Map(definitions.map(entry => [entry.id, entry]));
   const byMetric = new Map();
   for (const entry of definitions) {
@@ -66,7 +62,6 @@ const achievements = (() => {
   }
   const killedEnemies = new WeakSet();
   const reflectedShots = new WeakSet();
-  const beamAttempts = new WeakMap();
   const dialog = document.getElementById("achievementsDialog");
   const toast = document.getElementById("achievementToast");
   const list = document.getElementById("achievementList");
@@ -87,14 +82,14 @@ const achievements = (() => {
   function read() {
     const result = { unlocked: {}, progress: {} };
     try {
-      const value = JSON.parse(localStorage.getItem(storageKey) || "{}");
-      for (const entry of definitions) {
-        const timestamp = value?.unlocked?.[entry.id];
+      const value = JSON.parse(profileStorage.getItem(storageKey) || "{}");
+      for (const id of [...byId.keys(), ...retiredIds]) {
+        const timestamp = value?.unlocked?.[id];
         if (Number.isFinite(timestamp) && timestamp > 0 && timestamp <= 8640000000000000) {
-          result.unlocked[entry.id] = timestamp;
+          result.unlocked[id] = timestamp;
         }
       }
-      for (const metric of byMetric.keys()) {
+      for (const metric of [...byMetric.keys(), "endlessLoops"]) {
         const amount = value?.progress?.[metric];
         if (Number.isSafeInteger(amount) && amount >= 0) result.progress[metric] = amount;
       }
@@ -120,25 +115,33 @@ const achievements = (() => {
   function flush() {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    if (!Object.values(pending).some(values => Object.keys(values).length)) return;
+    if (!Object.values(pending).some(values => Object.keys(values).length)) return true;
     data = merge(read());
     for (const metric of Object.keys(pending.counts)) checkMetric(metric);
     checkPlatinum();
     try {
-      localStorage.setItem(storageKey, JSON.stringify(data));
+      profileStorage.setItem(storageKey, JSON.stringify(data));
       pending.unlocked = {};
       pending.progress = {};
       pending.counts = {};
       clearTimeout(saveTimer);
       saveTimer = 0;
+      return true;
     } catch {
       clearTimeout(saveTimer);
       saveTimer = 0;
+      return false;
     }
   }
 
+  function unlockedTotal(ids = byId.keys()) {
+    let count = 0;
+    for (const id of ids) if (data.unlocked[id]) count++;
+    return count;
+  }
+
   function checkPlatinum() {
-    if (!data.unlocked.protocol && Object.keys(data.unlocked).length === definitions.length - 1) unlock("protocol");
+    if (completionIds.every(id=>data.unlocked[id])) unlock("protocol");
   }
 
   function unlock(id) {
@@ -175,7 +178,7 @@ const achievements = (() => {
 
   function eligible() {
     const state = game.expedition;
-    return game.mode !== "expedition" || (!EXP_DEV && !state?.lab && !state?.race?.invalid && !state?.story.achievementIneligible);
+    return (!EXP_DEV && !state?.lab && !state?.race?.invalid && !state?.story.achievementIneligible);
   }
 
   function playerProgress(progress) {
@@ -227,8 +230,6 @@ const achievements = (() => {
     count("kills");
     if (enemy.type !== "boss") return;
     if (game.players.some(player => !player.dead && player.hp > 0 && player.hp <= 1)) unlock("one-hp-boss");
-    if (game.mode === "shield") unlock("shield-boss");
-    if (game.mode !== "expedition") return;
     const id = enemy.bossId;
     const shared = game.expedition;
     if (id === "tutorial" && !shared.rematch && !shared.bosses.includes(id)) {
@@ -250,18 +251,6 @@ const achievements = (() => {
     count("parries");
   }
 
-  function startBeam(enemy) {
-    beamAttempts.set(enemy, {});
-  }
-
-  function parryBeam(enemy, player) {
-    const attempt = beamAttempts.get(enemy);
-    if (attempt) {
-      parry(attempt);
-      if (game.expedition?.lab && player) expTestLab.parry(player, attempt);
-    }
-  }
-
   function bossEncounter(enemy, restoring) {
     encounter = eligible() && Object.hasOwn(regions, enemy.bossId) && !restoring
       ? { enemy, damaged: game.players.some(player => player.dead) } : null;
@@ -269,19 +258,6 @@ const achievements = (() => {
 
   function markDamage() {
     if (encounter) encounter.damaged = true;
-  }
-
-  function waveClear(mode, wave) {
-    if (mode === "endless") highWater("endlessLoops", Math.floor(wave / MAX_WAVE));
-  }
-
-  function modeClear(mode, loserScore) {
-    if (mode === "campaign") unlock("campaign-clear");
-    if (mode === "shield") unlock("shield-clear");
-    if (mode === "duel") {
-      unlock("duel-win");
-      if (loserScore === 0) unlock("duel-sweep");
-    }
   }
 
   function award(id) {
@@ -313,12 +289,6 @@ const achievements = (() => {
       const saved = readExpRun(index).data;
       if (saved) inspectSave(saved.shared, saved.players);
     }
-    if (readCheckpoint("campaign")?.wave === MAX_WAVE) unlock("campaign-clear");
-    waveClear("endless", readCheckpoint("endless")?.wave || 0);
-    for (const entry of loadAllRankingEntries()) {
-      if (entry.mode === "endless" && entry.wave > 0) waveClear("endless", entry.wave - 1);
-      if (entry.mode === "shield" && entry.wave > 3) unlock("shield-boss");
-    }
     checkPlatinum();
     const restored = retroCount;
     retroCount = null;
@@ -328,13 +298,30 @@ const achievements = (() => {
     }
   }
 
+  function useProfile() {
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    pending.unlocked = {};
+    pending.progress = {};
+    pending.counts = {};
+    clearTimeout(toastTimer);
+    toastTimer = 0;
+    toast.replaceChildren();
+    toast.classList.remove("is-visible");
+    queue.length = 0;
+    encounter = null;
+    data = read();
+    retroactive();
+    renderProfileTrophy();
+  }
+
   function title(entry) {
     return expText(...entry.title);
   }
 
   function condition(entry) {
-    const values = { rooms: FIELD_ROOMS.length, weapons: EXPEDITION_WEAPON_IDS.length, others: definitions.length - 1 };
-    return expText(...entry.condition).replace(/\{(\w+)\}/g, (_, key) => values[key] ?? t("option.mode." + key));
+    const values = { rooms: FIELD_ROOMS.length, weapons: EXPEDITION_WEAPON_IDS.length, others: completionIds.length };
+    return expText(...entry.condition).replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
   }
 
   function rankText(rank) {
@@ -402,8 +389,8 @@ const achievements = (() => {
         } else if (entry.hidden) {
           detail.textContent = expText("隠し実績です", "This is a hidden achievement.");
         } else {
-          const total = entry.goal ?? (entry.metric === "completion" ? definitions.length - 1 : 1);
-          const amount = entry.metric === "completion" ? Object.keys(data.unlocked).length : data.progress[entry.metric] || 0;
+          const total = entry.goal ?? (entry.metric === "completion" ? completionIds.length : 1);
+          const amount = entry.metric === "completion" ? unlockedTotal(completionIds) : data.progress[entry.metric] || 0;
           detail.textContent = expText("進捗 ", "Progress ") + Math.min(amount, total).toLocaleString() + " / " + total.toLocaleString();
         }
       }
@@ -415,7 +402,7 @@ const achievements = (() => {
 
   function render() {
     const total = definitions.length;
-    const unlocked = Object.keys(data.unlocked).length;
+    const unlocked = unlockedTotal();
     const rate = Math.floor(unlocked * 100 / total);
     document.getElementById("achievementHeading").textContent = expText("実績", "Achievements");
     document.getElementById("achievementClose").textContent = expText("戻る", "Back");
@@ -526,8 +513,8 @@ const achievements = (() => {
   }
 
   function trophyRank() {
-    const count = Object.keys(data.unlocked).length;
-    return count === definitions.length ? platinum : count >= 20 ? gold : count >= 10 ? silver : bronze;
+    const count = unlockedTotal();
+    return count === definitions.length ? platinum : count >= 16 ? gold : count >= 8 ? silver : bronze;
   }
 
   function drawTrophy(ctx, x, y) {
@@ -560,6 +547,17 @@ const achievements = (() => {
     ctx.restore();
   }
 
+  function renderProfileTrophy() {
+    const canvas = document.getElementById("profileTrophy");
+    const context = canvas.getContext("2d");
+    context.clearRect(0,0,canvas.width,canvas.height);
+    drawTrophy(context,canvas.width/2,canvas.height-14);
+    const label = document.getElementById("profileTrophyLabel");
+    const rank = trophyRank();
+    label.dataset.rank = rank;
+    label.textContent = rankText(rank) + " · " + unlockedTotal() + " / " + definitions.length;
+  }
+
   function initialize() {
     document.getElementById("achievementOpen").addEventListener("click", () => open());
     document.getElementById("achievementClose").addEventListener("click", close);
@@ -584,15 +582,16 @@ const achievements = (() => {
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
     window.addEventListener("storage", event => {
-      if (event.key !== storageKey) return;
+      if (event.key !== profileKey(storageKey)) return;
       data = merge(read());
       checkPlatinum();
       if (dialog.open) render();
+      if (titleSettings.open && titleSettings.dataset.tab === "profile") renderProfileTrophy();
     });
     retroactive();
   }
 
-  return { initialize, isOpen: () => dialog.open, open, pollPads, suppressAxes, drawTrophy,
-    award, playerProgress, wallet, weapons, mods, chests, rooms, enemyDefeated, parry, startBeam, parryBeam,
-    bossEncounter, markDamage, modeClear, waveClear };
+  return { initialize, flush, useProfile, isOpen: () => dialog.open, open, pollPads, suppressAxes, drawTrophy, renderProfileTrophy, inspectSave,
+    award, playerProgress, wallet, weapons, mods, chests, rooms, enemyDefeated, parry,
+    bossEncounter, markDamage };
 })();

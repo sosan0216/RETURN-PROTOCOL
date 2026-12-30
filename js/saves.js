@@ -2,15 +2,10 @@
 
 // Local storage, player presets, checkpoints, Expedition slots and time attack records.
 
-const CAMPAIGN_SAVE_KEY = "return-protocol.campaign-checkpoint";
-const ENDLESS_SAVE_KEY = "return-protocol.endless-checkpoint";
 const PLAYER_NAME_STORAGE_KEY = "return-protocol.player-name";
 const PLAYER_PRESETS_STORAGE_KEY = "return-protocol.player-presets.v1";
-const RANKINGS_STORAGE_KEY = "return-protocol.local-rankings.v1";
 const RANKING_LIMIT_PER_MODE = 50;
 const LANGUAGE_STORAGE_KEY = "return-protocol.language.v1";
-const CHECKPOINT_SAVE_VERSION = 1;
-
 function normalizePlayerName(value) {
   const cleaned = String(value || "")
     .replace(/[\u0000-\u001f\u007f]/g, "")
@@ -34,11 +29,24 @@ function saveLanguagePreference(value, storage = localStorage) {
   return language;
 }
 
-function copyKeyBindings(source = keyBindings) {
+function copyKeyBindings(source) {
   return JSON.parse(JSON.stringify(source));
 }
 
 const AUTO_AIM_MODES_KEY = "returnProtocol.autoAimModes";
+const ACTIVE_CONTROLS_KEY = "return-protocol.active-controls.v1";
+
+function loadActiveControls() {
+  try { return cleanExpBindings(JSON.parse(profileStorage.getItem(ACTIVE_CONTROLS_KEY))); }
+  catch { return cleanExpBindings(); }
+}
+
+function persistActiveControls() {
+  try {
+    profileStorage.setItem(ACTIVE_CONTROLS_KEY, JSON.stringify(expBindings));
+    return true;
+  } catch { return false; }
+}
 
 function cleanAutoAimModes(saved) {
   return Object.fromEntries(["keyboard", "gamepad"].map(device => [device,
@@ -46,68 +54,22 @@ function cleanAutoAimModes(saved) {
 }
 
 function loadAutoAimModes() {
-  try { return cleanAutoAimModes(JSON.parse(localStorage.getItem(AUTO_AIM_MODES_KEY))); }
+  try { return cleanAutoAimModes(JSON.parse(profileStorage.getItem(AUTO_AIM_MODES_KEY))); }
   catch { return cleanAutoAimModes(); }
 }
 
 function saveAutoAimModes() {
-  try { localStorage.setItem(AUTO_AIM_MODES_KEY, JSON.stringify(autoAimModes)); } catch {}
+  try { profileStorage.setItem(AUTO_AIM_MODES_KEY, JSON.stringify(autoAimModes)); } catch {}
 }
 
 function cleanPlayerPreset(value) {
-  const cleaned = {
-    autoAimModes: cleanAutoAimModes(value?.autoAimModes),
-    expedition: cleanExpBindings(value?.expedition),
-    keyBindings: copyKeyBindings(DEFAULT_KEY_BINDINGS),
-    gamepadBindings: JSON.parse(JSON.stringify(DEFAULT_GAMEPAD_BINDINGS)),
-    controlTypes: { p1: "keyboard", p2: "keyboard" },
-    touchLayout: JSON.parse(JSON.stringify(DEFAULT_TOUCH_LAYOUT))
-  };
-  if (!value || typeof value !== "object") return cleaned;
-  if (["keyboard", "gamepad", "touch"].includes(value.controlTypes?.p1)) {
-    cleaned.controlTypes.p1 = value.controlTypes.p1;
-  }
-  if (["keyboard", "gamepad"].includes(value.controlTypes?.p2)) {
-    cleaned.controlTypes.p2 = value.controlTypes.p2;
-  }
-  for (const playerKey of ["p1", "p2"]) {
-    for (const action of KEY_ACTIONS) {
-      const code = value.keyBindings?.[playerKey]?.[action.id];
-      if (typeof code === "string" && code.length > 0 && code.length <= 40) {
-        cleaned.keyBindings[playerKey][action.id] = code;
-      }
-    }
-    for (const action of GAMEPAD_ACTIONS) {
-      const button = value.gamepadBindings?.[playerKey]?.[action.id];
-      if (Number.isSafeInteger(button) && button >= 0 && button <= 31) {
-        cleaned.gamepadBindings[playerKey][action.id] = button;
-      }
-    }
-  }
-  const oldKeys = value.keyBindings?.p1;
-  cleaned.keyBindings.p1.legacyMouse = !!oldKeys && (oldKeys.legacyMouse ?? oldKeys.fire !== "Mouse0") === true;
-  const oldTouch = value.touchLayout;
-  cleaned.touchLayout.legacyPlacement = !!oldTouch && (oldTouch.legacyPlacement ?? !oldTouch.map) === true;
-  for (const [key, fallback] of Object.entries(DEFAULT_TOUCH_LAYOUT).filter(([, position]) => typeof position === "object")) {
-    const position = value.touchLayout?.[key];
-    if (Number.isFinite(position?.x) && Number.isFinite(position?.y)) {
-      cleaned.touchLayout[key] = {
-        x: clamp(position.x, 0, 1),
-        y: clamp(position.y, 0, 1)
-      };
-    } else {
-      cleaned.touchLayout[key] = { ...fallback };
-    }
-    cleaned.touchLayout[key].size = touchSizePercent(Number.isFinite(position?.size) ? position : fallback);
-  }
-  cleaned.touchLayout.fire.showButton=value.touchLayout?.fire?.showButton===true;
-  cleaned.touchLayout.fire.standardFire=layoutUsesStandardFire(value.touchLayout?.fire);
-  return cleaned;
+  return { ...value, autoAimModes: cleanAutoAimModes(value?.autoAimModes),
+    expedition: cleanExpBindings(value?.expedition) };
 }
 
 function loadPlayerPresets() {
   try {
-    const saved = JSON.parse(localStorage.getItem(PLAYER_PRESETS_STORAGE_KEY) || "{}");
+    const saved = JSON.parse(profileStorage.getItem(PLAYER_PRESETS_STORAGE_KEY) || "{}");
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return Object.create(null);
     return Object.assign(Object.create(null), Object.fromEntries(Object.entries(saved).slice(0, 100).map(([name, value]) => [
       normalizePlayerName(name), cleanPlayerPreset(value)
@@ -119,18 +81,17 @@ function loadPlayerPresets() {
 
 function persistPlayerPresets() {
   try {
-    localStorage.setItem(PLAYER_PRESETS_STORAGE_KEY, JSON.stringify(playerPresets));
+    profileStorage.setItem(PLAYER_PRESETS_STORAGE_KEY, JSON.stringify(playerPresets));
     return true;
   } catch {
-    playerPresetStatus.textContent = "保存容量が足りず、プリセットを保存できませんでした。";
-    keyConfigStatus.textContent = "保存容量が足りず、プリセットを保存できませんでした。";
+    playerPresetStatus.textContent = expText("プリセットを保存できませんでした。空き容量をご確認ください。",
+      "Could not save the preset. Check available browser storage.");
     return false;
   }
 }
 
 function currentPreset(expedition = expBindings, aimModes = autoAimModes) {
-  return copyKeyBindings({ keyBindings, gamepadBindings, touchLayout,
-    controlTypes: normalDevices, expedition, autoAimModes: aimModes });
+  return copyKeyBindings({ ...playerPresets[activePresetName], expedition, autoAimModes:aimModes });
 }
 
 function updateActivePlayerPreset() {
@@ -145,136 +106,46 @@ function saveCurrentPlayerPreset() {
   activePresetName = name;
   if (!persistPlayerPresets()) return;
   refreshPlayerPresetOptions(name);
-  playerPresetStatus.textContent = `「${name}」の操作方法、キー、コントローラー、スマホ配置を保存しました。`;
-  keyConfigStatus.textContent = `「${name}」のキーとスマホ配置を保存しました。`;
-  gamepadConfigStatus.textContent = `「${name}」のコントローラー設定を含むプリセットを保存しました。`;
-  touchConfigStatus.textContent = `「${name}」のキーとスマホ配置を保存しました。`;
+  playerPresetStatus.textContent = expText(`「${name}」の操作設定を保存しました。`, `Saved controls for ${name}.`);
 }
 
 function loadPlayerPreset(name) {
   const preset = playerPresets[name];
   if (!preset) return false;
   const clean = cleanPlayerPreset(preset);
-  keyBindings = clean.keyBindings;
-  gamepadBindings = clean.gamepadBindings;
   autoAimModes = clean.autoAimModes;
-  touchLayout = clean.touchLayout;
-  normalDevices = clean.controlTypes;
   expBindings = clean.expedition;
-  showModeDevices();
-  updateModeOptions();
+  persistActiveControls();
+  saveAutoAimModes();
   activePresetName = name;
   playerNameInput.value = name;
   syncTitlePlayerBadge();
-  try { localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name); } catch {}
+  try { profileStorage.setItem(PLAYER_NAME_STORAGE_KEY, name); } catch {}
   refreshPlayerPresetOptions(name);
-  renderKeyConfig();
-  renderGamepadConfig();
-  renderTouchPreview();
   applyMobileTouchLayout();
-  keyConfigStatus.textContent = `「${name}」のキーとスマホ配置を読み込みました。`;
-  gamepadConfigStatus.textContent = `「${name}」のコントローラー設定を読み込みました。`;
-  touchConfigStatus.textContent = `「${name}」のキーとスマホ配置を読み込みました。`;
-  playerPresetStatus.textContent = `「${name}」の操作方法、キー、コントローラー、スマホ配置を呼び出しました。`;
+  playerPresetStatus.textContent = expText(`「${name}」の操作設定を呼び出しました。`, `Loaded controls for ${name}.`);
   return true;
 }
 
-function rankEntryOrder(a, b) {
-  return b.score - a.score
-    || (b.wave ?? -1) - (a.wave ?? -1)
-    || a.deaths - b.deaths
-    || a.completedAt.localeCompare(b.completedAt);
-}
-
-function isValidRankingEntry(entry) {
-  return !!entry && entry.schemaVersion === 1
-    && typeof entry.id === "string"
-    && (entry.playerName === undefined || typeof entry.playerName === "string")
-    && Object.prototype.hasOwnProperty.call(RANKING_MODE_LABELS, entry.mode)
-    && Number.isSafeInteger(entry.score) && entry.score >= 0
-    && (entry.wave === null || Number.isSafeInteger(entry.wave) && entry.wave >= 0)
-    && Number.isSafeInteger(entry.deaths) && entry.deaths >= 0
-    && typeof entry.completedAt === "string" && Number.isFinite(Date.parse(entry.completedAt))
-    && Array.isArray(entry.players) && entry.players.length > 0 && entry.players.length <= 2
-    && entry.players.every((player) => player && [1, 2].includes(player.id)
-      && player.upgrades && typeof player.upgrades === "object");
-}
-
-function loadRankingEntries(mode) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(RANKINGS_STORAGE_KEY) || "[]");
-    if (!Array.isArray(saved)) return [];
-    return saved.filter((entry) => isValidRankingEntry(entry) && entry.mode === mode)
-      .sort(rankEntryOrder).slice(0, RANKING_LIMIT_PER_MODE);
-  } catch {
-    return [];
-  }
-}
-
-function loadAllRankingEntries() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(RANKINGS_STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved.filter(isValidRankingEntry) : [];
-  } catch {
-    return [];
-  }
-}
-
-function submitRankingResult(result) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(RANKINGS_STORAGE_KEY) || "[]");
-    const allEntries = Array.isArray(saved) ? saved.filter((entry) =>
-      isValidRankingEntry(entry)
-    ) : [];
-    const modeEntries = [...allEntries.filter((entry) => entry.mode === result.mode), result]
-      .sort(rankEntryOrder).slice(0, RANKING_LIMIT_PER_MODE);
-    const otherModes = allEntries.filter((entry) => entry.mode !== result.mode);
-    localStorage.setItem(RANKINGS_STORAGE_KEY, JSON.stringify([...otherModes, ...modeEntries]));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function snapshotRunPlayer(player) {
-  return {
-    id: player.id,
-    upgrades: Object.fromEntries(Object.keys(UPGRADE_ITEMS).map((itemId) => [
-      itemId, Number.isSafeInteger(player.upgrades[itemId]) ? player.upgrades[itemId] : 0
-    ])),
-    passiveSkill: player.passiveSkill,
-    activeSkill: player.activeSkill
-  };
-}
-
-function recordFinishedRun() {
-  if (game.expedition?.lab || game.rankingResultRecorded
-    || !Object.prototype.hasOwnProperty.call(RANKING_MODE_LABELS, game.mode)) return;
-  game.rankingResultRecorded = true;
-  const result = {
-    schemaVersion: 1,
-    id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    mode: game.mode,
-    playerName: getPlayerDisplayName(),
-    score: Math.max(0, Math.floor(game.score)),
-    wave: ["duel", "range"].includes(game.mode) ? null : game.wave,
-    deaths: game.deaths,
-    completedAt: new Date().toISOString(),
-    players: game.players.map(snapshotRunPlayer)
-  };
-  if (!submitRankingResult(result)) {
-    rankingStatus.textContent = "保存容量が足りず、今回の記録を保存できませんでした。";
-  }
+function readRaceHistory(key) {
+  try{
+    const stored=JSON.parse(localStorage.getItem(key)||"[]");
+    if(Array.isArray(stored))return stored;
+  }catch{}
+  return [];
 }
 
 function raceRows(count,version=RACE_RULE_VERSION){
-  let rows=[];
-  try{
-    const stored=JSON.parse(localStorage.getItem(bestKey(count,version)+".history")||"[]");
-    if(Array.isArray(stored))rows=stored;
-  }catch{}
+  const key=bestKey(count,version);
+  const rows=readRaceHistory(key+".history");
+  try {
+    for (const entry of storageKeysWithPrefix(key+".record.")) {
+      try { rows.push(JSON.parse(localStorage.getItem(entry))); } catch {}
+    }
+  } catch {}
   // Include the pre-leaderboard PB once, even before another run is completed.
-  const best=bestRace(count,version);
+  let best;
+  try { best=JSON.parse(localStorage.getItem(key)); } catch {}
   if(best&&!rows.some(r=>r?.date===best.date&&r.ms===best.ms))rows.push(best);
   return rows.filter(r=>r?.count===count&&(r.ruleVersion??LEGACY_RACE_RULE_VERSION)===version&&Number.isSafeInteger(r.ms)&&r.ms>=0
     &&Array.isArray(r.names)&&r.names.every(n=>typeof n==="string")&&Array.isArray(r.splits)
@@ -286,135 +157,6 @@ function fastestRuns(rows){
     .slice(0,RANKING_LIMIT_PER_MODE);
 }
 
-function checkpointStorageKey(mode) {
-  if (mode === "campaign") return CAMPAIGN_SAVE_KEY;
-  if (mode === "endless") return ENDLESS_SAVE_KEY;
-  return null;
-}
-
-function isValidCheckpoint(save, mode) {
-  const validWave = Number.isSafeInteger(save?.wave)
-    && (mode === "endless" && save.wave === 0 || save.wave >= 3 && save.wave % 3 === 0);
-  if (!save || save.version !== CHECKPOINT_SAVE_VERSION || save.mode !== mode
-    || !validWave
-    || !Number.isSafeInteger(save.score) || save.score < 0 || !Array.isArray(save.players)
-    || save.deaths !== undefined && (!Number.isSafeInteger(save.deaths) || save.deaths < 0)
-    || save.players.length < 1 || save.players.length > 2
-    || mode === "endless" && save.endlessDeaths !== undefined
-      && (!Number.isSafeInteger(save.endlessDeaths) || save.endlessDeaths < 0 || save.endlessDeaths > 2)) return false;
-  const playerIds = new Set();
-  for (const player of save.players) {
-    if (!player || ![1, 2].includes(player.id) || playerIds.has(player.id)
-      || !["keyboard", "gamepad", "touch"].includes(player.controlType)
-      || player.controlType === "touch" && player.id !== 1
-      || !(player.gamepadSlot === null || Number.isSafeInteger(player.gamepadSlot) && player.gamepadSlot >= 0)
-      || !Number.isSafeInteger(player.healCharges) || player.healCharges < 0 || player.healCharges > 2
-      || !Number.isSafeInteger(player.shields) || player.shields < 0
-      || !Number.isSafeInteger(player.coins) || player.coins < 0
-      || !player.upgrades || typeof player.upgrades !== "object"
-      || !player.shopPurchases || typeof player.shopPurchases !== "object"
-      || Array.isArray(player.shopPurchases)
-      || !(player.passiveSkill === null || Object.prototype.hasOwnProperty.call(PASSIVE_SKILLS, player.passiveSkill))
-      || !(player.activeSkill === null || Object.prototype.hasOwnProperty.call(ACTIVE_SKILLS, player.activeSkill))) return false;
-    if (!Object.keys(UPGRADE_ITEMS).every((key) =>
-      Number.isSafeInteger(player.upgrades[key]) && player.upgrades[key] >= 0
-    )) return false;
-    if (!Object.values(player.shopPurchases).every((count) =>
-      Number.isSafeInteger(count) && count >= 0
-    )) return false;
-    playerIds.add(player.id);
-  }
-  return playerIds.has(1);
-}
-
-function readCheckpoint(mode) {
-  const key = checkpointStorageKey(mode);
-  if (!key) return null;
-  checkpointSaveIssue = "";
-  try {
-    const serialized = localStorage.getItem(key);
-    if (!serialized) return null;
-    const save = JSON.parse(serialized);
-    if (!isValidCheckpoint(save, mode)) {
-      checkpointSaveIssue = `${checkpointModeName(mode)}のセーブデータが破損しているため、読み込めません。`;
-      return null;
-    }
-    return save;
-  } catch (error) {
-    checkpointSaveIssue = `${checkpointModeName(mode)}のセーブデータを読み込めません: ${error.message}`;
-    return null;
-  }
-}
-
-const TITLE_MODE_KEY = "rp.title.mode";
-
-function saveCheckpoint() {
-  checkpointState = {
-    version: CHECKPOINT_SAVE_VERSION,
-    mode: game.mode,
-    wave: game.wave,
-    score: game.score,
-    deaths: game.deaths,
-    endlessDeaths: game.mode === "endless" ? game.endlessDeaths : 0,
-    players: game.players.map((player) => ({
-      id: player.id,
-      controlType: player.controlType,
-      gamepadSlot: player.gamepadSlot,
-      healCharges: player.healCharges,
-      shields: player.shields,
-      coins: player.coins,
-      upgrades: { ...player.upgrades },
-      shopPurchases: { ...player.shopPurchases },
-      passiveSkill: player.passiveSkill,
-      activeSkill: player.activeSkill
-    }))
-  };
-  const key = checkpointStorageKey(game.mode);
-  if (!key) return;
-  try {
-    localStorage.setItem(key, JSON.stringify(checkpointState));
-  } catch (error) {
-    checkpointSaveIssue = `${checkpointModeName(game.mode)}のチェックポイントを保存できません: ${error.message}`;
-    setCheckpointSaveStatus(checkpointSaveIssue);
-    if (game.state === "shop" && !shopMessage.textContent.includes(checkpointSaveIssue)) {
-      shopMessage.textContent += ` ${checkpointSaveIssue}`;
-    }
-    return;
-  }
-  checkpointSaveIssue = "";
-  updateCheckpointStartOptions();
-  const nextWaveStatus = game.mode === "endless"
-    ? `LOOP ${endlessLoopForWave(game.wave + 1)} / WAVE ${endlessWaveInCycle(game.wave + 1)}`
-    : game.wave >= MAX_WAVE ? "クリア結果" : `WAVE ${game.wave + 1}`;
-  setCheckpointSaveStatus(`チェックポイントを自動保存しました。${nextWaveStatus}から再開できます。`);
-  const savedMessage = "チェックポイントを自動保存しました。";
-  if (game.state === "shop" && !shopMessage.textContent.includes(savedMessage)) {
-    shopMessage.textContent += ` ${savedMessage}`;
-  }
-}
-
-function saveEndlessDeathCount() {
-  if (game.mode !== "endless" || !checkpointState) return;
-  checkpointState.endlessDeaths = game.endlessDeaths;
-  checkpointState.deaths = game.deaths;
-  try {
-    localStorage.setItem(checkpointStorageKey("endless"), JSON.stringify(checkpointState));
-  } catch (error) {
-    checkpointSaveIssue = `エンドレスの復活回数を保存できません: ${error.message}`;
-    setCheckpointSaveStatus(checkpointSaveIssue);
-  }
-}
-
-function saveCampaignDeathCount() {
-  if (game.mode !== "campaign" || !checkpointState) return;
-  checkpointState.deaths = game.deaths;
-  try {
-    localStorage.setItem(checkpointStorageKey("campaign"), JSON.stringify(checkpointState));
-  } catch (error) {
-    checkpointSaveIssue = `繧ｭ繝｣繝ｳ繝壹・繝ｳ縺ｮ豁ｻ莠｡蝗樊焚繧剃ｿ晏ｭ倥〒縺阪∪縺帙ｓ: ${error.message}`;
-    setCheckpointSaveStatus(checkpointSaveIssue);
-  }
-}
 function raceClock(ms){
   const pad=n=>String(Math.floor(n)).padStart(2,"0");
   return [pad(ms/3600000),pad(ms/60000%60),pad(ms/1000%60)].join(":")+"."+String(Math.floor(ms%1000)).padStart(3,"0");
@@ -428,7 +170,7 @@ function bestKey(count,version=RACE_RULE_VERSION){
 }
 function bestRace(count,version=RACE_RULE_VERSION){
   try{
-    const record=JSON.parse(localStorage.getItem(bestKey(count,version)));
+    const record=JSON.parse(profileStorage.getItem(bestKey(count,version)));
     if(record?.count===count&&(record.ruleVersion??LEGACY_RACE_RULE_VERSION)===version
       &&Number.isSafeInteger(record.ms)&&record.ms>=0)return record;
   }catch{}
@@ -443,14 +185,13 @@ function recordSplit(s,id){
   if(r.invalid)return;
   const count=game.players.length,version=r.ruleVersion,previous=bestRace(count,version);
   if(previous)r.diff=ms-previous.ms;
-  const record={ms,count,ruleVersion:version,date:new Date().toISOString(),names:game.players.map(p=>p.expName),
+  const record={ms,count,ruleVersion:version,date:new Date().toISOString(),profileId:activeProfileId,names:game.players.map(p=>p.expName),
     order:r.splits.map(split=>split.id),splits:r.splits,deaths:s.run.deaths};
   try{
-    const history=fastestRuns([...raceRows(count,version),record]);
-    localStorage.setItem(bestKey(count,version)+".history",JSON.stringify(history));
+    localStorage.setItem(bestKey(count,version)+".record."+newProfileId(),JSON.stringify(record));
   }catch{r.error=true}
   if(previous&&r.diff>=0)return;
-  try{localStorage.setItem(bestKey(count,version),JSON.stringify(record));r.best=true}catch{r.error=true}
+  try{profileStorage.setItem(bestKey(count,version),JSON.stringify(record));r.best=true}catch{r.error=true}
 }
 
 // Only durable fields cross the checkpoint boundary. Never serialize live entities.
@@ -463,10 +204,6 @@ const expSlotKeys = [EXP_SAVE_KEY, ...[1,2,3].map(i => EXP_SAVE_KEY + ".manual."
 const autoSlots=[0,4,5];
 const autoFor=slot=>autoSlots.includes(slot)?slot:autoSlots[slot-1];
 const slotLabel=slot=>autoSlots.includes(slot)?"AUTO 0"+(autoSlots.indexOf(slot)+1):"MANUAL 0"+slot;
-function latestAuto(){
-  return autoSlots.map(slot=>readExpRun(slot)).filter(r=>r.data)
-    .sort((a,b)=>b.data.savedAt-a.data.savedAt)[0] || readExpRun(0);
-}
 const expMigrations = {
   10(data) {
     for (const visit of Object.values(data.shared.roomStates)) {
@@ -575,13 +312,13 @@ function expSnapshot() {
       const { slots, activeSlot, ammo, grenades } = p.expeditionLoadout;
       // A wipe still respawns with the existing recovery rules.
       const hp = !s.race && game.state !== "lost" ? (p.dead ? 0 : Math.max(0, p.hp)) : undefined;
-      return { id: p.id, name: p.expName, progress: p.expeditionProgress, healCharges: p.healCharges, hp,
+      return { id: p.id, name: p.expName, controlType: p.controlType, progress: p.expeditionProgress, healCharges: p.healCharges, hp,
         loadout: { slots, activeSlot, ammo, grenades }, skillCharge: expeditionCards.skillChargeSnapshot(p) };
     }).concat(s.absentPartner ? [s.absentPartner] : []) };
 }
 
 function saveExpRun() {
-  if (!game.expedition || game.mode !== "expedition") return false;
+  if ((!game.expedition)) return false;
   if(game.expedition.race||game.expedition.lab||game.expedition.testGrants)return false;
   game.expedition.saveFailed = !writeExpSlot(game.expedition.autoSlot);
   return !game.expedition.saveFailed;
@@ -591,7 +328,7 @@ function writeExpSlot(slot) {
   if (!expSlotKeys[slot] || !game.expedition || game.expedition.race || game.expedition.lab || game.expedition.testGrants
     || (!autoSlots.includes(slot) && game.expedition.combatLocked)) return false;
   try {
-    localStorage.setItem(expSlotKeys[slot], JSON.stringify(expSnapshot()));
+    profileStorage.setItem(expSlotKeys[slot], JSON.stringify(expSnapshot()));
     return true;
   } catch { return false; }
 }
@@ -676,7 +413,7 @@ function validExpSave(data) {
 
 function readExpRun(slot = 0) {
   let raw;
-  try { raw = localStorage.getItem(expSlotKeys[slot]); }
+  try { raw = profileStorage.getItem(expSlotKeys[slot]); }
   catch { return { error: expSaveError(), unavailable: true }; }
   if (raw === null) return {};
   try {

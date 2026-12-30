@@ -2,13 +2,12 @@
 
 // Enemy codex, encounter tracking and attack previews.
 
-const EXP_CODEX_KEY = "returnProtocol.enemyCodex.expedition";
 let expCodexSeen;
 
 function expeditionCodexSeen() {
   if (expCodexSeen) return expCodexSeen;
   let seen;
-  try { seen = JSON.parse(localStorage.getItem(EXP_CODEX_KEY)); } catch {}
+  try { seen = JSON.parse(profileStorage.getItem(EXP_CODEX_KEY)); } catch {}
   return expCodexSeen = new Set(Array.isArray(seen) ? seen.filter(id=>typeof id==="string") : []);
 }
 
@@ -26,7 +25,7 @@ function recordExpeditionEncounters(enemies, defeated = []) {
       if (Object.hasOwn(EXP_REWARDS,id)) seen.add(id);
     }
   }
-  if (seen.size!==count) try { localStorage.setItem(EXP_CODEX_KEY,JSON.stringify([...seen])); } catch {}
+  if (seen.size!==count) try { profileStorage.setItem(EXP_CODEX_KEY,JSON.stringify([...seen])); } catch {}
 }
 
 let activeCodexDemo = null;
@@ -69,7 +68,7 @@ function paintCodexDemo(demo,elapsed) {
     rush:["接近","Approach"],shot:["直進弾","Straight shot"],homing:["追尾弾","Homing shot"],split:["分裂","Split"],
     charge:["予告後に突進","Telegraphed charge"],fan:["扇状射撃","Spread volley"],shield:["正面防御","Frontal shield"],
     repair:["回復支援","Repair support"],ring:["全方位弾","Radial volley"],delay:["時間差射撃","Delayed shot"],
-    wall:["壁で分裂する弾","Wall split"],beam:["反射ビーム","Ricochet beam"],strike:["範囲攻撃","Area strike"],
+    strike:["範囲攻撃","Area strike"],
     blink:["幻影と転移","Echoes and teleport"],slash:["扇状の斬撃","Wide slash"]
   };
   if (demo.pattern!==pattern) {
@@ -135,13 +134,6 @@ function paintCodexDemo(demo,elapsed) {
     else volley(enemyX,80,time-.55,8,0,Math.PI/4,118);
   } else if (pattern==="delay") {
     disk(105+Math.max(0,time-.3-ENEMY_CONFIG.delayed.stationaryTime)*200,80,5,time<1.3?red:accent);
-  } else if (pattern==="wall") {
-    g.fillStyle="#38516c";g.fillRect(242,12,8,136);
-    if(time<1.12)disk(80+time*145,80,6,accent);
-    else volley(241,80,time-1.12,12,Math.PI,Math.PI/6,92);
-  } else if (pattern==="beam") {
-    const path=[[77,80],[160,14],[235,145],[320,69]];
-    line(path,time>.65&&time<2.3?"#72edfc":"#476e96",time>.65&&time<2.3?8:2);
   } else if (pattern==="strike" || pattern==="slash") {
     const ringX=pattern==="slash"?125:290;
     g.fillStyle=time<1.15?"#ff596840":"#ff59689a";
@@ -194,35 +186,22 @@ function renderEnemyCodex() {
   stopCodexDemo();
   enemyCodexList.replaceChildren();
   const seen = expeditionCodexSeen();
-  expElement(enemyCodexList,"h2","","EXPEDITION");
   const expedition = expElement(enemyCodexList,"div","enemy-codex-list");
-  expElement(enemyCodexList,"h2","",expText("通常モード","Standard modes"));
-  const standard = expElement(enemyCodexList,"div","enemy-codex-list");
   const regionName = {
     east:expText("東方面","East"),west:expText("西方面","West"),south:expText("南方面","South"),north:expText("北方面","North")
   };
   for (const [id,enemy] of Object.entries(ENEMY_ARCHETYPES)) {
+    if (!seen.has(id) || !Object.hasOwn(EXP_REWARDS,id)) continue;
     const [name,behavior,tacticsJa,tacticsEn] = CODEX_TACTICS[id];
     const split = id === "splitter" || id === "enhancedSplitter";
     const traits = expText(enemy.behavior,behavior) + (id==="shielder"
       ? " "+expText("シールド耐久：","Shield durability: ")+ENEMY_CONFIG.shield.durability : "");
     const tactics = expText(tacticsJa,tacticsEn);
-    const wave = NORMAL_CODEX_BOSS_WAVES[id];
-    const modes = expText("キャンペーン・エンドレス","Campaign and Endless") +
-      ((wave && wave <= REFLECT_SURVIVAL_MAX_WAVE) || SHIELD_CODEX_ENEMIES.includes(id)
-        ? expText("・リフレクト・サバイバル"," and Reflect Survival") : "");
-    const hp = expText(enemy.hpDescription,split
-      ? (id==="enhancedSplitter" ? "8 / 4 / 1" : "6 / 3 / 1") : String(enemy.hp));
-    const stats = "HP "+hp+" / "+expText("移動速度 ","Speed ")+enemy.speed;
-    renderCodexCard(standard,"normal-"+id,expText(enemy.name,name),enemy.color,enemy.type,stats,traits,tactics,
-      modes+(wave ? " · WAVE "+wave : ""),
-      expText("基本スコア ","Base score ")+(wave ? 500 : ENEMY_REWARD[id]));
-    if (!seen.has(id) || !Object.hasOwn(EXP_REWARDS,id)) continue;
     const [xp,coins] = EXP_REWARDS[id];
     const regions = Object.keys(regionName).filter(route=>["runner","shooter"].includes(id)
       || !REGION_ROSTERS[route].allowed || REGION_ROSTERS[route].allowed.includes(id));
     renderCodexCard(expedition,"exp-"+id,expText(enemy.name,name),enemy.color,enemy.type,
-      expText("基本HP ","Base HP ")+(split ? hp : enemy.hp),traits,tactics,regions.map(route=>regionName[route]).join(" / "),
+      expText("基本HP ","Base HP ")+(split ? id==="enhancedSplitter" ? "8 / 4 / 1" : "6 / 3 / 1" : enemy.hp),traits,tactics,regions.map(route=>regionName[route]).join(" / "),
       coins+" C · "+xp+" EXP"+(split ? expText("（分裂した個体ごと）"," per split enemy") : ""));
   }
   const [bossXp,bossCoins] = EXP_REWARDS.runner;
@@ -247,12 +226,12 @@ function renderEnemyCodex() {
       expText("報酬なし","No reward"));
   }
   if (!expedition.childElementCount) expElement(expedition,"p","intro",expText(
-    "EXPEDITIONで敵に遭遇すると、ここに登録されます。","Enemies appear here after you encounter them in EXPEDITION."));
+    "敵に遭遇すると、ここに登録されます。","Enemies appear here after you encounter them."));
 }
 
 function closeEnemyCodex() {
   stopCodexDemo();
   enemyCodexPanel.classList.add("hidden");
   menu.classList.remove("hidden");
-  enemyCodexButton.focus();
+  titleMenuOpen.focus();
 }

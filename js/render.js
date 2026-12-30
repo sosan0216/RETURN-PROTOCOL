@@ -37,7 +37,6 @@ function resize() {
   canvas.height = Math.round(viewHeight * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   applyMobileTouchLayout();
-  renderTouchPreview();
 }
 
 function drawExpeditionGrenades() {
@@ -336,7 +335,7 @@ function drawVictory(left){
   ctx.fillStyle=color;ctx.fillRect(-span,main?-129:-51,2*span,2);
   if(main){
     line("R E T U R N   /   P R O T O C O L",-96,18,2.25,color);
-    line("EXPEDITION COMPLETE",-54,34,2.85);
+    line("STORY COMPLETE",-54,34,2.85);
     const time=race?raceClock(race.finish):raceClock(Math.floor(s.seconds*1000));
     const pct=Math.round(100*EXPEDITION_ROOMS.filter(r=>s.roomStates[r.id].visited).length/EXPEDITION_ROOMS.length);
     line(time+"    ·    "+(race?"TIME ATTACK v"+race.ruleVersion+" / NORMAL":runLabel(s))+"    /    "+expText("周回 ","Cycle ")+(s.run.loop+1),-10,18,3.4,color);
@@ -701,19 +700,6 @@ function recordDamageNumber(enemy, damage, shotId = null) {
   });
 }
 
-function drawReflectedBeam(segments, parryHit, width) {
-  const hitSegment = segments[parryHit.segmentIndex];
-  game.beams.push({
-    x1: parryHit.point.x, y1: parryHit.point.y,
-    x2: hitSegment.x1, y2: hitSegment.y1,
-    color: "#fff08a", width
-  });
-  for (let index = parryHit.segmentIndex - 1; index >= 0; index--) {
-    const segment = segments[index];
-    game.beams.push({ x1: segment.x2, y1: segment.y2, x2: segment.x1, y2: segment.y1, color: "#fff08a", width });
-  }
-}
-
 function cameraTransform(dt=1/60) {
   const touch = mobileTouchInputActive() ? touchPlayer() : null;
   const boss = touch && !touch.dead && game.enemies.find(e => e.type === "boss" && e.hp > 0 && !e.leader);
@@ -729,7 +715,7 @@ function cameraTransform(dt=1/60) {
 }
 
 function touchBossHudTop(boss) {
-  return Math.min(boss.regional ? 108 : game.mode==="expedition" ? 78 : 160,viewHeight*.45);
+  return Math.min(boss.regional ? 108 : (78),viewHeight*.45);
 }
 
 function touchHudSafePoint(x,y,padding,hudTop) {
@@ -780,7 +766,7 @@ function framePlayers() {
   const active = game.players.filter((p) => !p.dead);
   const focusX = active.length ? active.reduce((sum, p) => sum + p.x, 0) / active.length : WORLD.width / 2;
   const focusY = active.length ? active.reduce((sum, p) => sum + p.y, 0) / active.length : WORLD.height / 2;
-  const room = game.mode === "expedition" ? expeditionRoom() : null;
+  const room = (expeditionRoom());
   const underground = room?.walls;
   const inset = underground ? Math.min(mobileTouchInputActive()?132:84+active.length*24,viewHeight*.39) : 0;
   const tutorial = underground && !game.expedition.race && (!game.expedition.story.tutorialDone
@@ -892,8 +878,6 @@ function draw(dt) {
   ctx.translate(-game.camera.x, -game.camera.y);
   drawMap();
   drawExpeditionGrenades();
-  drawAirstrikeWarnings();
-  drawBeams();
   drawBullets();
   drawEnemies();
   if (game.expedition) drawExpeditionEchoes();
@@ -924,7 +908,7 @@ function drawOffscreenEnemyIndicators() {
     const insideViewport = screenX >= 0 && screenX <= viewWidth && screenY >= 0 && screenY <= viewHeight;
     const touchBoss = touch && enemy.type === "boss" && !enemy.leader && enemy.hp > 0;
     const hiddenByHud = touchBoss ? screenY < touchBossHudTop(enemy)
-      : game.mode === "expedition" ? screenY < 70 : screenY >= 16 && screenY <= 180;
+      : (screenY < 70);
     if (insideViewport && !hiddenByHud) continue;
 
     const dx = screenX - centerX;
@@ -938,7 +922,7 @@ function drawOffscreenEnemyIndicators() {
     else if (x < 435 && y < 235) y = 250;
 
     const color = enemy.type === "boss"
-      ? enemy.variant === "chaos" ? "#d875ff" : enemy.variant === "airstrikeArmor" ? "#ff5968" : enemy.variant === "armorSplitter" ? "#ffad62" : enemy.variant === "mirror" ? "#ffe078" : enemy.variant === "beam" ? "#5ae6ff" : enemy.variant === "splitter" ? "#c08cff" : "#ff496f"
+      ? "#ff496f"
       : enemy.type === "target" ? "#ffd36e" : enemy.color || "#ff7189";
     const angle = Math.atan2(dy, dx);
     const size = enemy.type === "boss" ? 14 : 10;
@@ -1125,6 +1109,7 @@ function drawSettlement(room) {
     box(736,752,128,5,"#91e7e1");glow(800,749,82,"#91e7e1");
     for (const site of HOME_SITES) {
       const [x,y]=site.position,ty=site.id==="exit"?664:435;
+      if (site.id === "stairs" && compactLadderGuide()) continue;
       if (site.kind === "trophy") {
         achievements.drawTrophy(ctx,x,y);
         text(expSiteLabel(site),x,y+28,"#b1f1ee",16);
@@ -1150,6 +1135,10 @@ function drawSettlement(room) {
     }
   }
   ctx.restore();
+}
+
+function compactLadderGuide() {
+  return scale < .65 || viewWidth < 700;
 }
 
       // Only the current survey sheet is rasterized. Doors and loot stay live.
@@ -1329,10 +1318,10 @@ function paintSurvey(c,r) {
 }
 
 function drawMap() {
-  if (game.mode==="expedition" && expeditionRoom()?.terrain) return drawField(expeditionRoom());
+  if ((expeditionRoom()?.terrain)) return drawField(expeditionRoom());
   surveySheet=null;
-  if (game.mode==="expedition" && expeditionRoom()?.solids) return drawSettlement(expeditionRoom());
-  const theme = game.expedition && expeditionRoom()?.walls ? UNDER_THEME : MAPS[game.mapIndex].theme;
+  if ((expeditionRoom()?.solids)) return drawSettlement(expeditionRoom());
+  const theme = game.expedition && expeditionRoom()?.walls ? UNDER_THEME : LAB_THEMES[expeditionRoom()?.mapIndex ?? 0];
   ctx.fillStyle = theme.floor;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
   ctx.strokeStyle = theme.grid;
@@ -1360,7 +1349,7 @@ function drawMap() {
     ctx.lineWidth = 1;
     ctx.strokeRect(rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2);
   }
-  if (game.mode === "expedition" && game.expedition) {
+  if ((game.expedition)) {
     drawExpeditionDoors();
     drawExpSites();
     if(hiddenEncounter(expeditionRoom().id)){
@@ -1379,31 +1368,39 @@ function drawMap() {
   ctx.fillStyle = theme.wallStroke;
   ctx.font = "800 16px Segoe UI, sans-serif";
   ctx.textAlign = "center";
-  if (theme!==UNDER_THEME) ctx.fillText(game.mode === "expedition" ? t(expeditionRoom()?.nameKey || "modeLabel.expedition")
-    : MAPS[game.mapIndex].name, WORLD.width / 2, 75);
+  if (theme!==UNDER_THEME) ctx.fillText((t(expeditionRoom()?.nameKey || "modeLabel.expedition")), WORLD.width / 2, 75);
   ctx.restore();
 }
 
 let expTouchGuidePlacement = {};
 
-function expeditionGuidePlacement(width, height, top) {
-  if (!mobileTouchInputActive()) return {x:(viewWidth-width)/2, y:top, width};
-  const controls = touchLayoutElements.filter(el => !el.hidden && el.style.width);
+function expeditionGuidePlacement(width, height, top, avoid = null) {
+  const touch = mobileTouchInputActive();
+  const contextual = !!avoid;
+  if (!touch && !contextual) return {x:(viewWidth-width)/2, y:top, width};
+  const controls = touch ? touchLayoutElements.filter(el => !el.hidden && el.style.width) : [];
   const bounds = controls.map(({style}) => ({
     x:parseFloat(style.left), y:parseFloat(style.top), width:parseFloat(style.width), height:parseFloat(style.height)
   }));
-  const key = JSON.stringify([viewWidth,viewHeight,width,height,top,bounds]);
+  if (contextual) {
+    bounds.push(...avoid);
+    for (const element of [expMinimap, expCardNotice]) {
+      if (!element.hidden) bounds.push({x:element.offsetLeft,y:element.offsetTop,width:element.offsetWidth,height:element.offsetHeight});
+    }
+  }
+  const bottom = contextual ? 4 : 62;
+  const key = JSON.stringify([viewWidth,viewHeight,width,height,top,bounds,bottom,contextual]);
   if (expTouchGuidePlacement.key === key) return expTouchGuidePlacement.rect;
   // Reserve the progress HUD and the strip used for weapon status.
   const reserved = [...bounds,{x:0,y:0,width:viewWidth,height:top-4},
-    {x:0,y:viewHeight-62,width:viewWidth,height:62}];
+    {x:0,y:viewHeight-bottom,width:viewWidth,height:bottom}];
   let rect;
   for (const factor of [1,.85,.7,.55]) {
     const span = Math.round(width*factor);
     rect = nearestTouchPosition((viewWidth-span)/2,top,span,height,reserved,viewWidth,viewHeight);
     if (rect) break;
   }
-  rect ??= {x:(viewWidth-width)/2,y:top,width};
+  if (!contextual) rect ??= {x:(viewWidth-width)/2,y:top,width};
   expTouchGuidePlacement = {key,rect};
   return rect;
 }
@@ -1588,7 +1585,7 @@ function drawTouchLock(){
 function drawPlayers() {
   for (const player of game.players) {
     if (player.dead) continue;
-    const color = game.mode==="expedition" ? expPilotColor(player) : player.id===1 ? "#72e6d0" : "#6eafff";
+    const color = (expPilotColor(player));
     const aimDistance = player.autoAimTarget
       ? Math.min(430, Math.hypot(player.autoAimTarget.x - player.x, player.autoAimTarget.y - player.y))
       : 175;
@@ -1618,49 +1615,13 @@ function drawPlayers() {
       ctx.lineWidth = 4;
       ctx.stroke();
     }
-    if (player.vaultTimer > 0) {
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, player.radius + 10 + (0.2 - player.vaultTimer) * 55, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(114,230,208,${player.vaultTimer / 0.2})`;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    }
-    if (player.activeParryTimer > 0) {
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, 30 + (3 - player.activeParryTimer) * 3, 0, Math.PI * 2);
-      ctx.strokeStyle = "#fff08a";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-    }
-    if (player.armorPulse > 0) {
-      const fade = player.armorPulse / armorDuration(player);
-      const radius = armorRadius(player) * (game.mode === "expedition" ? 1 : 1 - fade);
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(143,233,255,${fade})`;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    }
     if (player.invulnerable > 0 && Math.floor(performance.now() / 90) % 2 === 0) continue;
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.rotate(player.facing);
-    if (game.mode === "shield") {
-      const shieldWidth = player.shieldWidth + Math.min(player.upgrades.spread, 2) * 5;
-      ctx.fillStyle = "#d7f4ff";
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(player.radius + 4, -shieldWidth);
-      ctx.lineTo(player.radius + 15, -shieldWidth * 0.72);
-      ctx.lineTo(player.radius + 15, shieldWidth * 0.72);
-      ctx.lineTo(player.radius + 4, shieldWidth);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
+
     drawPilot(ctx,color,player.radius,player.id);
-    if (game.mode === "expedition" && player.expeditionLoadout) {
+    if ((player.expeditionLoadout)) {
       const weaponId = expeditionWeaponId(player);
       if (weaponId !== "sword" || !game.expedition?.meleeEffects.some(fx => fx.owner === player.id))
         drawExpeditionWeaponIcon(ctx, weaponId, player.radius + 12, 0, 34, 0.95, true);
@@ -1739,35 +1700,16 @@ function drawEnemies() {
       ctx.restore();
     }
     if (enemy.type === "boss") {
-      const splitter = enemy.variant === "splitter";
-      const beamBoss = enemy.variant === "beam";
-      const mirrorBoss = enemy.variant === "mirror";
-      const armorSplitterBoss = enemy.variant === "armorSplitter";
-      const airstrikeBoss = enemy.variant === "airstrikeArmor";
-      const chaosBoss = enemy.variant === "chaos";
-      ctx.strokeStyle = (armorSplitterBoss || airstrikeBoss || chaosBoss) && enemy.armorPulse > 0
-        ? "#fff0a8"
-        : (mirrorBoss || chaosBoss) && enemy.activeParryTimer > 0
-        ? "#fff08a"
-        : airstrikeBoss ? "#ffb3bb" : armorSplitterBoss ? "#ffd0a3" : chaosBoss ? "#f0c8ff"
-          : mirrorBoss ? "#fff0a8" : beamBoss ? "#b5f8ff" : splitter ? "#e2bdff" : "#ffb2c2";
+      ctx.strokeStyle = "#ffb2c2";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(enemy.x, enemy.y, enemy.radius + 7, 0, Math.PI * 2);
       ctx.stroke();
       ctx.save();
-      ctx.fillStyle = airstrikeBoss ? "#ffe0e3" : armorSplitterBoss ? "#fff0e0" : chaosBoss ? "#f7eaff"
-        : mirrorBoss ? "#fff4c8" : beamBoss ? "#e0fbff" : splitter ? "#f1e6ff" : "#ffe6ec";
+      ctx.fillStyle = "#ffe6ec";
       ctx.font = "800 12px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(
-        airstrikeBoss ? "AIRSTRIKE ARMOR BOSS"
-          : armorSplitterBoss ? "ARMOR SPLITTER BOSS"
-          : mirrorBoss ? `P${enemy.mirrorSourcePlayerId} MIRROR BOSS`
-          : chaosBoss ? `CHAOS: ${CHAOS_BOSS_ATTACK_LABELS[enemy.lastChaosAttack] || "RANDOM ATTACK"}`
-          : beamBoss ? "RICOCHET BEAM BOSS" : splitter ? "SPLITTER BOSS" : "SHOTGUN BOSS",
-        enemy.x, enemy.y - enemy.radius - 24
-      );
+      ctx.fillText("WARDEN",enemy.x,enemy.y-enemy.radius-24);
       ctx.restore();
     }
     if (enemy.type === "charger" && enemy.chargeState === "windup") {
@@ -1804,18 +1746,6 @@ function drawEnemies() {
       ctx.fillStyle = "#fff";
       ctx.beginPath(); ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
-    }
-    if ((enemy.variant === "armorSplitter" || enemy.variant === "airstrikeArmor" || enemy.variant === "chaos")
-      && enemy.armorPulse > 0) {
-      ctx.beginPath();
-      const pulseDuration = enemy.variant === "armorSplitter"
-        || enemy.variant === "chaos" && enemy.lastChaosAttack === "armor" ? 0.4 : 0.55;
-      ctx.arc(enemy.x, enemy.y, 135 * (1 - enemy.armorPulse / pulseDuration), 0, Math.PI * 2);
-      ctx.strokeStyle = enemy.variant === "airstrikeArmor"
-        ? `rgba(255,89,104,${enemy.armorPulse / pulseDuration})`
-        : `rgba(255,173,98,${enemy.armorPulse / pulseDuration})`;
-      ctx.lineWidth = 3;
-      ctx.stroke();
     }
     if (enemy.type === "tracker") {
       ctx.strokeStyle = "#d9c2ff";
@@ -1913,77 +1843,8 @@ function drawEnemies() {
       ctx.fillStyle = "#ff7589";
       ctx.fillRect(barX, barY, barWidth * enemy.hp / enemy.maxHp, barHeight);
     }
-    if (enemy.variant === "beam"
-      || enemy.variant === "mirror" && enemy.mirrorUpgrades.beam > 0
-      || enemy.variant === "chaos" && (enemy.chaosAttack === "beam" || enemy.chaosAttack === "mirrorBeam")) {
-      const heatWidth = 90;
-      const heatX = enemy.x - heatWidth / 2;
-      const heatY = enemy.y + enemy.radius + 10;
-      ctx.fillStyle = "#263443";
-      ctx.fillRect(heatX, heatY, heatWidth, 5);
-      ctx.fillStyle = enemy.beamOverheat > 0 ? "#ff6076"
-        : enemy.variant === "mirror" ? "#ffe078" : enemy.variant === "chaos" ? "#d875ff" : "#5ae6ff";
-      ctx.fillRect(heatX, heatY, heatWidth * (enemy.beamHeat / BEAM_HEAT_CAPACITY), 5);
-      ctx.fillStyle = "#eaf2fc";
-      ctx.font = "700 9px Segoe UI, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(
-        enemy.beamOverheat > 0 ? `OVERHEAT ${enemy.beamOverheat.toFixed(1)}s` : `HEAT ${enemy.beamHeat.toFixed(1)}/${BEAM_HEAT_CAPACITY}s`,
-        enemy.x, heatY + 17
-      );
-      ctx.textAlign = "left";
-    }
+
   }
-}
-
-function drawAirstrikeWarnings() {
-  for (const enemy of game.enemies) {
-    if (enemy.variant !== "airstrikeArmor" && enemy.variant !== "chaos") continue;
-    for (const strike of enemy.airstrikes) {
-      ctx.save();
-      if (strike.detonated) {
-        const progress = strike.timeLeft / 0.25;
-        ctx.fillStyle = `rgba(255,45,65,${progress * 0.32})`;
-        ctx.strokeStyle = `rgba(255,100,110,${progress})`;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(strike.x, strike.y, strike.radius * (1.15 - progress * 0.15), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        const progress = 1 - strike.timeLeft / strike.duration;
-        const pulse = Math.sin(performance.now() / 65) * 3;
-        ctx.fillStyle = "rgba(255,35,55,0.2)";
-        ctx.strokeStyle = "#ff354f";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(strike.x, strike.y, strike.radius + pulse, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.strokeStyle = "#ffe7a3";
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.arc(
-          strike.x, strike.y, strike.radius * 0.78,
-          -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress
-        );
-        ctx.stroke();
-
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = "800 16px Segoe UI, sans-serif";
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#4a0710";
-        ctx.strokeText(`空爆 ${Math.max(0, strike.timeLeft).toFixed(1)}s`, strike.x, strike.y);
-        ctx.fillStyle = "#fff5ed";
-        ctx.fillText(`空爆 ${Math.max(0, strike.timeLeft).toFixed(1)}s`, strike.x, strike.y);
-      }
-      ctx.restore();
-    }
-  }
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
 }
 
 function drawBullets() {
@@ -2019,22 +1880,6 @@ function drawBullets() {
     }else{ctx.beginPath();ctx.arc(bullet.x,bullet.y,bullet.radius,0,Math.PI*2);ctx.fill()}
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
-  }
-}
-
-function drawBeams() {
-  for (const beam of game.beams) {
-    ctx.save();
-    ctx.strokeStyle = beam.color;
-    ctx.shadowBlur = 18;
-    ctx.shadowColor = beam.color;
-    ctx.lineWidth = beam.width || 7;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(beam.x1, beam.y1);
-    ctx.lineTo(beam.x2, beam.y2);
-    ctx.stroke();
-    ctx.restore();
   }
 }
 
@@ -2116,7 +1961,7 @@ function drawDamageNumbers() {
   ctx.restore();
 }
 
-function drawExpeditionWeaponHud(controlsHeights) {
+function drawExpeditionWeaponHud(controlsHeights, hintAvoid) {
   const players = game.players.filter((player) => player.expeditionLoadout);
   if (!players.length) return;
   const underground=!!expeditionRoom()?.walls;
@@ -2133,6 +1978,10 @@ function drawExpeditionWeaponHud(controlsHeights) {
     const bottom = controlsHeights[player.id - 1] ?? 0;
     const top = Math.max(70, viewHeight - cardHeight - Math.max(compact ? 5 : 44, bottom));
     const x = player.id === 1 ? 14 : Math.max(14, viewWidth - cardWidth - 14);
+    if (hintAvoid) {
+      const width = Math.max(cardWidth + 4, bottom ? 262 : 0);
+      hintAvoid.push({x:player.id === 1 ? 12 : viewWidth - 12 - width, y:top-20, width, height:viewHeight-top+20});
+    }
     ctx.fillStyle = "#07111ddd";
     ctx.fillRect(x, top, cardWidth, cardHeight);
     ctx.strokeStyle = player.id === 1 ? "#72e6d088" : "#6eafff88";
@@ -2252,8 +2101,8 @@ function drawExpeditionControls() {
 }
 
 function showExpeditionStartGuide() {
-  return game.state === "playing" && game.expedition.currentRoomId === "home"
-    && game.players.some(p => !p.dead && (p.expStartGuide?.move || p.expStartGuide?.fire));
+  const hint = game.expedition.actionHintQueue?.[0];
+  return expHintsEnabled && game.state === "playing" && hint?.actions.some(id => id === "move" || id === "fire");
 }
 
 function drawExpeditionTrainingNotice() {
@@ -2270,31 +2119,54 @@ function drawExpeditionTrainingNotice() {
   ctx.fillStyle = "#a4f7ec";
   ctx.fillText(label,x+width/2,y+20,width-16);
   ctx.restore();
+  return {x,y,width,height:30};
 }
 
-function drawExpeditionStartGuide() {
-  if (!showExpeditionStartGuide()) return;
-  const pending = game.players.filter(p => !p.dead && (p.expStartGuide?.move || p.expStartGuide?.fire));
-  const height = pending.length * 23 + 8;
-  const {x,y,width} = expeditionGuidePlacement(Math.min(viewWidth - 16,480),height,Math.max(94,viewHeight*.24));
+function expActionHintText(p, action) {
+  const touch = expeditionPlayerUsesTouch(p);
+  const key = id => trainingKey(p, id);
+  const label = (name, binding) => name + " · " + binding;
+  switch (action) {
+    case "move":
+      return label(expText("移動", "Move"), touch || p.controlType === "gamepad" ? expText("左スティック", "Left stick")
+        : ["up","left","down","right"].map(id => expBindingLabel(expKeys(p.id)[id])).join(" / "));
+    case "fire":
+      return touch && !expBindings.touch["p" + p.id].fire.showButton
+        ? expText("敵を狙うと自動射撃", "Aim at an enemy to auto-fire")
+        : label(expText("射撃", "Fire"), key("fire"));
+    case "autoAim":
+      return touch ? "" : label(expText("自動照準", "Auto aim"), autoAimUsesToggle(p)
+        ? expText(key(action) + " を押す", "Press " + key(action)) : expText(key(action) + " を長押し", "Hold " + key(action)));
+    case "weapon":
+      return label(expText("武器切替", "Swap weapons"), touch ? touchLabel("weapon") : [key("weaponPrev"), key("weaponNext")].join(" / "));
+    case "tree":
+      return expText(key("pause") + " → スキルツリーでSPを使う", key("pause") + " → Skill Tree to spend SP");
+    case "travel":
+      return [
+        touch ? expText("「マップ」をタップ", "Tap Map") : label(expText("マップ", "Map"), key("map")),
+        expText("訪問済みのエリアへファストトラベルできます。", "Fast travel to visited areas from the map.")
+      ];
+    default:
+      return label(expActionName(action), key(action));
+  }
+}
+
+function drawExpActionHint(avoid) {
+  const hint = game.expedition.actionHintQueue?.[0];
+  if (!expHintsEnabled || game.expedition.victory || !hint || hint.player.dead) return;
+  const lines = hint.actions.flatMap(action => expActionHintText(hint.player, action)).filter(Boolean);
+  if (!lines.length) return;
+  const height = lines.length * 17 + 12;
+  const rect = expeditionGuidePlacement(Math.min(viewWidth - 16,460),height,76,avoid);
+  if (!rect) return;
+  const {x,y,width} = rect;
   ctx.fillStyle = "#101923ed";
   ctx.fillRect(x, y, width, height);
   ctx.font = "bold 13px Segoe UI, sans-serif";
   ctx.textAlign = "center";
-  for (const [index, p] of pending.entries()) {
-    const touch = p.controlType === "touch" || (mobileTouchInputActive() && p === touchPlayer());
-    const move = !touch && p.controlType === "keyboard"
-      ? ["up","left","down","right"].map(action => expBindingLabel(expKeys(p.id)[action])).join(" / ")
-      : expText("左スティック", "Left stick");
-    const fire = touch ? expText("敵を狙うと自動射撃", "Aim at an enemy to auto-fire")
-      : expText("射撃 ", "Fire ") + trainingKey(p, "fire");
-    ctx.fillStyle = expPilotColor(p);
-    const hints = [];
-    if (p.expStartGuide.move) hints.push(expText("移動 ", "Move ") + move);
-    if (p.expStartGuide.fire) hints.push(fire);
-    ctx.fillText((game.players.length > 1 ? "P" + p.id + "  ·  " : "") + hints.join("     /     "),
-      x + width / 2, y + 20 + 23 * index, width - 18);
-  }
+  ctx.fillStyle = expPilotColor(hint.player);
+  lines.forEach((line,index) => ctx.fillText((game.players.length > 1 && index === 0 ? "P" + hint.player.id + " · " : "") + line,
+    x + width / 2, y + 19 + index * 17, width - 18));
 }
 
 function drawExpProgressHud() {
@@ -2307,11 +2179,14 @@ function drawExpProgressHud() {
   const levelUp = game.players.filter(p => p.expLevelFlash > 0);
   let status = state.combatLocked ? t("exp.combat") : state.messageTimer > 0 ? t(state.message) : "";
   if (game.state === "playing" && !state.combatLocked && !state.victory) {
+    if (!status && room.id === "home" && compactLadderGuide()) {
+      status = expSiteLabel(room.sites.find(site => site.id === "stairs"));
+    }
     for (const p of game.players) {
       const site = !p.dead && nearExpSite(p);
       if (!site || expAlly(p)) continue;
       const prompt = (game.players.length > 1 ? "P"+p.id+" · " : "") + expInteractPrompt(p,site);
-      status = width < 580 ? prompt : prompt + " · " + expSiteLabel(site);
+      status = site.id === "stairs" ? expSiteLabel(site) : width < 580 ? prompt : prompt + " · " + expSiteLabel(site);
       break;
     }
   }
@@ -2422,13 +2297,17 @@ function drawExpProgressHud() {
 function drawHud() {
   if (game.state === "menu") return;
   ctx.save();
-  if (game.mode === "expedition" && game.expedition) {
+  if ((game.expedition)) {
     if (expMenu.town) { ctx.restore(); return; }
     drawExpProgressHud();
-    drawExpeditionWeaponHud(drawExpeditionControls());
+    const hintAvoid = game.expedition.actionHintQueue?.[0] && game.state === "playing" ? [] : null;
+    drawExpeditionWeaponHud(drawExpeditionControls(),hintAvoid);
     if (game.state === "playing") {
-      drawExpeditionStartGuide();
-      drawExpeditionTrainingNotice();
+      const notice = drawExpeditionTrainingNotice();
+      if (hintAvoid) {
+        if (notice) hintAvoid.push(notice);
+        drawExpActionHint(hintAvoid);
+      }
     }
     if (game.state === "playing" && game.players.filter(p => p.controlType === "gamepad").length > getConnectedGamepads().length) {
       ctx.fillStyle = "#ffb36b";
@@ -2438,148 +2317,4 @@ function drawHud() {
     ctx.restore();
     return;
   }
-  ctx.fillStyle = "#72e6d0";
-  ctx.font = "800 14px Segoe UI, sans-serif";
-  const displayWave = Math.max(1, game.wave);
-  const modeLabel = game.mode === "expedition"
-    ? `${t("modeLabel.expedition")} / ${t(expeditionRoom()?.nameKey || "modeLabel.expedition")}`
-    : game.mode === "range" ? t("modeLabel.range")
-    : game.mode === "duel" ? t("modeLabel.duel")
-      : game.mode === "shield" ? `${t("modeLabel.shield")} / ${t("hud.wave", { wave: Math.min(displayWave, REFLECT_SURVIVAL_MAX_WAVE), max: REFLECT_SURVIVAL_MAX_WAVE })}`
-        : game.mode === "endless"
-          ? `${t("modeLabel.endless")} LOOP ${endlessLoopForWave(displayWave)} / ${t("checkpoint.statusWave", { wave: endlessWaveInCycle(displayWave) })} / DEATHS ${game.endlessDeaths}/3`
-          : t("hud.wave", { wave: Math.min(game.wave || 1, MAX_WAVE), max: MAX_WAVE });
-  ctx.fillText(modeLabel, 30, 40);
-  ctx.fillStyle = "#eaf2fc";
-  ctx.font = "700 13px Segoe UI, sans-serif";
-  const scoreLabel = game.mode === "duel"
-    ? `P1 ${game.duelWins[1]} - ${game.duelWins[2]} P2 / ${DUEL_WINS_TO_WIN}`
-    : `SCORE ${game.score}`;
-  ctx.textAlign = "right";
-  ctx.fillText(scoreLabel, viewWidth - 30, 40);
-  ctx.textAlign = "left";
-  const sideBySide = game.players.length === 2;
-  const columnWidth = sideBySide ? (viewWidth - 72) / 2 : viewWidth - 60;
-  game.players.forEach((player, index) => {
-    const x = sideBySide ? 24 + index * Math.max(320, viewWidth * 0.34) : 30;
-    const y = 68;
-    ctx.font = "700 13px Segoe UI, sans-serif";
-    ctx.fillStyle = player.id === 1 ? "#72e6d0" : "#6eafff";
-    ctx.fillText(`P${player.id}`, x, y);
-    for (let heart = 0; heart < player.maxHp; heart++) {
-      ctx.fillStyle = !player.dead && heart < player.hp ? "#ff6076" : "#394552";
-      ctx.fillText("♥", x + 30 + heart * 17, y);
-    }
-    ctx.font = "11px Segoe UI, sans-serif";
-    ctx.fillStyle = "#ffd879";
-    ctx.fillText(`COIN ${player.coins}`, x + 92, y);
-    ctx.fillStyle = "#cbd8e8";
-    ctx.fillText(`HEAL ×${player.healCharges}  SHIELD ×${player.shields}`, x + 168, y);
-    if (player.dead) {
-      ctx.fillStyle = "#ff8292";
-      ctx.fillText("DOWN", x + 280, y);
-    }
-    ctx.fillStyle = "#aebdd0";
-    ctx.font = "10px Segoe UI, sans-serif";
-    const passiveLabel = player.passiveSkill ? `PASSIVE ${PASSIVE_SKILLS[player.passiveSkill].name}` : "PASSIVE -";
-    ctx.fillText(
-      `DMG ${upgradeLevelLabel(player, "damage")}  RATE ${upgradeLevelLabel(player, "fireRate")}  SPREAD ${upgradeLevelLabel(player, "spread")} (${1 + player.upgrades.spread * 2})  HOME ${upgradeLevelLabel(player, "homing")}`,
-      x, y + 18
-    );
-    ctx.fillText(
-      `BEAM ${upgradeLevelLabel(player, "beam")}  RICOCHET ${upgradeLevelLabel(player, "ricochet")}  PIERCE ${upgradeLevelLabel(player, "piercing")}`,
-      x, y + 32
-    );
-    ctx.fillText(passiveLabel, x, y + 46);
-    const activeLabel = player.activeParryTimer > 0
-      ? `AUTO PARRY ${player.activeParryTimer.toFixed(1)}s`
-      : `SKILL ${player.activeSkill ? ACTIVE_SKILLS[player.activeSkill].name : "未装備"}`;
-    ctx.fillStyle = player.id === 1 ? "#72e6d0" : "#6eafff";
-    ctx.fillText(activeLabel, x, y + 63);
-    const gaugeX = x;
-    const gaugeY = y + 72;
-    const gaugeWidth = Math.max(40, Math.min(132, columnWidth - 48));
-    const gaugeHeight = 8;
-    ctx.fillStyle = "#273747";
-    ctx.fillRect(gaugeX, gaugeY, gaugeWidth, gaugeHeight);
-    if (player.activeSkill) {
-      ctx.fillStyle = player.activeCooldown > 0 ? "#f0b85b" : "#72e6d0";
-      ctx.fillRect(gaugeX, gaugeY, gaugeWidth * (player.activeCooldown / 10), gaugeHeight);
-      ctx.strokeStyle = "#71869a";
-      ctx.strokeRect(gaugeX, gaugeY, gaugeWidth, gaugeHeight);
-      ctx.fillStyle = "#eaf2fc";
-      ctx.fillText(
-        player.activeCooldown > 0 ? `${player.activeCooldown.toFixed(1)}s` : "READY",
-        gaugeX + gaugeWidth + 8, y + 80
-      );
-    } else {
-      ctx.fillStyle = "#8290a1";
-      ctx.fillText("-", gaugeX + gaugeWidth + 8, y + 80);
-    }
-    const beamGaugeY = y + 91;
-    ctx.fillStyle = "#273747";
-    ctx.fillRect(gaugeX, beamGaugeY, gaugeWidth, 6);
-    if (player.upgrades.beam > 0 && game.mode !== "shield") {
-      ctx.fillStyle = player.beamOverheat > 0 ? "#ff6076" : "#5ae6ff";
-      ctx.fillRect(gaugeX, beamGaugeY, gaugeWidth * (player.beamHeat / PLAYER_BEAM_HEAT_CAPACITY), 6);
-      ctx.strokeStyle = "#71869a";
-      ctx.strokeRect(gaugeX, beamGaugeY, gaugeWidth, 6);
-      ctx.fillStyle = "#eaf2fc";
-      ctx.fillText(
-        player.beamOverheat > 0
-          ? `OVERHEAT ${player.beamOverheat.toFixed(1)}s`
-          : `BEAM HEAT ${player.beamHeat.toFixed(1)}/${PLAYER_BEAM_HEAT_CAPACITY}s`,
-        gaugeX + gaugeWidth + 8, y + 99
-      );
-    } else {
-      ctx.fillStyle = "#8290a1";
-      ctx.fillText("-", gaugeX + gaugeWidth + 8, y + 99);
-    }
-    const usingTouch = player === touchPlayer() && mobileTouch.classList.contains("is-active");
-    if (game.state === "playing" && player.controlType !== "touch" && !usingTouch) {
-      const actions = ["fire", "autoAim", "parry", "vault", "heal"];
-      if (player.activeSkill) actions.push("skill");
-      actions.push("pause");
-      const controls = controlHelpLine(game.mode, player.id, player.controlType, actions);
-      ctx.fillStyle = "#eaf2fccc";
-      ctx.fillText(controls, x, y + 115, Math.max(1, Math.min(columnWidth, viewWidth - x - 12)));
-    }
-  });
-  const livingBoss = game.enemies.find((enemy) => enemy.type === "boss" && enemy.hp > 0);
-  if (livingBoss) {
-    const barWidth = Math.max(1, Math.min(460, viewWidth - 40));
-    const barX = (viewWidth - barWidth) / 2;
-    const barY = viewHeight - 32;
-    const ratio = clamp(livingBoss.hp / livingBoss.maxHp, 0, 1);
-    ctx.textAlign = "center";
-    ctx.font = "800 12px Segoe UI, sans-serif";
-    ctx.fillStyle = "#fff0df";
-    ctx.fillText(`BOSS HP  ${formatDamageAmount(Math.max(0, livingBoss.hp))} / ${formatDamageAmount(livingBoss.maxHp)}`,
-      viewWidth / 2, barY - 7);
-    ctx.fillStyle = "#17212b";
-    ctx.fillRect(barX, barY, barWidth, 10);
-    ctx.fillStyle = ratio > 0.55 ? "#ff6575" : ratio > 0.25 ? "#ff9b62" : "#ffd166";
-    ctx.fillRect(barX + 1, barY + 1, Math.max(0, (barWidth - 2) * ratio), 8);
-    ctx.strokeStyle = "#ffe6d0aa";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(barX, barY, barWidth, 10);
-  }
-  if (game.state === "playing") {
-    ctx.fillStyle = "#eaf2fccc";
-    ctx.font = "12px Segoe UI, sans-serif";
-    ctx.textAlign = "right";
-    const gamepadPlayers = game.players.filter((player) => player.controlType === "gamepad").length;
-    if (gamepadPlayers > getConnectedGamepads().length) {
-      ctx.fillStyle = "#ffb36b";
-      ctx.fillText("GAMEPAD NOT DETECTED", viewWidth - 20, 48);
-    }
-    if (game.wavePause > 0 && game.wave > 0) {
-      ctx.textAlign = "center";
-      ctx.font = "800 24px Segoe UI, sans-serif";
-      ctx.fillStyle = "#eaf2fc";
-      ctx.fillText(game.mode !== "endless" && game.wave >= finalWaveForMode(game.mode) && game.enemies.length === 0
-        ? "SECTOR CLEAR" : `WAVE ${game.wave} CLEAR`, viewWidth / 2, 72);
-    }
-  }
-  ctx.restore();
 }

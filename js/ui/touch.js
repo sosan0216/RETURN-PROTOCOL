@@ -1,23 +1,24 @@
 "use strict";
 
-const touchDisplayKey = "returnProtocol.touchButtonDisplay";
 const touchDisplayOptions = {
   both: ["アイコン＋文字", "Icons and labels"],
   icon: ["アイコンのみ", "Icons only"],
   text: ["文字のみ", "Labels only"]
 };
-let touchButtonDisplay = "both";
-try {
-  const savedDisplay = localStorage.getItem(touchDisplayKey);
-  if (Object.hasOwn(touchDisplayOptions,savedDisplay)) touchButtonDisplay = savedDisplay;
-} catch {}
+function loadTouchButtonDisplay() {
+  try {
+    const saved = profileStorage.getItem(touchDisplayKey);
+    if (Object.hasOwn(touchDisplayOptions,saved)) return saved;
+  } catch {}
+  return "both";
+}
+let touchButtonDisplay = loadTouchButtonDisplay();
 
 const touchLabels = {
   stick:["移動","Move"], fire:["射撃","Fire"],
   parry:["パリィ","Parry"], skill:["スキル","Skill"], grenade:["グレネード","Grenade"],
   heal:["回復","Heal"], reload:["装填","Reload"], weapon:["武器切替","Swap"],
-  interact:["操作","Use"], map:["地図","Map"], pause:["メニュー","Menu"],
-  vault:["壁越え","Vault"], shop:["ショップ","Shop"]
+  interact:["操作","Use"], map:["地図","Map"], pause:["メニュー","Menu"]
 };
 const touchIconPaths = {
   fire:"M12 2V6M12 18V22M2 12H6M18 12H22M18 12A6 6 0 1 1 6 12A6 6 0 1 1 18 12Z",
@@ -29,9 +30,7 @@ const touchIconPaths = {
   weapon:"M3 8H20L16 4M21 16H4L8 20",
   interact:"M7 13V7Q7 4 10 5V11V4Q11 2 13 4V10V5Q15 3 16 6V11V8Q19 6 20 9V15L17 21H10L4 14Q3 11 5 11Z",
   map:"M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21",
-  pause:"M8 5V19M16 5V19",
-  vault:"M3 19H11V14H21M8 10L15 3L20 8M15 3V11",
-  shop:"M4 9H20L18 4H6ZM6 9V20H18V9M10 20V14H14V20"
+  pause:"M8 5V19M16 5V19"
 };
 const touchIconShapes = Object.fromEntries(Object.entries(touchIconPaths).map(([key,path])=>[key,new Path2D(path)]));
 const touchButtonParts = new WeakMap();
@@ -103,7 +102,6 @@ function updateTouchButtonPresentation(player, expedition, state) {
   const grenadeBadge = practice?.kind === "grenade" ? Number(!!state?.grenade).toString()
     : loadout && (loadout.grenades + "/" + expeditionCards.supplyCapacity(player,"grenade"));
   const settings = {
-    fire: player.upgrades.beam > 0 ? {label:expText("ビーム","Beam")} : {},
     heal: {badge: expedition ? player.healCharges + "/" + expeditionCards.supplyCapacity(player,"heal") : "×"+player.healCharges},
     grenade: {badge:grenadeBadge || "", label:practice?.kind === "grenade" ? expText("練習弾","Practice") : touchLabel("grenade")},
     weapon: {weapon:next, badge:next ? "" : expText("空き","Empty"),
@@ -126,7 +124,7 @@ function renderTouchDisplayPicker(parent, refresh) {
   select.value = touchButtonDisplay;
   select.onchange = () => {
     touchButtonDisplay = select.value;
-    try { localStorage.setItem(touchDisplayKey,touchButtonDisplay); } catch {}
+    try { profileStorage.setItem(touchDisplayKey,touchButtonDisplay); } catch {}
     refresh();
   };
 }

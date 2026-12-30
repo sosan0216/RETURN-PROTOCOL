@@ -3,37 +3,6 @@
 // World, difficulty and default input configuration.
 
 const WORLD = { width: 1600, height: 1000 };
-const MAX_WAVE = 21;
-const REFLECT_SURVIVAL_MAX_WAVE = 9;
-
-function finalWaveForMode(mode) {
-  return mode === "shield" ? REFLECT_SURVIVAL_MAX_WAVE : MAX_WAVE;
-}
-const KEY_ACTIONS = [
-  { id: "up", label: "移動・上" }, { id: "down", label: "移動・下" },
-  { id: "left", label: "移動・左" }, { id: "right", label: "移動・右" },
-  { id: "fire", label: "射撃" }, { id: "vault", label: "壁越え" },
-  { id: "heal", label: "回復" }, { id: "parry", label: "パリィ" },
-  { id: "skill", label: "スキル" }, { id: "aim", label: "照準補助" },
-  ...["Up", "Down", "Left", "Right"].map(direction => ({ id: "aim" + direction })),
-  { id: "reload", labelKey: "action.reload", label: "リロード" }, { id: "grenade", labelKey: "action.grenade", label: "グレネード" },
-  { id: "interact", labelKey: "action.interact", label: "インタラクト" }, { id: "weaponPrev", labelKey: "action.weaponPrev", label: "武器切替・前" },
-  { id: "weaponNext", labelKey: "action.weaponNext", label: "武器切替・次" }, { id: "map", labelKey: "action.map", label: "マップ" }
-];
-const GAMEPAD_ACTIONS = [
-  { id: "fire", label: "射撃" }, { id: "autoAim", label: "照準補助" },
-  { id: "parry", label: "パリィ" }, { id: "vault", label: "壁越え" },
-  { id: "heal", label: "回復" }, { id: "skill", label: "スキル" },
-  { id: "rangeShop", label: "射撃場ショップ" }, { id: "confirm", label: "決定・購入" },
-  { id: "sell", label: "射撃場で売却" }, { id: "pause", label: "ポーズ" },
-  { id: "back", label: "戻る" }, { id: "menuUp", label: "メニュー上" },
-  { id: "menuDown", label: "メニュー下" }, { id: "shopLeft", label: "選択・左" },
-  { id: "shopRight", label: "選択・右" }, { id: "reload", labelKey: "action.reload", label: "リロード" },
-  { id: "grenade", labelKey: "action.grenade", label: "グレネード" }, { id: "interact", labelKey: "action.interact", label: "インタラクト" },
-  { id: "weaponPrev", labelKey: "action.weaponPrev", label: "武器切替・前" }, { id: "weaponNext", labelKey: "action.weaponNext", label: "武器切替・次" },
-  { id: "map", labelKey: "action.map", label: "マップ" }, { id: "expHeal", labelKey: "action.expHeal", label: "探索モード回復" }
-];
-const expOnlyActions = ["reload", "grenade", "weaponPrev", "weaponNext", "map", "expHeal"];
 const expMenuCommands = { pause: "resume", prevPage: "prev", nextPage: "next", confirm: "confirm",
   back: "back", cancel: "back", menuUp: "up", menuDown: "down", shopLeft: "left", shopRight: "right" };
 const expLabels = {
@@ -72,37 +41,6 @@ const expDefaults = {
   touch: { p1: expTouchDefaults, p2: expTouchDefaults },
   controlTypes: { p1: "keyboard", p2: "keyboard" }
 };
-const DEFAULT_GAMEPAD_BINDINGS = Object.fromEntries(["p1", "p2"].map(id => [id, {
-  ...expPadDefaults, vault: expPadDefaults.grenade, rangeShop: 1, sell: 2, expHeal: expPadDefaults.heal
-}]));
-const DEFAULT_KEY_BINDINGS = Object.fromEntries(["p1", "p2"].map(id => {
-  const keys = expDefaults.keyboard[id];
-  const actions = KEY_ACTIONS.filter(({id: action}) => keys[action] !== undefined)
-    .map(({id: action}) => [action, keys[action]]);
-  return [id, { ...Object.fromEntries(actions), aim: keys.autoAim,
-    vault: id === "p1" ? keys.grenade : "Numpad0", parry: id === "p1" ? keys.parry : "Numpad2",
-    legacyMouse: false }];
-}));
-const DEFAULT_TOUCH_LAYOUT = {
-  ...expTouchDefaults,
-  vault: { ...expTouchDefaults.grenade },
-  shop: { ...expTouchDefaults.interact },
-  legacyPlacement: false
-};
-
-const RANKING_MODE_LABELS = {
-  campaign: "キャンペーン",
-  endless: "エンドレス",
-  shield: "リフレクト・サバイバル",
-  duel: "デスマッチ",
-  range: "射撃場"
-};
-const DUEL_WINS_TO_WIN = 3;
-const SOLO_BOSS_HP_SCALE = 0.7;
-const AIRSTRIKE_INTERVAL = 2;
-const AIRSTRIKE_WARNING_DURATION = 1;
-const MIRROR_ABILITY_SCALE = 0.5;
-const ENDLESS_BOSS_CYCLE_PROGRESS = 0.5;
 const NAV_CELL = 32;
 const NAV_COLS = Math.ceil(WORLD.width / NAV_CELL);
 const NAV_ROWS = Math.ceil(WORLD.height / NAV_CELL);

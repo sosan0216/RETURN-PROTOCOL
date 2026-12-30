@@ -141,10 +141,6 @@ function playSfx(kind, playerId = 1, strength = 1) {
       tone(360 * pitch, 105 * pitch, 0.075, "sawtooth", 0.12);
       noise(0.045, 0.07, 3200, 700);
       break;
-    case "beam":
-      tone(125 * pitch, 72 * pitch, 0.19, "sawtooth", 0.09);
-      noise(0.12, 0.035, 1500, 180);
-      break;
     case "enemyShot":
       tone(205, 95, 0.105, "square", 0.09);
       noise(0.055, 0.045, 2100, 550);
@@ -168,16 +164,14 @@ function playSfx(kind, playerId = 1, strength = 1) {
       tone(392, 784, 0.4, "sine", 0.11, 0.12);
       break;
     case "parry":
-      if (game.mode === "expedition") {
-        // A sharp strike excites resonances with different decay times.
-        noise(.025, .095, 6600, 2300);
-        tone(154 * pitch, 83 * pitch, .12, "triangle", .12, 0, .002);
-        tone(1104 * pitch, 1104 * pitch, .56, "sine", .145, .003, .003);
-        tone(1120 * pitch, 1120 * pitch, .51, "sine", .078, .004, .004);
-        tone(1637 * pitch, 1637 * pitch, .38, "sine", .055, .002, .002);
-        tone(2471 * pitch, 2471 * pitch, .23, "sine", .042, 0, .002);
-        break;
-      }
+      // A sharp strike excites resonances with different decay times.
+      noise(.025, .095, 6600, 2300);
+      tone(154 * pitch, 83 * pitch, .12, "triangle", .12, 0, .002);
+      tone(1104 * pitch, 1104 * pitch, .56, "sine", .145, .003, .003);
+      tone(1120 * pitch, 1120 * pitch, .51, "sine", .078, .004, .004);
+      tone(1637 * pitch, 1637 * pitch, .38, "sine", .055, .002, .002);
+      tone(2471 * pitch, 2471 * pitch, .23, "sine", .042, 0, .002);
+      break;
       noise(0.16, 0.13, 7600, 2100);
       tone(680 * pitch, 1450 * pitch, 0.13, "triangle", 0.17);
       tone(1120 * pitch, 540 * pitch, 0.22, "sine", 0.1, 0.045);
@@ -213,10 +207,6 @@ function playSfx(kind, playerId = 1, strength = 1) {
       tone(510, 1320, 0.26, "sine", 0.09, 0.045);
       noise(0.14, 0.045, 4200, 1300);
       break;
-    case "vault":
-      noise(0.13, 0.09, 3600, 500);
-      tone(160, 430, 0.16, "triangle", 0.09);
-      break;
     case "heal":
       tone(392, 523, 0.15, "sine", 0.1);
       tone(523, 784, 0.2, "sine", 0.1, 0.08);
@@ -229,9 +219,6 @@ function playSfx(kind, playerId = 1, strength = 1) {
     case "buy":
       tone(480, 720, 0.1, "triangle", 0.1);
       tone(720, 1080, 0.13, "sine", 0.1, 0.075);
-      break;
-    case "sell":
-      tone(720, 390, 0.13, "triangle", 0.09);
       break;
     case "reload":
       noise(0.08, 0.045, 2700, 600);
@@ -256,10 +243,6 @@ function playSfx(kind, playerId = 1, strength = 1) {
     case "ui":
       tone(560, 680, 0.045, "sine", 0.06);
       break;
-    case "wave":
-      tone(330, 440, 0.16, "triangle", 0.08);
-      tone(440, 660, 0.2, "sine", 0.1, 0.08);
-      break;
     case "boss":
       tone(110, 48, 0.32, "sawtooth", 0.14);
       noise(0.2, 0.09, 950, 80, 0.04);
@@ -267,11 +250,6 @@ function playSfx(kind, playerId = 1, strength = 1) {
       break;
     case "pause": tone(420, 270, 0.13, "sine", 0.08); break;
     case "resume": tone(300, 520, 0.14, "sine", 0.08); break;
-    case "win":
-      tone(523, 523, 0.2, "sine", 0.09);
-      tone(659, 659, 0.22, "sine", 0.09, 0.1);
-      tone(784, 784, 0.32, "sine", 0.1, 0.2);
-      break;
     case "lose":
       tone(247, 165, 0.24, "triangle", 0.11);
       tone(165, 82, 0.34, "sine", 0.08, 0.14);
@@ -280,7 +258,6 @@ function playSfx(kind, playerId = 1, strength = 1) {
   }
 }
 let bgmTrack="", bgmBlocked=false;
-const modeMusic={campaign:"east",endless:"overseer",shield:"north",duel:"phantom",range:"town"};
 const bossMusic={tutorial:"tutorial",east:"bastion",west:"phantom",south:"overseer",north:"nexus",hidden:"revenant"};
 function musicVolume(){
   // -20 dBFS music masters sit just under the stock shot/hit transients at 30% / 55%.
@@ -298,21 +275,19 @@ const unavailableBossTracks=new Set();
 function syncFieldMusic(){
   const s=game.expedition;
   let next="";
-  if(game.mode==="expedition"&&s?.victory&&s.outro){
+  if(s?.victory&&s.outro){
     const elapsed=s.outro.total-s.victory;
     bgm.volume=s.outro.volume*Math.max(0,1-elapsed/.72);
     if(elapsed<.72)return;
   }
-  if(s && !s.victory && game.mode==="expedition" && game.state!=="lost" && bgm.volume>0){
+  if(s && !s.victory && game.state!=="lost" && bgm.volume>0){
     const room=expeditionRoom();
     if(room){
       const boss=s.rematch||(hiddenEncounter(room.id)?"hidden":room.walls && s.story.tutorialDone && !repeatWarden(s) ? null : room.bossId);
       next=(boss && (s.rematch||!s.bosses.includes(boss)) && !unavailableBossTracks.has(bossMusic[boss]) && bossMusic[boss]) ||
         (room.id==="hub"?"town":room.walls?"underground":room.route||"");
     }
-  } else if(bgm.volume>0 && Object.hasOwn(modeMusic,game.mode) &&
-    game.state!=="menu" && game.state!=="won" && game.state!=="lost"){
-    next=modeMusic[game.mode];
+
   }
   if(next===bgmTrack)return;
   bgm.pause();bgmTrack=next;bgmBlocked=false;

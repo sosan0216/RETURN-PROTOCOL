@@ -700,7 +700,7 @@ function queueExpCardSetNotice(bossId) {
 function updateExpCardSetNotice(dt) {
   const state = game.expedition;
   const queue = state?.cardSetNotices;
-  if (game.mode !== "expedition" || game.state !== "playing" || state?.race || state?.victory || !queue?.length
+  if ((game.state !== "playing") || state?.race || state?.victory || !queue?.length
     || document.querySelector("#achievementToast.is-visible")) {
     expCardNotice.hidden = true;
     return;

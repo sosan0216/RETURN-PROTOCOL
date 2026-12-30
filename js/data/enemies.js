@@ -4,31 +4,13 @@
 
 const BOSS_MOVE = {
   shotgun: { pauseAfterShot: 0.38, retreatDistance: 148, retreatFactor: 0.55 },
-  splitter: { orbitDistance: 315, innerDistance: 235, outerDistance: 410, innerMargin: 55, retreatFactor: 0.62, orbitSpeed: 0.72, directionHold: 3.4 },
-  beam: { windupStop: 0.48, holdDistance: 350, moveDistance: 325, moveDistanceRange: 95, moveEvery: 1.8, moveEveryRange: 0.8 },
-  mirror: { orbitDistance: 330, repositionEvery: 3.2, followSmoothing: 0.16, followSpeedThreshold: 34, retreatDistance: 210, retreatRange: 260, retreatFactor: 0.58, angleOffset: 0.6, angleOffsetRange: 0.45 },
-  armorSplitter: { armoredSpeed: 0.62, agileSpeed: 1.18, armoredDistance: 330, agileDistance: 245, innerMargin: 55, retreatFactor: 0.35 },
-  airstrike: { keepDistance: 460, repositionEvery: 2.8, edgeMargin: 145, directionStep: 0.65, directionStepRange: 0.7, closeDistance: 320, retreatRange: 390, retreatFactor: 0.5 },
-  chaos: { patternMinDuration: 2.6, patternMaxDuration: 4.1, orbitDistance: 300, orbitSpeed: 0.58, retreatDistance: 440, retreatFactor: 0.72, retreatRecoverySpeed: 0.8, holdDistance: 350 }
-};
-const CHAOS_BOSS_ATTACKS = [
-  "shotgun", "splitter", "beam", "mirror", "armor", "splitShotgun", "airstrike", "airstrikeBarrage"
-];
-const CHAOS_BOSS_ATTACK_LABELS = {
-  shotgun: "SHOTGUN",
-  splitter: "SPLITTER",
-  beam: "RICOCHET BEAM",
-  mirror: "MIRROR",
-  armor: "ARMOR BARRAGE",
-  splitShotgun: "SPLIT SHOTGUN",
-  airstrike: "AIRSTRIKE",
-  airstrikeBarrage: "AIRSTRIKE BARRAGE"
+
 };
 const ENEMY_ARCHETYPES = {
   runner: {
-    name: "ランナー", type: "runner", hp: 2, lateHp: 3, speed: 91, radius: 13, color: "#ff5f78", fire: 0,
+    name: "ランナー", type: "runner", hp: 2, speed: 91, radius: 13, color: "#ff5f78", fire: 0,
     behavior: "プレイヤーへ素早く接近し、接触攻撃を行う。射撃はしない。",
-    hpDescription: "2 (WAVE4以降は3)"
+    hpDescription: "2"
   },
   shooter: {
     name: "シューター", type: "shooter", hp: 3, speed: 67, radius: 15, color: "#ff9d57", fire: 1.65,
@@ -94,44 +76,9 @@ const ENEMY_ARCHETYPES = {
   shotgunBoss: {
     name: "ショットガンボス", type: "boss", hp: 48, speed: 38, radius: 36, color: "#f04f78", fire: 2.5,
     behavior: "広がる複数の弾をまとめて発射する。",
-    hpDescription: "48 (ソロ初回34 / 以降24)"
+    hpDescription: "18 / 30"
   },
-  splitterBoss: {
-    name: "分裂弾ボス", type: "boss", variant: "splitter",
-    hp: 110, speed: 33, radius: 42, color: "#a15aff", fire: 1.45,
-    behavior: "プレイヤーを貫通する弾を撃ち、壁に当たると12方向へ分裂させる。",
-    hpDescription: "110 (ソロ初回77 / 以降55)"
-  },
-  beamBoss: {
-    name: "リコシェビームボス", type: "boss", variant: "beam",
-    hp: 270, speed: 30, radius: 44, color: "#5ae6ff", fire: 2.2,
-    behavior: "太いビームを跳弾させる。4秒間照射すると5秒間オーバーヒートする。",
-    hpDescription: "270 (ソロ初回189 / 以降135)"
-  },
-  mirrorBoss: {
-    name: "ミラーボス", type: "boss", variant: "mirror",
-    hp: 390, speed: 34, radius: 46, color: "#ffe078", fire: 0.48,
-    behavior: "WAVE12に出現。出現時にP1またはP2の武器強化とアクティブスキルを半分の効果でランダムにコピーする。通常弾の発射間隔を調整。",
-    hpDescription: "390 (ソロ初回273 / 以降195)"
-  },
-  armorSplitterBoss: {
-    name: "アーマー分裂ボス", type: "boss", variant: "armorSplitter",
-    hp: 540, speed: 30, radius: 48, color: "#ffad62", fire: 2.4,
-    behavior: "WAVE15に出現。散弾を壁で分裂させ、弾丸アーマーで周囲のプレイヤー弾を消して反撃する。",
-    hpDescription: "540 (ソロ初回378 / 以降270)"
-  },
-  airstrikeBoss: {
-    name: "空爆ボス", type: "boss", variant: "airstrikeArmor",
-    hp: 720, speed: 27, radius: 52, color: "#ff5968", fire: 1.7,
-    behavior: "WAVE18に出現。赤い予告範囲を空爆し、弾を消さずに強化弾丸アーマーの全方位弾を放つ。通常射撃は3発の散弾。",
-    hpDescription: "720 (ソロ初回504 / 以降360)"
-  },
-  chaosBoss: {
-    name: "カオスボス", type: "boss", variant: "chaos",
-    hp: 1000, speed: 25, radius: 54, color: "#d875ff", fire: 2.4,
-    behavior: "WAVE21に出現。歴代ボスの攻撃から毎回ランダムに選んで攻撃する。",
-    hpDescription: "1000 (ソロ初回700 / 以降500)"
-  }
+
 };
 const ENEMY_CONFIG = {
   split: { maxChildren: 2, largeChance: 0.25, enhancedLargeChance: 0.7,
@@ -182,18 +129,8 @@ const CODEX_TACTICS = {
   delayed: ["Delayed-fire unit","Leaves a stationary warning shot that launches after one second.","予告弾から伸びる射線を離れ、発射前に別の位置へ移動。","Step out of the warning projectile's lane before it launches."],
   enhancedSplitter: ["Enhanced splitter","A faster splitter that starts large more often.","正面に固まった分裂個体をまとめて攻撃し、横からの接近に注意。","Hit clustered split enemies together and watch the flanks."],
   comboShooter: ["Combo shooter","Alternates between straight, spread, and homing shots.","弾の種類を見て、拡散には距離、追尾には遮蔽物を使う。","Read the volley: distance helps against spread, cover helps against homing."],
-  shotgunBoss: ["Shotgun boss","Fires several shots in a fan.","扇が広がる距離を保ち、射撃後の隙を狙う。","Keep enough distance for the fan to spread, then attack between volleys."],
-  splitterBoss: ["Splitting-shot boss","Fires piercing projectiles that split in twelve directions on walls.","着弾する壁から離れ、分裂弾の広がりを見て移動。","Stay away from the wall impact and move between the resulting shots."],
-  beamBoss: ["Ricochet beam boss","Fires a bouncing beam and overheats after sustained fire.","反射先からも離れ、オーバーヒート中に攻撃する。","Avoid the bounce lanes and attack while the beam is overheated."],
-  mirrorBoss: ["Mirror boss","Copies a player's weapon upgrades and active skill at reduced strength.","コピーされたスキルの発動を見て、効果が切れてから攻撃。","Watch for the copied skill and attack after its effect expires."],
-  armorSplitterBoss: ["Armor splitter boss","Splits pellets against walls and clears nearby shots with armor.","壁際を離れ、アーマーの反撃直後を狙う。","Stay away from walls and attack just after the armor's counter."],
-  airstrikeBoss: ["Airstrike boss","Uses marked airstrikes, radial volleys, and three-shot spreads.","赤い予告範囲から先に出て、全方位弾の隙間で反撃。","Leave the red marks first, then counter through the gaps in the radial volley."],
-  chaosBoss: ["Chaos boss","Mixes attacks from earlier bosses.","攻撃の予告ごとに立ち回りを切り替え、連続攻撃の後を狙う。","Read each telegraph, switch tactics for the attack, then punish the recovery."]
+
 };
-const NORMAL_CODEX_BOSS_WAVES = {
-  shotgunBoss:3,splitterBoss:6,beamBoss:9,mirrorBoss:12,armorSplitterBoss:15,airstrikeBoss:18,chaosBoss:21
-};
-const SHIELD_CODEX_ENEMIES = ["runner","shooter","tracker","reinforcedTracker","spreader","shielder","counter","delayed","comboShooter"];
 const EXP_CODEX_BOSSES = {
   tutorial: ["地下防衛区画","Warden arena","赤い射線に沿って散弾を放つ。","Fires a spread along red warning lines.","予告線の間へ移動。弾が届く直前に反射できる。","Move between the warning lines or parry just before impact."],
   east: ["東方面","East","正面装甲で射撃を軽減し、攻撃後にコアを露出する。","Frontal armor reduces damage. Its core opens after attacks.","横や背後から攻撃し、発光するコアに火力を集中。","Flank its armor and concentrate fire on the glowing core."],
@@ -222,13 +159,6 @@ const CODEX_WEAKNESSES = {
   counter:["反撃前に点滅し、連続では反撃できない。","The flash gives away the counter, which has a cooldown."],
   delayed:["予告中の弾は静止し、発射後も曲がらない。","Its warning shot stays still, then travels in a straight line."],
   comboShooter:["一度に使う射撃パターンは一つ。次の連射までに隙がある。","It uses one pattern at a time, with time between volleys."],
-  shotgunBoss:["離れると散弾に隙間ができる。","Its spread has wider gaps at a distance."],
-  splitterBoss:["壁に当たるまで分裂しない。","Its projectiles only split on wall impact."],
-  beamBoss:["オーバーヒート中はビームが止まる。","The beam stops while overheated."],
-  mirrorBoss:["コピーしたスキルには効果時間と再使用待ちがある。","Copied skills expire and have a cooldown."],
-  armorSplitterBoss:["弾丸アーマーの反撃を出した直後は連続で消されにくい。","Fire after its armor counter, during the gap before it can use it again."],
-  airstrikeBoss:["空爆は予告された位置に落ちる。移動で避けられる。","Airstrikes land on the marked positions."],
-  chaosBoss:["一つずつ攻撃するため、予告を見れば回避方法を選べる。","It telegraphs one attack at a time, giving you a chance to react."],
   "boss-tutorial":["赤い予告線で散弾の方向が分かる。","The red lines reveal the shotgun lanes."],
   "boss-east":["横・背後には正面装甲がなく、露出コアはダメージが増える。","Flanks bypass frontal armor. The exposed core takes extra damage."],
   "boss-west":["本体だけコアが発光し、幻影を見分けられる。","Only the real boss has a glowing core."],
@@ -244,22 +174,11 @@ const CODEX_PATTERNS = {
   runner:["rush"],shooter:["shot"],tracker:["homing"],reinforcedTracker:["homing"],
   splitter:["split"],enhancedSplitter:["split"],charger:["charge"],spreader:["fan"],
   shielder:["shield"],healer:["repair"],counter:["ring"],delayed:["delay"],
-  comboShooter:["shot","fan","homing"],shotgunBoss:["fan"],splitterBoss:["wall"],
-  beamBoss:["beam"],mirrorBoss:["shot","beam"],armorSplitterBoss:["wall","ring"],
-  airstrikeBoss:["strike","fan"],chaosBoss:["fan","beam","strike"],
-  "boss-tutorial":["fan"],"boss-east":["shield","fan"],"boss-west":["blink"],
+  comboShooter:["shot","fan","homing"],"boss-tutorial":["fan"],"boss-east":["shield","fan"],"boss-west":["blink"],
   "boss-south":["repair","shield","fan"],"boss-north":["shield","blink","repair","ring"],
   "boss-hidden":["charge","slash","strike"],"unit-echo":["blink"],"unit-repair":["repair"],
   "unit-guard":["shield"],"unit-gun":["shot"]
 };
-const TARGET_HP_PRESETS = [
-  { id: "infinite", name: "的", label: "HP無限", hp: Infinity },
-  { id: "runner", name: "ランナー", label: "ランナー (2 HP)", hp: ENEMY_ARCHETYPES.runner.hp },
-  { id: "runnerLate", name: "ランナー・後半", label: "ランナー・後半 (3 HP)", hp: ENEMY_ARCHETYPES.runner.lateHp },
-  ...Object.entries(ENEMY_ARCHETYPES)
-    .filter(([id]) => id !== "runner")
-    .map(([id, enemy]) => ({ id, name: enemy.name, label: `${enemy.name} (${enemy.hp} HP)`, hp: enemy.hp }))
-];
 // [XP, coins] per defeated actor, including each split child.
 const EXP_REWARDS = {
   runner: [10,1], shooter: [14,1], tracker: [16,2], reinforcedTracker: [24,3],

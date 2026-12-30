@@ -99,7 +99,7 @@ const expTestLab = (() => {
         const type = kinds[i % kinds.length];
         const point = expeditionEnemyPosition(i, ENEMY_ARCHETYPES[type].radius, placed);
         if (!point) break;
-        const enemy = createWaveEnemy(type, point.x, point.y, difficulty, 1 + difficulty * 3, true);
+        const enemy = createExpeditionEnemy(type, point.x, point.y, difficulty, 1 + difficulty * 3);
         if (enemy.splitRemaining != null) enemy.expDifficulty = difficulty;
         if (encounter === "dummy") Object.assign(enemy, { labDummy: true, hp, maxHp: hp, speed: 0 });
         placed.push({ ...point, radius: enemy.radius });
@@ -142,7 +142,6 @@ const expTestLab = (() => {
     for (const p of game.players) fillSkill(p);
     for (const p of game.players) expeditionCards.clampPlayerSupplies(p);
     game.bullets = [];
-    game.beams = [];
     game.particles = [];
     Object.assign(s, { grenades: [], meleeEffects: [], parryShockwaves: [], parryShockwaveReadyAt:[0,0] });
     if (s.lab.result === "defeat" && game.enemies.some(e => e.hp > 0)) s.lab.result = "";
@@ -216,7 +215,6 @@ const expTestLab = (() => {
   function clearEnemies() {
     game.enemies = [];
     game.bullets = [];
-    game.beams = [];
     game.particles = [];
     Object.assign(game.expedition, { grenades: [], meleeEffects: [], parryShockwaves: [], combatLocked: false });
     session().metrics.objects = 0;
@@ -239,7 +237,7 @@ const expTestLab = (() => {
         const fps = 1000 / ms;
         m.fps = m.fps ? m.fps * .85 + fps * .15 : fps;
       }
-      m.objects = game.bullets.length + game.beams.length + s.grenades.length + s.meleeEffects.length + s.parryShockwaves.length;
+      m.objects = game.bullets.length + s.grenades.length + s.meleeEffects.length + s.parryShockwaves.length;
       for (const p of game.players) {
         const actors = expeditionCards.passiveActors(p);
         m.objects += Number(!!actors?.drone) + (actors?.orbitals?.length ?? 0) + (expeditionCards.echoActors(p)?.length ?? 0);

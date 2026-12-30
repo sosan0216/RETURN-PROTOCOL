@@ -2,56 +2,10 @@
 
 // Arena layouts, Expedition maps, region survey and encounters.
 
-const MAPS = [
-  {
-    name: "NEON DEPOT",
-    theme: { floor: "#111d2a", grid: "#1a2a3a", border: "#50657a", innerBorder: "#24394c", shadow: "#080e17", wall: "#35485a", highlight: "#52677b", wallStroke: "#71869a", accent: "#72e6d022", accentStroke: "#72e6d055" },
-    obstacles: [
-  { x: 290, y: 190, w: 170, h: 36 },
-  { x: 290, y: 226, w: 36, h: 170 },
-  { x: 590, y: 120, w: 42, h: 210 },
-  { x: 740, y: 235, w: 130, h: 38 },
-  { x: 1030, y: 130, w: 210, h: 40 },
-  { x: 1260, y: 210, w: 42, h: 170 },
-  { x: 430, y: 470, w: 150, h: 42 },
-  { x: 720, y: 430, w: 42, h: 160 },
-  { x: 870, y: 500, w: 130, h: 42 },
-  { x: 1120, y: 440, w: 42, h: 180 },
-  { x: 250, y: 700, w: 42, h: 170 },
-  { x: 410, y: 800, w: 220, h: 42 },
-  { x: 740, y: 700, w: 110, h: 42 },
-  { x: 1010, y: 760, w: 42, h: 150 },
-  { x: 1210, y: 700, w: 190, h: 42 }
-    ]
-  },
-  {
-    name: "EMBER FOUNDRY",
-    theme: { floor: "#241a1b", grid: "#382426", border: "#a15c4d", innerBorder: "#613b38", shadow: "#120d10", wall: "#60433e", highlight: "#916457", wallStroke: "#c48c70", accent: "#ff9d5722", accentStroke: "#ff9d5755" },
-    obstacles: [
-      { x: 210, y: 160, w: 230, h: 38 }, { x: 210, y: 198, w: 38, h: 165 },
-      { x: 535, y: 105, w: 40, h: 190 }, { x: 680, y: 250, w: 185, h: 40 },
-      { x: 1000, y: 145, w: 38, h: 195 }, { x: 1190, y: 195, w: 190, h: 38 },
-      { x: 395, y: 445, w: 185, h: 40 }, { x: 735, y: 405, w: 40, h: 205 },
-      { x: 915, y: 510, w: 175, h: 40 }, { x: 1250, y: 430, w: 40, h: 195 },
-      { x: 170, y: 665, w: 40, h: 190 }, { x: 350, y: 800, w: 235, h: 40 },
-      { x: 700, y: 700, w: 165, h: 40 }, { x: 1010, y: 765, w: 40, h: 145 },
-      { x: 1190, y: 690, w: 220, h: 40 }
-    ]
-  },
-  {
-    name: "FROST ARCHIVE",
-    theme: { floor: "#17222d", grid: "#263744", border: "#648b9a", innerBorder: "#355664", shadow: "#0a1118", wall: "#3c5963", highlight: "#62838b", wallStroke: "#8cb3b8", accent: "#8fe9ff22", accentStroke: "#8fe9ff55" },
-    obstacles: [
-      { x: 330, y: 130, w: 40, h: 210 }, { x: 405, y: 175, w: 190, h: 38 },
-      { x: 755, y: 105, w: 190, h: 40 }, { x: 1120, y: 135, w: 40, h: 205 },
-      { x: 1260, y: 280, w: 170, h: 38 }, { x: 135, y: 430, w: 185, h: 40 },
-      { x: 520, y: 390, w: 40, h: 210 }, { x: 670, y: 500, w: 195, h: 40 },
-      { x: 965, y: 405, w: 40, h: 190 }, { x: 1110, y: 530, w: 195, h: 40 },
-      { x: 250, y: 720, w: 210, h: 40 }, { x: 610, y: 780, w: 40, h: 155 },
-      { x: 820, y: 700, w: 200, h: 40 }, { x: 1160, y: 760, w: 40, h: 150 },
-      { x: 1280, y: 815, w: 180, h: 38 }
-    ]
-  }
+const LAB_THEMES = [
+  { floor: "#111d2a", grid: "#1a2a3a", border: "#50657a", innerBorder: "#24394c", shadow: "#080e17", wall: "#35485a", highlight: "#52677b", wallStroke: "#71869a", accent: "#72e6d022", accentStroke: "#72e6d055" },
+  { floor: "#241a1b", grid: "#382426", border: "#a15c4d", innerBorder: "#613b38", shadow: "#120d10", wall: "#60433e", highlight: "#916457", wallStroke: "#c48c70", accent: "#ff9d5722", accentStroke: "#ff9d5755" },
+  { floor: "#17222d", grid: "#263744", border: "#648b9a", innerBorder: "#355664", shadow: "#0a1118", wall: "#3c5963", highlight: "#62838b", wallStroke: "#8cb3b8", accent: "#8fe9ff22", accentStroke: "#8fe9ff55" }
 ];
 const TOWN_BUILDINGS = [
   {id:"arms",x:495,y:330,w:304,h:183,color:"#f2a662",storeId:"weapons"},
@@ -207,7 +161,7 @@ const UNDERGROUND = [
       else walls.push([x,40,320,920]);
     }
   }
-  return { id,nameKey,entries,grid,training,sites,kind:"underground",mapIndex:0,bossId:id==="warden"?"tutorial":null,
+  return { id,nameKey,entries,grid,training,sites,kind:"underground",bossId:id==="warden"?"tutorial":null,
     walls:walls.map(([x,y,w,h])=>({x,y,w,h})),
     exits:Object.fromEntries(Object.entries(links).map(([dir,roomId])=>[dir,{roomId,entryId:reverse[dir]}])) };
 });
@@ -238,7 +192,7 @@ function surveyRegions() {
     TRANSLATIONS.ja[nameKey]=ja;TRANSLATIONS.en[nameKey]=en;
     const grid=[from.grid[0]+dx*mapDistance,from.grid[1]+dy*mapDistance];
     const terrain=objects.map(([type,cx,cy,w,h])=>({type,x:cx-w/2,y:cy-h/2,w,h}));
-    const room={id,nameKey,kind,route,depth,terrain,sites,grid,mapIndex:0,
+    const room={id,nameKey,kind,route,depth,terrain,sites,grid,
       entries:{[back]:{x:FIELD_PORTS[back][0],y:FIELD_PORTS[back][1]}},
       exits:{[back]:{roomId:parent,entryId:dir,road}},unlockAfterRoutes:id==="north_gate"};
     if (parent!=="hub") {
@@ -387,9 +341,9 @@ function surveyRegions() {
 const FIELD_ROOMS=surveyRegions();
 const EXPEDITION_ROOMS = [
   ...UNDERGROUND,
-  { id:"home", nameKey:"exp.room.home", kind:"home", sites:HOME_SITES, solids:HOME_SOLIDS, mapIndex:0,
+  { id:"home", nameKey:"exp.room.home", kind:"home", sites:HOME_SITES, solids:HOME_SOLIDS,
     entries:{stairs:{x:558,y:464},door:{x:800,y:622},warp:{x:800,y:524}},exits:{} },
-  { id: "hub", solids:TOWN_SOLIDS, nameKey: "exp.room.hub", kind: "hub", sites: EXP_HUB_SITES, mapIndex: 0, reward: null,
+  { id: "hub", solids:TOWN_SOLIDS, nameKey: "exp.room.hub", kind: "hub", sites: EXP_HUB_SITES,  reward: null,
     entries: { home:{x:495,y:875}, hatch: {x:800,y:410}, warp: { x: 800, y: 500 }, north: { x: 800, y: 112 }, east: { x: 1488, y: 500 }, west: { x: 112, y: 500 }, south: { x: 800, y: 888 } },
     exits: { north: { roomId: "north_gate", entryId: "south" }, east: { roomId: "east_path", entryId: "west" },
       west: { roomId: "west_path", entryId: "east" }, south: { roomId: "south_path", entryId: "north" } } },

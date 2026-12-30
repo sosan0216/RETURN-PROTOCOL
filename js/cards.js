@@ -419,7 +419,7 @@ const expeditionCards = (() => {
 
   function upgradeShopPlayer(playerId) {
     const s = game.expedition;
-    if (game.mode !== "expedition" || !s?.cards || s.race || s.lab || s.currentRoomId !== "hub"
+    if ((!s?.cards) || s.race || s.lab || s.currentRoomId !== "hub"
       || s.combatLocked || s.victory || game.state !== "expeditionLoadout" || expMenu.store !== "cards"
       || !game.players.some(p => !p.dead && nearExpSite(p)?.storeId === "cards")) return null;
     return game.players.find(p => p.id === playerId && !p.dead);
@@ -593,7 +593,7 @@ const expeditionCards = (() => {
 
   function loadout(player) {
     const s = game.expedition;
-    if (game.mode !== "expedition" || !s || s.race || !player?.id) return null;
+    if ((!s) || s.race || !player?.id) return null;
     return s.cards?.loadouts[player.id - 1] ?? null;
   }
 
@@ -699,7 +699,7 @@ const expeditionCards = (() => {
     const s = game.expedition;
     const player = game.players.find(candidate => candidate.id === playerId && !candidate.dead);
     // The card shop will open this menu context in PHASE 4.
-    if (game.mode !== "expedition" || !s || s.race || s.currentRoomId !== "hub" || s.combatLocked || s.victory
+    if ((!s) || s.race || s.currentRoomId !== "hub" || s.combatLocked || s.victory
       || game.state !== "expeditionLoadout" || expMenu.store !== "cards"
       || !player) return "shop-required";
     const issue = slotIssue(s.cards, playerId, slot, cardId);
