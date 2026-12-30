@@ -37,7 +37,10 @@
 
   <section class="panel" id="menu">
     <button class="secondary-button" id="profileMenuOpen" type="button" aria-haspopup="dialog" aria-controls="profileDialog"><span class="profile-icon" aria-hidden="true"></span><span class="profile-name"></span></button>
-    <button class="secondary-button" id="titleMenuOpen" type="button" aria-haspopup="dialog" aria-controls="titleUtility" aria-expanded="false" aria-label="メニュー"><span aria-hidden="true"></span></button>
+    <div class="title-corner-actions">
+      <button class="secondary-button" id="fullscreenButton" type="button" data-i18n="button.fullscreen">全画面表示</button>
+      <button class="secondary-button" id="titleMenuOpen" type="button" aria-haspopup="dialog" aria-controls="titleUtility" aria-expanded="false" aria-label="メニュー"><span aria-hidden="true"></span></button>
+    </div>
     <dialog id="titleUtility" class="title-dialog" aria-labelledby="titleUtilityHeading">
     <div class="title-dialog-content">
       <header class="title-dialog-head"><h2 id="titleUtilityHeading">メニュー</h2><button class="secondary-button" id="titleUtilityClose" type="button" data-i18n="title.close">× 閉じる</button></header>
@@ -49,7 +52,6 @@
             <option value="en">English</option>
           </select>
         </label>
-      <button class="secondary-button fullscreen-button" id="fullscreenButton" type="button" data-i18n="button.fullscreen">全画面表示</button>
       <button class="secondary-button" id="titleSettingsOpen" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙</span> <span data-i18n="title.settings">設定</span></button>
       <button class="secondary-button" id="titleGuideOpen" type="button" aria-haspopup="dialog"><span aria-hidden="true">🎮</span> <span data-i18n="title.guide">操作ガイド</span></button>
       <button class="secondary-button" id="enemyCodexButton" type="button" data-i18n="button.enemyCodex">敵図鑑</button>
