@@ -1150,7 +1150,7 @@ function drawSettlement(room) {
     box(736,752,128,5,"#91e7e1");glow(800,749,82,"#91e7e1");
     for (const site of HOME_SITES) {
       const [x,y]=site.position,ty=site.id==="exit"?664:435;
-      if (site.id === "stairs") continue; // The ladder label stays in the home HUD.
+      if (site.id === "stairs") continue; // The sign is drawn at a readable size above the ladder.
       if (site.kind === "trophy") {
         achievements.drawTrophy(ctx,x,y);
         text(expSiteLabel(site),x,y+28,"#b1f1ee",16);
@@ -1168,7 +1168,7 @@ function drawSettlement(room) {
       if (!near.length) continue;
       const labels=near.map(p=>(game.players.length>1?"P"+p.id+" · ":"")+expInteractPrompt(p,site));
       const [x,y]=site.position;
-      const ty=y-(site.kind==="npc"?88:site.id==="stairs"?38:site.id==="exit"?96:54);
+      const ty=y+(site.id==="stairs"?38:site.kind==="npc"?-88:site.id==="exit"?-96:-54);
       ctx.font="bold 17px Segoe UI,sans-serif";
       const width=Math.max(...labels.map(label=>ctx.measureText(label).width))+28;
       box(x-width/2,ty-19,width,8+20*labels.length,"#90e9f6",6);
@@ -2207,7 +2207,6 @@ function drawExpProgressHud() {
   const guide = touch && room.walls;
   const width = guide ? viewWidth*.5-8 : Math.min(820, viewWidth - (touch ? 12 : 136));
   const x = guide ? 6 : touch ? (viewWidth - width) / 2 : 10;
-  const ladder = room.id === "home" ? expSiteLabel(room.sites.find(site => site.id === "stairs")) : "";
   const levelUp = game.players.filter(p => p.expLevelFlash > 0);
   let status = state.combatLocked ? t("exp.combat") : state.messageTimer > 0 ? t(state.message) : "";
   if (game.state === "playing" && !state.combatLocked && !state.victory) {
@@ -2237,11 +2236,11 @@ function drawExpProgressHud() {
   if(state.race){
     ctx.fillStyle=state.race.invalid?"#ff977d":"#79D6EC";
     ctx.fillText((state.race.invalid?"DEV ":"")+"v"+state.race.ruleVersion+" · "+raceClock(raceTime(state.race)),width*.54,15,width*.37);
-    if(status&&!state.combatLocked&&!ladder){
+    if(status&&!state.combatLocked){
       ctx.fillStyle="#101923ed";ctx.fillRect(0,62,width,20);ctx.fillStyle="#e3f4fc";
       ctx.fillText(status,width/2,76,width-12);
     }
-  }else ctx.fillText(ladder || status, width * .54, 15, width * .37);
+  }else ctx.fillText(status, width * .54, 15, width * .37);
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffce80";
   ctx.fillText("COIN  " + state.wallet.hundredths / 100, width - 8, 15, width * .24);
@@ -2310,15 +2309,7 @@ function drawExpProgressHud() {
     }
     ctx.font = "bold 12px Segoe UI, sans-serif";
   });
-  let bottom = 62 + statusHeight;
-  for (const line of [state.race ? ladder : "", ladder ? status : ""].filter(Boolean)) {
-    ctx.fillStyle = "#101923ed";
-    ctx.fillRect(0,bottom,width,20);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#e3f4fc";
-    ctx.fillText(line,width/2,bottom+14,width-16);
-    bottom += 20;
-  }
+  let bottom = 62 + statusHeight + (state.race && status && !state.combatLocked ? 20 : 0);
   if (game.state==="playing" && !state.combatLocked && !state.victory && !dodgeTutorialPlayers().length) {
     const advice = northRouteAdvice(state,room) || firstTripAdvice(state,room);
     if (advice) {
@@ -2334,6 +2325,27 @@ function drawExpProgressHud() {
   return {x,y:0,width,height:bottom+4};
 }
 
+function drawHomeLadderSign(progress) {
+  const site = expeditionRoom().sites.find(site => site.id === "stairs");
+  const label = expSiteLabel(site);
+  const [worldX, worldY] = site.position;
+  const anchorX = viewWidth / 2 + (worldX - game.camera.x) * scale;
+  const anchorY = viewHeight / 2 + (worldY - 52 - game.camera.y) * scale;
+  ctx.save();
+  ctx.font = "bold 12px Segoe UI, sans-serif";
+  const width = Math.min(viewWidth - 16, Math.ceil(ctx.measureText(label).width) + 18);
+  const height = 22;
+  const x = clamp(anchorX - width / 2, 8, viewWidth - width - 8);
+  const y = Math.max(progress.height + 3, anchorY - height);
+  ctx.fillStyle = "#11202bed";
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = "#b1f1ee";
+  ctx.textAlign = "center";
+  ctx.fillText(label, x + width / 2, y + 15, width - 12);
+  ctx.restore();
+  return {x,y,width,height};
+}
+
 function drawHud() {
   if (game.state === "menu") return;
   ctx.save();
@@ -2341,10 +2353,11 @@ function drawHud() {
     if (expMenu.town) { ctx.restore(); return; }
     const progress = drawExpProgressHud();
     const home = game.expedition.currentRoomId === "home";
-    const hintAvoid = game.expedition.actionHintQueue?.[0] && game.state === "playing" ? (home ? [progress] : []) : null;
+    const sign = home ? drawHomeLadderSign(progress) : null;
+    const hintAvoid = game.expedition.actionHintQueue?.[0] && game.state === "playing" ? (sign ? [progress,sign] : []) : null;
     drawExpeditionWeaponHud(drawExpeditionControls(),hintAvoid);
     if (game.state === "playing") {
-      const notice = drawExpeditionTrainingNotice(home ? Math.max(76,progress.height+4) : 76);
+      const notice = drawExpeditionTrainingNotice(sign ? Math.max(76,sign.y+sign.height+4) : 76);
       if (hintAvoid) {
         if (notice) hintAvoid.push(notice);
         drawExpActionHint(hintAvoid);
