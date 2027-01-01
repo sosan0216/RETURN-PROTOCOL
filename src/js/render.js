@@ -1178,16 +1178,21 @@ function drawSettlement(room) {
   ctx.restore();
 }
 
-      // Only the current survey sheet is rasterized. Doors and loot stay live.
-let surveySheet;
-function drawField(r) {
-  if (surveySheet?.id!==r.id) {
-    const canvas=surveySheet?.canvas||document.createElement("canvas");
-    canvas.width=1600;canvas.height=1000;
-    paintSurvey(canvas.getContext("2d"),r);
-    surveySheet={id:r.id,canvas};
+// Cache only the current room's scenery. Doors, objects and combat effects stay live.
+let roomBackdrop;
+function drawRoomBackdrop(room, paint) {
+  if (roomBackdrop?.id !== room.id) {
+    const canvas = roomBackdrop?.canvas || document.createElement("canvas");
+    canvas.width = WORLD.width;
+    canvas.height = WORLD.height;
+    paint(canvas.getContext("2d"),room);
+    roomBackdrop = {id:room.id,canvas};
   }
-  ctx.drawImage(surveySheet.canvas,0,0);
+  ctx.drawImage(roomBackdrop.canvas,0,0);
+}
+
+function drawField(r) {
+  drawRoomBackdrop(r,paintSurvey);
   drawExpeditionDoors();
   drawExpSites();
 }
@@ -1354,11 +1359,122 @@ function paintSurvey(c,r) {
   for(const [x,y,w,h] of [[0,0,1600,34],[0,966,1600,34],[0,0,34,1000],[1566,0,34,1000]])box(x,y,w,h,"#101923");
 }
 
+const facilityPalettes = {
+  ladder: ["#141c22", "#527f86", "pipe"],
+  arms:   ["#191d21", "#846a47", "vent"],
+  guard:  ["#142026", "#46788c", "panel"],
+  fork:   ["#151d23", "#596f89", "pipe"],
+  throw:  ["#221c19", "#957044", "vent"],
+  evade:  ["#1a1c25", "#68668f", "panel"],
+  ready:  ["#172222", "#587e71", "panel"],
+  warden: ["#221b20", "#8b5967", "vent"]
+};
+
+function paintFacility(c, room) {
+  const [deck, accent, equipment] = facilityPalettes[room.id];
+  const box = (x,y,w,h,color) => { c.fillStyle=color; c.fillRect(x,y,w,h); };
+  const line = (x,y,toX,toY,width,color) => {
+    c.strokeStyle=color;
+    c.lineWidth=width;
+    c.beginPath(); c.moveTo(x,y); c.lineTo(toX,toY); c.stroke();
+  };
+  const warning = (x,y,w) => {
+    box(x,y,w,10,"#1a1918");
+    c.save();
+    c.beginPath(); c.rect(x,y,w,10); c.clip();
+    for (let i=0;i<w+10;i+=18) line(x+i,y,x+i-9,y+10,6,"#745d3c");
+    c.restore();
+  };
+
+  box(0,0,WORLD.width,WORLD.height,"#0c1116");
+  box(38,38,1524,924,deck);
+  for (let y=50,row=0;y<950;y+=100,row++) {
+    for (let x=50,col=0;x<1550;x+=100,col++) {
+      box(x,y,98,98,(row+col)%2 ? "#00000015" : "#ffffff04");
+      box(x+4,y+4,3,3,"#ffffff0d");
+    }
+  }
+  box(690,92,220,816,"#0c131737");
+  for (const x of [690,910]) line(x,98,x,902,2,"#52636f39");
+  if (room.id==="fork") {
+    for (const offset of [-104,104]) line(94,500+offset,1506,500+offset,2,"#52636f39");
+  }
+  c.strokeStyle="#38454f"; c.lineWidth=7; c.strokeRect(39,39,1522,922);
+  c.strokeStyle="#55636b55"; c.lineWidth=2; c.strokeRect(51,51,1498,898);
+
+  for (const y of [78,922]) {
+    for (const x of [98,926]) {
+      line(x,y+5,x+576,y+5,23,"#0c1015");
+      line(x,y,x+576,y,15,"#26333c");
+      line(x,y-4,x+576,y-4,3,accent);
+      for (let i=40;i<576;i+=105) {
+        box(x+i-5,y-11,10,22,"#151e26");
+        box(x+i-4,y-10,2,20,"#64737d");
+      }
+    }
+  }
+
+  for (const {x,y,w,h} of room.walls) {
+    box(x+6,y+8,w,h,"#070b10a0");
+    box(x,y,w,h,"#1b242c");
+    box(x+3,y+3,w-6,h-8,"#303b44");
+    box(x+6,y+6,w-12,h-16,"#202b34");
+    box(x+5,y+4,w-10,4,"#485763");
+    box(x+7,y+h-9,w-14,4,"#111a22");
+    for (let panelY=y+17;panelY+40<y+h;panelY+=78) {
+      for (let panelX=x+14;panelX+40<x+w;panelX+=76) {
+        const panelWidth=Math.min(61,x+w-panelX-12);
+        const panelHeight=Math.min(53,y+h-panelY-12);
+        box(panelX,panelY,panelWidth,panelHeight,"#141d25");
+        box(panelX+3,panelY+3,panelWidth-6,panelHeight-6,"#283640");
+        if (equipment==="pipe") {
+          line(panelX+8,panelY+panelHeight*.55,panelX+panelWidth-8,panelY+panelHeight*.55,9,"#3c4c56");
+          box(panelX+10,panelY+panelHeight*.55-3,panelWidth-20,2,accent);
+        } else {
+          for (let slit=9;slit<panelHeight-6;slit+=7) {
+            box(panelX+7,panelY+slit,panelWidth-14,3,
+              equipment==="panel" && slit===9 ? accent : "#121b23");
+          }
+        }
+      }
+    }
+    warning(x+8,y+h-16,Math.min(w-16,100));
+  }
+
+  for (const x of [628,972]) {
+    for (const y of [144,856]) {
+      box(x-36,y-10,72,20,accent+"22");
+      box(x-25,y-4,50,8,"#101820");
+      box(x-22,y-2,44,4,accent);
+    }
+  }
+  if (room.id==="ready" || room.id==="warden") {
+    warning(590,930,90);
+    warning(920,930,90);
+  }
+}
+
+function drawFacility(room) {
+  drawRoomBackdrop(room,paintFacility);
+  drawExpeditionDoors();
+  drawExpSites();
+  if (hiddenEncounter(room.id)) {
+    ctx.save();
+    ctx.fillStyle="#b6042519"; ctx.fillRect(0,0,1600,1000);
+    ctx.strokeStyle="#f4385266"; ctx.lineWidth=4;
+    for (const r of [235,244,355]) { ctx.beginPath(); ctx.arc(800,500,r,0,Math.PI*2); ctx.stroke(); }
+    ctx.restore();
+  }
+  drawTrainingFloor();
+}
+
 function drawMap() {
-  if ((expeditionRoom()?.terrain)) return drawField(expeditionRoom());
-  surveySheet=null;
-  if ((expeditionRoom()?.solids)) return drawSettlement(expeditionRoom());
-  const theme = game.expedition && expeditionRoom()?.walls ? UNDER_THEME : LAB_THEMES[expeditionRoom()?.mapIndex ?? 0];
+  const room = expeditionRoom();
+  if (room?.terrain) return drawField(room);
+  if (room?.kind === "underground") return drawFacility(room);
+  roomBackdrop = null;
+  if (room?.solids) return drawSettlement(room);
+  const theme = LAB_THEMES[room?.mapIndex ?? 0];
   ctx.fillStyle = theme.floor;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
   ctx.strokeStyle = theme.grid;
@@ -1389,12 +1505,6 @@ function drawMap() {
   if ((game.expedition)) {
     drawExpeditionDoors();
     drawExpSites();
-    if(hiddenEncounter(expeditionRoom().id)){
-      ctx.save();ctx.fillStyle="#b6042519";ctx.fillRect(0,0,1600,1000);
-      ctx.strokeStyle="#f4385266";ctx.lineWidth=4;
-      for(const r of [235,244,355]){ctx.beginPath();ctx.arc(800,500,r,0,7);ctx.stroke()}
-      ctx.restore();
-    }
     drawTrainingFloor();
   }
   ctx.fillStyle = theme.accent;
@@ -1405,7 +1515,7 @@ function drawMap() {
   ctx.fillStyle = theme.wallStroke;
   ctx.font = "800 16px Segoe UI, sans-serif";
   ctx.textAlign = "center";
-  if (theme!==UNDER_THEME) ctx.fillText((t(expeditionRoom()?.nameKey || "modeLabel.expedition")), WORLD.width / 2, 75);
+  ctx.fillText(t(room?.nameKey || "modeLabel.expedition"), WORLD.width / 2, 75);
   ctx.restore();
 }
 
@@ -1521,24 +1631,6 @@ function drawTrainingFloor() {
   const ring=(x,y,r,color)=>{
     ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
   };
-  if (room.walls) {
-    // Recessed edge lights and floor seams, drawn without per-frame shadows.
-    const edge = room.bossId ? 72 : 378;
-    for (const x of [edge,1600-edge]) {
-      ctx.fillStyle="#192128";
-      ctx.fillRect(x-4,100,8,800);
-      for (let y=120;y<900;y+=150) {
-        ctx.fillStyle="#69d8ef13";ctx.fillRect(x-13,y-8,26,68);
-        ctx.fillStyle=hiddenEncounter(room.id)?"#c52e49":"#5594a6";ctx.fillRect(x-2,y,4,52);
-      }
-    }
-    ctx.strokeStyle="#25313a";ctx.lineWidth=2;
-    for (const x of [702,898]) {
-      ctx.beginPath();ctx.moveTo(x,96);ctx.lineTo(x,904);ctx.stroke();
-    }
-    ctx.fillStyle="#457889";
-    for (const r of room.walls) ctx.fillRect(r.x+9,r.y+8,Math.min(74,r.w-18),3);
-  }
   if (item) {
     const {x,y,kind}=item;
     ring(x,y,46,"#fdd47d");
@@ -2200,6 +2292,28 @@ function drawExpActionHint(avoid) {
     x + width / 2, y + 19 + index * 17, width - 18));
 }
 
+function drawExpHealthGauge(c, player, x, y, width, normalColor) {
+  const maxHp = player.maxHp;
+  if (!(maxHp > 0) || width <= 0) return;
+  const hp = clamp(player.hp, 0, maxHp);
+  const segments = Math.ceil(maxHp);
+  const span = Math.min(width, 264);
+  const gap = Math.min(2, span / (segments * 4));
+  const unit = (span - (segments - 1) * gap) / maxHp;
+  const low = hp <= maxHp * .3;
+  for (let index = 0; index < segments; index++) {
+    const start = x + index * (unit + gap);
+    const capacity = Math.min(1, maxHp - index);
+    c.fillStyle = low ? "#48313c" : "#304452";
+    c.fillRect(start,y,unit*capacity,6);
+    const filled = Math.min(capacity, hp - index);
+    if (filled > 0) {
+      c.fillStyle = low ? "#ff6279" : normalColor;
+      c.fillRect(start,y,unit*filled,6);
+    }
+  }
+}
+
 function drawExpProgressHud() {
   const state = game.expedition;
   const touch = mobileTouch.classList.contains("is-active");
@@ -2278,14 +2392,21 @@ function drawExpProgressHud() {
   game.players.forEach((p, i) => {
     const data = p.expeditionProgress;
     const left = span * i + 8;
+    const columnWidth = span - 16;
     const dual = skillStatuses[i].dual;
     const active = dual ? expText("スキル ", "Skill ") + dual.stock + "/" + dual.capacity
       + (dual.remaining > 0 ? " · " + dual.remaining.toFixed(1) + "s" : "")
       : !p.activeSkill ? "" : p.activeCooldown > 0 ? p.activeCooldown.toFixed(1) + "s" : EXP_ACTIVES[p.activeSkill].label + " ✓";
+    const color = i ? "#93c4ff" : "#87efdb";
+    drawExpHealthGauge(ctx,p,left,19,columnWidth,color);
     ctx.textAlign = "left";
-    ctx.fillStyle = p.dead ? "#ff8792" : i ? "#93c4ff" : "#87efdb";
-    ctx.fillText("P" + p.id + "   Lv." + data.level + "   HP " + formatDamageAmount(Math.max(0,p.hp)) + "/" + formatDamageAmount(p.maxHp) +
-      "   HEAL " + p.healCharges + "/" + expeditionCards.supplyCapacity(p, "heal") + "   " + (p.dead ? "DOWN" : active), left, 34, span - 16);
+    ctx.fillStyle = p.dead ? "#ff8792" : color;
+    const hpLabel = "P" + p.id + "  Lv." + data.level + "  HP "
+      + formatDamageAmount(Math.max(0,p.hp)) + "/" + formatDamageAmount(p.maxHp);
+    const hpWidth = Math.min(Math.ceil(ctx.measureText(hpLabel).width),columnWidth * .76);
+    ctx.fillText(hpLabel,left,35,hpWidth);
+    const detail = "HEAL " + p.healCharges + "/" + expeditionCards.supplyCapacity(p,"heal") + "  " + (p.dead ? "DOWN" : active);
+    ctx.fillText(detail,left+hpWidth+5,35,columnWidth-hpWidth-5);
     if (dual) {
       const bar = Math.min(72, span * .26);
       const right = left + span - 16 - bar;

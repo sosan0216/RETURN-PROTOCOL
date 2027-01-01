@@ -165,8 +165,6 @@ const UNDERGROUND = [
     walls:walls.map(([x,y,w,h])=>({x,y,w,h})),
     exits:Object.fromEntries(Object.entries(links).map(([dir,roomId])=>[dir,{roomId,entryId:reverse[dir]}])) };
 });
-const UNDER_THEME = { floor:"#0b0d10",grid:"#13161a",border:"#505861",innerBorder:"#26313b",
-  shadow:"#030406",wall:"#23272c",highlight:"#464f56",wallStroke:"#65737c",accent:"transparent",accentStroke:"transparent" };
 const FIELD_PORTS = {
   north:[800,112,0,-1,"south"],south:[800,888,0,1,"north"],
   east:[1488,500,1,0,"west"],west:[112,500,-1,0,"east"]
